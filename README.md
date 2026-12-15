@@ -31,6 +31,10 @@ mise run proto
 mise run sqlc
 ```
 
+## Author
+
+Built by [Anish Shrestha](https://anishshrestha.com), a software engineer in Kathmandu, Nepal.
+
 ## License
 
 MIT
