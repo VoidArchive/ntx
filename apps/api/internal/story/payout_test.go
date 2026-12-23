@@ -71,7 +71,13 @@ func TestNoPayoutVersusNotRecorded(t *testing.T) {
 			"newer notice without figures",
 			[]sqlc.CorporateAction{{FiscalYear: "2025-2026"}, notice("2025-2026", 0, 5, 0, "")},
 			"2082/83",
-			"paid",
+			"not recorded",
+		},
+		{
+			"older notice without figures",
+			[]sqlc.CorporateAction{notice("2025-2026", 0, 5, 0, ""), {FiscalYear: "2025-2026"}},
+			"2082/83",
+			"not recorded",
 		},
 		{
 			"silent year before a later notice",

@@ -82,8 +82,9 @@ func fiscalYears(in Input) []FiscalYear {
 	return out
 }
 
-// noticesByYear keeps the newest notice with a figure per fiscal year, else the
-// newest; actions arrive newest first.
+// noticesByYear keeps the newest notice per fiscal year; actions arrive newest first.
+// A notice without figures wins over one with them, so the year reads "not recorded":
+// SMFBS 2081/82 proposed 9.5% bonus, then filed "No Dividend Declared" without a figure.
 func noticesByYear(actions []sqlc.CorporateAction) map[fiscal.Year]sqlc.CorporateAction {
 	out := map[fiscal.Year]sqlc.CorporateAction{}
 	for _, a := range actions {
@@ -91,7 +92,7 @@ func noticesByYear(actions []sqlc.CorporateAction) map[fiscal.Year]sqlc.Corporat
 		if err != nil {
 			continue
 		}
-		if kept, ok := out[y]; !ok || !hasFigures(kept) && hasFigures(a) {
+		if kept, ok := out[y]; !ok || hasFigures(kept) && !hasFigures(a) {
 			out[y] = a
 		}
 	}
