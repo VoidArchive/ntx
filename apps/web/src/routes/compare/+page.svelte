@@ -147,7 +147,8 @@
 		{/if}
 		{#if data.leftOut.length > 0}
 			<p class="mt-3 text-sm" role="status">
-				This page takes {MOST} companies at most, so it leaves out {data.leftOut.join(', ')}.
+				You can compare up to {MOST} companies, so {data.leftOut.join(', ')}
+				{data.leftOut.length === 1 ? 'is' : 'are'} left out.
 			</p>
 		{/if}
 		<div class="mt-5">
@@ -253,9 +254,9 @@
 				</div>
 			</div>
 			<p class="mt-6 text-xs text-muted-foreground">
-				Ratios are over the latest close and each company's latest filed quarter. NPL and capital
-				ratio are Nepal Rastra Bank's provisional figures. Filing links are on each company's page.
-				Not a recommendation.
+				Ratios use the latest close and each company's latest filed quarter. NPL and capital ratio
+				are Nepal Rastra Bank's provisional figures. Filing links are on each company's page. Not a
+				recommendation.
 			</p>
 		</section>
 	{/if}

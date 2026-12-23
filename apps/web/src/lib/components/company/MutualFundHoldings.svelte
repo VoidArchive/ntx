@@ -22,7 +22,7 @@
 {#if holdings.length > 0}
 	<div>
 		<p class="mb-4 text-sm text-muted-foreground">
-			Open-ended funds, from the latest NAV reports{hasUnits ? '' : '; units not recorded'}
+			Open-ended funds, from the latest NAV reports.{hasUnits ? '' : ' Units not recorded.'}
 		</p>
 
 		<!-- Horizontal Bar Chart -->

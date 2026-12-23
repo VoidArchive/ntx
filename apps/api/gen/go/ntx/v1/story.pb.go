@@ -160,7 +160,7 @@ type GetCompanyStoryResponse struct {
 	Quote      *Quote `protobuf:"bytes,4,opt,name=quote,proto3" json:"quote,omitempty"`
 	// Quarters with a quarter-only profit, oldest first.
 	Quarters []*Quarter `protobuf:"bytes,20,rep,name=quarters,proto3" json:"quarters,omitempty"`
-	// Result publication, notice and ex-bonus dates for the price chart, oldest first.
+	// Result publication, notice and price-cut dates for the price chart, oldest first.
 	Events []*EventMark `protobuf:"bytes,21,rep,name=events,proto3" json:"events,omitempty"`
 	// Set for hydro companies only.
 	HydroEps *HydroEps `protobuf:"bytes,22,opt,name=hydro_eps,json=hydroEps,proto3" json:"hydro_eps,omitempty"`
@@ -1407,12 +1407,13 @@ func (x *Quarter) GetTrailingPe() float64 {
 	return 0
 }
 
-// A dated result, notice or ex-bonus day on the price chart's time axis.
+// A dated result, notice or price cut on the price chart's time axis.
 type EventMark struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Date          string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`   // "2026-02-10"
-	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`   // result | notice | ex
-	Label         string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"` // "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus"
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`   // result | notice | ex | reset
+	Label         string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"` // "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus", "price reset"
+	Note          string                 `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`   // on a reset: NEPSE lowered the starting price and no recorded bonus explains it
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1464,6 +1465,13 @@ func (x *EventMark) GetKind() string {
 func (x *EventMark) GetLabel() string {
 	if x != nil {
 		return x.Label
+	}
+	return ""
+}
+
+func (x *EventMark) GetNote() string {
+	if x != nil {
+		return x.Note
 	}
 	return ""
 }
@@ -1695,11 +1703,12 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"trailingPe\x88\x01\x01B\x06\n" +
 	"\x04_epsB\x11\n" +
 	"\x0f_annualized_epsB\x0e\n" +
-	"\f_trailing_pe\"I\n" +
+	"\f_trailing_pe\"]\n" +
 	"\tEventMark\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\tR\x04date\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
-	"\x05label\x18\x03 \x01(\tR\x05label\"\x8b\x01\n" +
+	"\x05label\x18\x03 \x01(\tR\x05label\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"\x8b\x01\n" +
 	"\bHydroEps\x12\x18\n" +
 	"\aquarter\x18\x01 \x01(\x01R\aquarter\x12\x1e\n" +
 	"\n" +

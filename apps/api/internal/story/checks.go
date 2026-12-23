@@ -68,7 +68,7 @@ var rules = []struct {
 	{"PE against the sector", "PE is below the sector median among profitable companies.", AxisValue, peSector},
 	{
 		"Return on equity",
-		"EPS over the last four quarters is at least 15% of the latest book value per share; annualized EPS stands in without four consecutive quarters.",
+		"EPS over the last four quarters is at least 15% of the latest book value per share. Without four quarters in a row, annualized EPS is used.",
 		AxisPast,
 		returnOnEquity,
 	},
@@ -86,7 +86,7 @@ func Checks(s Story, in Input) []Check {
 		verdict, finding := nonPerformingLoans(in)
 		out = append(out, Check{
 			Name:    nplCheck,
-			Rule:    "Non-performing loans are below 5% of total loans; a lender at 5% or more is rated C at best.",
+			Rule:    "Non-performing loans are below 5% of total loans. A lender at 5% or more is rated C at best.",
 			Verdict: verdict,
 			Axis:    AxisHealth,
 			Finding: finding,
@@ -116,7 +116,8 @@ var letterFloors = []struct {
 func RatingScale() string {
 	a, b, c := letterFloors[0], letterFloors[1], letterFloors[2]
 	return fmt.Sprintf(
-		"%s: %d%% or more of the checks hold and none lacks history. %s: %d%% or more. %s: %d%% or more. D: below that. "+
+		"%s: %d%% or more of the checks hold, and every check could be evaluated. %s: %d%% or more. "+
+			"%s: %d%% or more. D: less than that. "+
 			"Unrated: fewer than %d checks could be evaluated. A lender with an NPL of %d%% or more is C at best.",
 		a.letter,
 		a.floor,
@@ -353,7 +354,7 @@ func peSector(s Story, in Input) (string, string) {
 	return verdictOf(
 		*pe.Value < pe.Sector.Median,
 		medianFinding(
-			"PE", *pe.Value, pe.Sector.Median, "the sector", earningsBasis(e)+"; profitable companies only",
+			"PE", *pe.Value, pe.Sector.Median, "the sector", earningsBasis(e)+", profitable companies only",
 		),
 	)
 }

@@ -191,7 +191,7 @@
 						>, on turnover of {crore(marketDay.turnover)}. {profitable} of {filed} companies with a filed
 						quarter are profitable.
 					{:else}
-						{listed} listed companies in {sectors.length} sectors; {profitable} of {filed} with a filed
+						{listed} listed companies in {sectors.length} sectors. {profitable} of {filed} with a filed
 						quarter are profitable.
 					{/if}
 				</p>
@@ -263,7 +263,7 @@
 		<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
 			{#if topGainer && topLoser}
 				{topGainer.symbol} led,
-				<span class="text-positive tabular-nums">up {topGainer.changePercent.toFixed(2)}%</span>; {topLoser.symbol}
+				<span class="text-positive tabular-nums">up {topGainer.changePercent.toFixed(2)}%</span>. {topLoser.symbol}
 				fell furthest,
 				<span class="text-negative tabular-nums"
 					>down {Math.abs(topLoser.changePercent).toFixed(2)}%</span
@@ -326,9 +326,7 @@
 					{:else}
 						{#if cheapest}
 							{cheapest.name} is the cheapest sector at a median PE of
-							<span class="tabular-nums">{ratio(cheapest.medianPe)}</span>{mostProfitable
-								? ';'
-								: '.'}
+							<span class="tabular-nums">{ratio(cheapest.medianPe)}</span>.
 						{/if}
 						{#if mostProfitable}
 							{mostProfitable.name} is the most profitable, with
@@ -419,8 +417,9 @@
 				</table>
 			</div>
 			<p class="mt-3 text-xs text-muted-foreground">
-				Medians over each company's latest quarter and latest close. Profit YoY sums year-to-date
-				profit against the same quarter a year earlier. Today is the sector's median change.
+				Medians use each company's latest quarter and latest close. Profit YoY compares the sector's
+				total year-to-date profit with the same quarter a year earlier. Today is the median change
+				across the sector.
 			</p>
 		</section>
 	{/if}
@@ -430,7 +429,7 @@
 		<section id="filed" class="mt-6 card-report">
 			<h2 class="font-serif text-2xl font-medium">Filed recently</h2>
 			<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
-				{filedRecently.length} companies filed; {filedProfits} report a profit{filedLosses > 0
+				{filedRecently.length} companies filed. {filedProfits} report a profit{filedLosses > 0
 					? ` and ${filedLosses} a loss`
 					: ''}.
 			</p>

@@ -160,11 +160,11 @@ func TestFindings(t *testing.T) {
 		},
 		{
 			"pe sector", peSector, ratios(37.3, 1, 18.52, 1, 1), four,
-			"PE is 37.30x, above the sector median of 18.52x (four quarters to Q1 2083/84; profitable companies only).",
+			"PE is 37.30x, above the sector median of 18.52x (four quarters to Q1 2083/84, profitable companies only).",
 		},
 		{
 			"pe sector, level", peSector, ratios(18.52, 1, 18.52, 1, 1), four,
-			"PE is 18.52x, level with the sector median of 18.52x (four quarters to Q1 2083/84; profitable companies only).",
+			"PE is 18.52x, level with the sector median of 18.52x (four quarters to Q1 2083/84, profitable companies only).",
 		},
 		{
 			"pb sector", pbSector, ratios(1, 1, 1, 1.69, 1.56), four,
@@ -240,13 +240,13 @@ func TestFindings(t *testing.T) {
 			"npl", lender,
 			Story{},
 			npl(6.65, "Q2", "2082/83"),
-			"Non-performing loans were 6.65% of total loans in Q2 2082/83, above the 5% line; a lender at 5% or more is rated C at best.",
+			"Non-performing loans were 6.65% of total loans in Q2 2082/83, above the 5% line. A lender at 5% or more is rated C at best.",
 		},
 		{
 			"npl, on the line", lender,
 			Story{},
 			npl(5, "Q1", "2083/84"),
-			"Non-performing loans were 5.00% of total loans in Q1 2083/84, at the 5% line; a lender at 5% or more is rated C at best.",
+			"Non-performing loans were 5.00% of total loans in Q1 2083/84, at the 5% line. A lender at 5% or more is rated C at best.",
 		},
 	} {
 		want := Watch

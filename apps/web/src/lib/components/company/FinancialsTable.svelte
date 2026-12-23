@@ -35,8 +35,8 @@
 	>
 	<!-- The id sits inside, so a link to it opens the details in the browser. -->
 	<p id="filed-rows" class="my-2 scroll-mt-20 text-xs text-muted-foreground">
-		For most companies year-to-date profit and annualized EPS{#if rows.length > 0 && !provenance}&nbsp;·
-			published dates and source filings not recorded{/if}.
+		For most companies, profit is year-to-date and EPS is annualized.{#if rows.length > 0 && !provenance}&nbsp;Published
+			dates and source filings are not recorded.{/if}
 	</p>
 
 	{#if rows.length > 0}

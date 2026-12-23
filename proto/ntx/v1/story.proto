@@ -32,7 +32,7 @@ message GetCompanyStoryResponse {
   Quote quote = 4;
   // Quarters with a quarter-only profit, oldest first.
   repeated Quarter quarters = 20;
-  // Result publication, notice and ex-bonus dates for the price chart, oldest first.
+  // Result publication, notice and price-cut dates for the price chart, oldest first.
   repeated EventMark events = 21;
   // Set for hydro companies only.
   HydroEps hydro_eps = 22;
@@ -181,11 +181,12 @@ message Quarter {
   optional double trailing_pe = 10; // price at filing over trailing four-quarter EPS; unset without four consecutive quarters
 }
 
-// A dated result, notice or ex-bonus day on the price chart's time axis.
+// A dated result, notice or price cut on the price chart's time axis.
 message EventMark {
   string date = 1;  // "2026-02-10"
-  string kind = 2;  // result | notice | ex
-  string label = 3; // "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus"
+  string kind = 2;  // result | notice | ex | reset
+  string label = 3; // "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus", "price reset"
+  string note = 4;  // on a reset: NEPSE lowered the starting price and no recorded bonus explains it
 }
 
 // A hydro company's latest EPS for the quarter, annualized, and for the last full year.

@@ -48,13 +48,13 @@ export function closeNote(rows: ScreenerRow[]): string {
 	const closed = rows.filter((r) => r.closeDate);
 	if (new Set(closed.map((r) => r.closeDate)).size < 2) return '';
 	const each = list(closed.map((r) => `${r.symbol} on ${r.closeDate}`));
-	return `The latest closes are from different days: ${each}. Each PE, PB, yield and market cap uses its own.`;
+	return `The latest closes are from different days: ${each}. Each company's PE, PB, yield and market cap use its own close.`;
 }
 
 export function sectorNote(rows: ScreenerRow[]): string {
 	if (new Set(rows.map((r) => r.sector)).size < 2) return '';
 	const each = list(rows.map((r) => `${r.symbol} is in ${sectorNames[r.sector] ?? 'Others'}`));
-	return `${each}, so a check against the sector median reads a different median for each sector.`;
+	return `${each}, so each is checked against its own sector's median.`;
 }
 
 // The newest quarter's own profit and the same quarter a year earlier.

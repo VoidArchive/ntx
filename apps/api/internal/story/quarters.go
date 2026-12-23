@@ -35,8 +35,9 @@ type HydroEPS struct {
 // EventMark is a dated filing or notice for the price chart's time axis.
 type EventMark struct {
 	Date  string // "2026-02-10"
-	Kind  string // result | notice | ex
-	Label string // "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus"
+	Kind  string // result | notice | ex | reset
+	Label string // "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus", "price reset"
+	Note  string // on a reset, the sentence that says what changed
 }
 
 // Quarters lists quarters with a quarter-only profit, oldest first, and the
@@ -191,9 +192,9 @@ func addQuarters(res *ntxv1.GetCompanyStoryResponse, in Input) {
 			FullYearPeriod: hydro.FullYearPeriod,
 		}
 	}
-	events := append(Events(in.Fundamentals, in.Actions), exDates(in.Prices, in.Actions)...)
+	events := append(Events(in.Fundamentals, in.Actions), priceCuts(in.Prices, in.Actions)...)
 	slices.SortStableFunc(events, func(a, b EventMark) int { return cmp.Compare(a.Date, b.Date) })
 	for _, e := range events {
-		res.Events = append(res.Events, &ntxv1.EventMark{Date: e.Date, Kind: e.Kind, Label: e.Label})
+		res.Events = append(res.Events, &ntxv1.EventMark{Date: e.Date, Kind: e.Kind, Label: e.Label, Note: e.Note})
 	}
 }

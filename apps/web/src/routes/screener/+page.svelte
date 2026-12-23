@@ -362,7 +362,7 @@
 				<input
 					type="search"
 					placeholder="Name, or NABIL, GBIME"
-					aria-label="Search by name or symbol; commas or spaces separate several symbols"
+					aria-label="Search by name or symbol. Separate several symbols with commas or spaces."
 					value={q}
 					oninput={(e) => setParams({ q: e.currentTarget.value })}
 					class="{inputClass} w-full sm:w-56"
@@ -393,8 +393,8 @@
 					<button
 						onclick={() => sortBy(sortCol)}
 						aria-label={sortDesc
-							? 'Descending; switch to ascending'
-							: 'Ascending; switch to descending'}
+							? 'Descending, switch to ascending'
+							: 'Ascending, switch to descending'}
 						class="size-8 rounded-md border border-input bg-background hover:bg-accent"
 						>{sortDesc ? '▼' : '▲'}</button
 					>
@@ -436,7 +436,7 @@
 					'Lenders',
 					allLenders,
 					toggleLenders,
-					'All four lender sectors; also shows NPL, their non-performing loans'
+					'All four lender sectors. Also shows NPL, their non-performing loans.'
 				)}
 				{#each sectors as s (s.value)}
 					{@render chip(s.label, sectorFilter.has(s.value), () => toggleSector(s.value))}
@@ -503,10 +503,10 @@
 					>How these are worked out</summary
 				>
 				<p class="mt-2 mb-1 max-w-3xl text-sm">
-					PE, EPS and ROE are over the last four quarters where four consecutive quarters exist,
-					else from the latest filing, annualized. Book value and yield use the latest filing. A row
-					whose period or close differs from the ones above says so. The rating is one letter for
-					the published checks, with one more for lenders, on non-performing loans. {data.ratingScale}
+					PE, EPS and ROE use the last four quarters when all four are filed, otherwise the latest
+					filing, annualized. Book value and yield use the latest filing. A row says so when its
+					period or close differs from the ones above. The rating is one letter for all the
+					published checks. Lenders have one more check, on non-performing loans. {data.ratingScale}
 				</p>
 			</details>
 		</div>

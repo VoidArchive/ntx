@@ -16,7 +16,7 @@
 
 <div>
 	{#if newestFirst.length === 0}
-		<p class="text-sm text-muted-foreground">No shareholding observations recorded.</p>
+		<p class="text-sm text-muted-foreground">No shareholding recorded yet.</p>
 	{:else}
 		<ul class="space-y-3">
 			{#each newestFirst as o (o.asOf)}

@@ -84,7 +84,7 @@ func funds(f *Funds) []Claim {
 		return nil
 	}
 	text := fmt.Sprintf(
-		"%d mutual funds hold Rs %s crore of its shares; the largest is %s with Rs %s crore.",
+		"%d mutual funds hold Rs %s crore of its shares. The largest is %s, with Rs %s crore.",
 		f.Count, crore(f.Total), f.LargestName, crore(f.LargestValue),
 	)
 	if f.Count == 1 {

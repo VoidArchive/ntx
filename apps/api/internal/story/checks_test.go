@@ -267,7 +267,7 @@ func TestNoPEIsALoss(t *testing.T) {
 }
 
 func TestRatingScale(t *testing.T) {
-	want := "A: 85% or more of the checks hold and none lacks history. B: 60% or more. C: 35% or more. D: below that. " +
+	want := "A: 85% or more of the checks hold, and every check could be evaluated. B: 60% or more. C: 35% or more. D: less than that. " +
 		"Unrated: fewer than 4 checks could be evaluated. A lender with an NPL of 5% or more is C at best."
 	if got := RatingScale(); got != want {
 		t.Errorf("got %q, want %q", got, want)

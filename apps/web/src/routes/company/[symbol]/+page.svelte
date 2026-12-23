@@ -175,8 +175,8 @@
 					? 'border-negative/40 text-negative'
 					: 'border-border text-foreground'}"
 		title={verdicts.length
-			? verdicts.map((c) => `${c.name}: ${verdictLabel(c)}`).join('; ')
-			: 'None of the published checks reads this section'}
+			? verdicts.map((c) => `${c.name}: ${verdictLabel(c)}`).join(', ')
+			: 'No published check covers this section'}
 	>
 		{#if s.total === 0}
 			<CircleDashed class="size-3.5" aria-hidden="true" /> no checks
@@ -331,7 +331,7 @@
 
 					{#if noPe.length > 0}
 						<p class="mt-5 text-sm text-muted-foreground">
-							{noPe[0].finding} Not evaluated without one: {names(noPe)}.
+							{noPe[0].finding} Without a PE, these checks cannot be evaluated: {names(noPe)}.
 						</p>
 					{/if}
 					{#if pending.length > 0}
@@ -356,15 +356,15 @@
 							Rating {story.rating.letter}: {story.rating.holds} of {story.rating.total} checks hold,
 							{story.rating.evaluated} evaluated.
 						{:else}
-							Too few checks have history to rate.
+							Too few checks could be evaluated to give a rating.
 						{/if}
 						Not a recommendation.
 					</p>
 					<details class="mt-2 w-full text-sm text-muted-foreground">
 						<summary class="cursor-pointer py-1 hover:text-foreground">How it is worked out</summary
 						>
-						Each axis is the share of all its checks that hold, from the published rules, drawn out from
-						a small core. A check on watch or without history scores zero.
+						Each axis shows how many of its checks hold. A check on watch, or one that could not be evaluated,
+						counts as zero.
 						{#if story?.rating?.scale}
 							<p id="rating-scale" class="mt-2 scroll-mt-24 lg:scroll-mt-6">
 								The rating is one letter for all the checks. {story.rating.scale}
@@ -524,10 +524,10 @@
 				</p>
 				<Fold summary="How these figures are worked out">
 					<p class="text-xs text-muted-foreground">
-						PE is the close over the EPS shown beside it: the last four quarters where four
-						consecutive ones exist, else the annualized EPS as filed. A company with a loss has no
-						PE. The sector's median EPS is of annualized figures, over each company's latest filed
-						quarter.
+						PE is the close divided by the EPS shown beside it. That EPS covers the last four
+						quarters when all four are filed, otherwise it is annualized. A company with a loss has
+						no PE. Sector medians use each company's latest filed quarter, and the EPS median uses
+						annualized figures.
 					</p>
 				</Fold>
 			{/if}
@@ -594,7 +594,7 @@
 				[],
 				axis('health'),
 				story?.fiscalYears.length
-					? `Book value, profit and shares per fiscal year, from full-year filings${isLender(company.sector) ? '; NPL and capital ratio, from Nepal Rastra Bank' : ''}.`
+					? `Book value, profit and shares for each fiscal year, from full-year filings.${isLender(company.sector) ? ' NPL and capital ratio come from Nepal Rastra Bank.' : ''}`
 					: `No full-year filings. ${lastFiling}`,
 				!!story?.fiscalYears.length
 			)}
@@ -619,16 +619,16 @@
 						<a href={lender.sourceUrl} class="underline hover:text-foreground" rel="noreferrer"
 							>Nepal Rastra Bank's table</a
 						>
-						published {lender.publishedDate}; medians cover {lender.nplSector?.count ?? 0} listed lenders
-						at that quarter.
+						published {lender.publishedDate}. Medians cover {lender.nplSector?.count ?? 0} listed lenders
+						in that quarter.
 					</p>
 				{/if}
 				<Fold summary="What NPL and capital ratio mean">
 					<p class="text-xs text-muted-foreground">
-						NPL is the share of loans that borrowers have stopped repaying; at 5% or more a lender
+						NPL is the share of loans that borrowers have stopped repaying. A lender at 5% or more
 						is rated C at best. The capital ratio is the lender's own capital against its loans and
-						other assets, weighted by risk; no check reads it. Nepal Rastra Bank's figures are
-						provisional and can trail the latest filing.
+						other assets, weighted by risk. No check uses it. Nepal Rastra Bank's figures are
+						provisional and can be older than the latest filing.
 					</p>
 				</Fold>
 			{/if}
@@ -651,7 +651,7 @@
 				claims('payout'),
 				axis('dividend'),
 				story?.fiscalYears.length
-					? 'No dividend notice stored yet, so the payout is not recorded.'
+					? 'NTX has no dividend notice yet, so the payout is not recorded.'
 					: `No full-year filings or notices. ${lastFiling}`
 			)}
 			<!-- Bars only once a notice has arrived; a chart of gaps says nothing. -->
@@ -673,7 +673,7 @@
 				'Ownership',
 				claims('ownership'),
 				axis('ownership'),
-				'No shareholding observations recorded.'
+				'No shareholding recorded yet.'
 			)}
 			{#if story?.ownership.length}
 				<Fold

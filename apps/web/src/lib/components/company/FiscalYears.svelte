@@ -97,10 +97,11 @@
 				</table>
 			</div>
 			<p class="mt-2 text-xs text-muted-foreground">
-				Return is close at fiscal-year end over close at the start, counting the bonus shares and
-				cash that went ex during the year, which are the previous year's payout; not recorded when
-				that payout or a close is missing. *Rights are shown but excluded from the return. Full-year
-				figures come from the annual report, else the Q4 filing or the year's four quarters.
+				Return compares the close at the end of the fiscal year with the close at the start. It adds
+				the bonus shares and cash that went ex during the year, which belong to the previous year's
+				payout. It is not recorded when that payout or a close is missing. *Rights are shown but not
+				counted in the return. Full-year figures come from the annual report. Without one, they come
+				from the Q4 filing or the year's four quarters.
 			</p>
 		{/if}
 	</div>
@@ -129,7 +130,7 @@
 		</table>
 		<p class="mt-2 text-xs text-muted-foreground">
 			Each span ends at the newest fiscal year with that figure{#if years[0]}, at most FY {years[0]
-					.year}{/if}. Not recorded where a year in the span is missing.
+					.year}{/if}. A span with a missing year is not recorded.
 		</p>
 	</div>
 </section>

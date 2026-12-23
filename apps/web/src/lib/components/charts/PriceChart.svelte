@@ -48,9 +48,11 @@
 		return [Math.max(0, minPrice - padding), maxPrice + padding];
 	});
 
+	const CUT = { y: 16, line: 'stroke-foreground/60', label: 'fill-foreground' };
 	const MARK: Record<string, { y: number; line: string; label: string }> = {
 		result: { y: 2, line: 'stroke-chart-1/50', label: 'fill-muted-foreground' },
-		ex: { y: 16, line: 'stroke-foreground/60', label: 'fill-foreground' }
+		ex: CUT,
+		reset: CUT
 	};
 	const NOTICE = { y: -12, line: 'stroke-chart-4/60', label: 'fill-chart-4' };
 

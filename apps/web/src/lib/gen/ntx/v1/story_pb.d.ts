@@ -111,7 +111,7 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
   quarters: Quarter[];
 
   /**
-   * Result publication, notice and ex-bonus dates for the price chart, oldest first.
+   * Result publication, notice and price-cut dates for the price chart, oldest first.
    *
    * @generated from field: repeated ntx.v1.EventMark events = 21;
    */
@@ -837,7 +837,7 @@ export declare type Quarter = Message<"ntx.v1.Quarter"> & {
 export declare const QuarterSchema: GenMessage<Quarter>;
 
 /**
- * A dated result, notice or ex-bonus day on the price chart's time axis.
+ * A dated result, notice or price cut on the price chart's time axis.
  *
  * @generated from message ntx.v1.EventMark
  */
@@ -850,18 +850,25 @@ export declare type EventMark = Message<"ntx.v1.EventMark"> & {
   date: string;
 
   /**
-   * result | notice | ex
+   * result | notice | ex | reset
    *
    * @generated from field: string kind = 2;
    */
   kind: string;
 
   /**
-   * "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus"
+   * "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus", "price reset"
    *
    * @generated from field: string label = 3;
    */
   label: string;
+
+  /**
+   * on a reset: NEPSE lowered the starting price and no recorded bonus explains it
+   *
+   * @generated from field: string note = 4;
+   */
+  note: string;
 };
 
 /**

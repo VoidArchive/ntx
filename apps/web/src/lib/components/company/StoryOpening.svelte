@@ -37,9 +37,11 @@
 	let year = $derived(yearChange(prices));
 	let chartDays = $state(365);
 	// A bonus issue cuts the price without costing a holder anything, so the year says it counts price alone.
-	let exInYear = $derived(
-		!!year &&
-			!!story?.events.some((e) => e.kind === 'ex' && e.date > year.from && e.date <= year.to)
+	let cuts = $derived(
+		(story?.events ?? []).filter(
+			(e) =>
+				(e.kind === 'ex' || e.kind === 'reset') && year && e.date > year.from && e.date <= year.to
+		)
 	);
 
 	function fmt(value: number): string {
@@ -77,7 +79,7 @@
 							>{:else}Market Cap not recorded{/if}
 						{#if rating?.letter}
 							·
-							<span title="A to D from the share of checks that hold; not a recommendation">
+							<span title="A to D, from the share of checks that hold. Not a recommendation.">
 								Rating <a
 									href="#rating-scale"
 									aria-label="{rating.letter}, what the letters mean"
@@ -92,7 +94,7 @@
 								href="#rating-scale"
 								class="underline decoration-dotted underline-offset-4 hover:text-foreground"
 								>Unrated</a
-							>, {rating.evaluated} of {story.checks.length} checks have enough history
+							>, {rating.evaluated} of {story.checks.length} checks could be evaluated
 						{/if}
 					</p>
 				</div>
@@ -137,9 +139,15 @@
 						{/if}
 					</p>
 				</div>
-				{#if exInYear}
+				{#if cuts.length > 0}
 					<p class="mt-1 text-xs text-muted-foreground sm:text-right">
-						1Y is price only, not adjusted for bonus shares
+						1Y is price only{cuts.some((e) => e.kind === 'ex')
+							? ', not adjusted for bonus shares'
+							: ''}.
+						{cuts
+							.map((e) => e.note)
+							.filter(Boolean)
+							.join(' ')}
 					</p>
 				{/if}
 			</div>

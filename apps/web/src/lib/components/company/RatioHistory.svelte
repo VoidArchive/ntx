@@ -68,12 +68,13 @@
 			{/each}
 		</div>
 		<p class="mt-3 text-xs text-muted-foreground">
-			PE at each filing's price on the four quarters to it{upToDate && current !== undefined
-				? `; at the latest close it is ${fmt(current)}`
-				: ''}.
+			Each bar is the PE at that filing's price, on the four quarters up to it.{upToDate &&
+			current !== undefined
+				? ` At the latest close the PE is ${fmt(current)}.`
+				: ''}
 			{#if !upToDate}
-				The bars end at {endsAt}; no later filing has a four-quarter PE.
-				{#if current !== undefined}The check reads {fmt(current)}, the PE at the latest close.{/if}
+				The bars end at {endsAt}. No later filing has a four-quarter PE.
+				{#if current !== undefined}The check uses {fmt(current)}, the PE at the latest close.{/if}
 			{/if}
 			{median !== undefined ? `The dashed line is the median, ${fmt(median)}.` : ''}
 		</p>

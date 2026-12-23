@@ -46,7 +46,7 @@ func nonPerformingLoans(in Input) (string, string) {
 	}
 	if own.NplPercent >= nplCeiling {
 		return Watch, fmt.Sprintf(
-			"Non-performing loans were %.*f%% of total loans in %s %s, %s; a lender at %d%% or more is rated C at best.",
+			"Non-performing loans were %.*f%% of total loans in %s %s, %s. A lender at %d%% or more is rated C at best.",
 			places(
 				own.NplPercent,
 				nplCeiling,

@@ -57,7 +57,7 @@ describe('notes', () => {
 		const on = (symbol: string, closeDate: string) =>
 			create(ScreenerRowSchema, { symbol, closeDate });
 		expect(closeNote([on('NLO', '2026-09-30'), on('DDBL', '2026-12-23')])).toBe(
-			'The latest closes are from different days: NLO on 2026-09-30 and DDBL on 2026-12-23. Each PE, PB, yield and market cap uses its own.'
+			"The latest closes are from different days: NLO on 2026-09-30 and DDBL on 2026-12-23. Each company's PE, PB, yield and market cap use its own close."
 		);
 		expect(closeNote([on('NLO', '2026-12-23'), on('DDBL', '2026-12-23')])).toBe('');
 		expect(closeNote([on('NEW', ''), on('DDBL', '2026-12-23')])).toBe('');
@@ -65,7 +65,7 @@ describe('notes', () => {
 	it('names the sectors when they differ', () => {
 		expect(sectorNote([nabil, gbime])).toBe('');
 		expect(sectorNote([nabil, row('API', '', 1, Sector.HYDROPOWER)])).toBe(
-			'NABIL is in Commercial Banks and API is in Hydropower, so a check against the sector median reads a different median for each sector.'
+			"NABIL is in Commercial Banks and API is in Hydropower, so each is checked against its own sector's median."
 		);
 	});
 });
