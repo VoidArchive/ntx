@@ -75,7 +75,8 @@ func cashFlows(holdings []*ntxv1.Holding) []flow {
 // irr is the annual rate at which the dated flows grow into today's value, by
 // bisection; false when no rate between -99% and +1000% a year fits.
 func irr(flows []flow, today time.Time, value float64) (float64, bool) {
-	if value <= 0 {
+	// Money dated ahead of today has no years to grow over, so no rate describes it.
+	if value <= 0 || slices.ContainsFunc(flows, func(f flow) bool { return f.day.After(today) }) {
 		return 0, false
 	}
 	npv := func(rate float64) float64 {
@@ -111,6 +112,10 @@ func valueByMonth(
 	value float64,
 ) []*ntxv1.GoalPoint {
 	var out []*ntxv1.GoalPoint
+	// A row stored with a future date would start past the month the loop ends on.
+	if since.After(today) {
+		since = today
+	}
 	last := today.Format("2006-01")
 	for m := time.Date(since.Year(), since.Month(), 1, 0, 0, 0, 0, time.UTC); ; m = m.AddDate(0, 1, 0) {
 		month := m.Format("2006-01")
@@ -127,7 +132,7 @@ func valueByMonth(
 				pt.ValueRs += float64(qty) * close
 			}
 		}
-		if month == last {
+		if month >= last {
 			pt.ValueRs = value
 			out = append(out, pt)
 			return out

@@ -121,3 +121,18 @@ func TestGoalSentencesForTheEdges(t *testing.T) {
 		t.Errorf("negative: %q", got)
 	}
 }
+
+// A row stored with a future date once walked the months for ever, past the one it ends on.
+func TestGoalSeriesEndsWithAFutureFirstTransaction(t *testing.T) {
+	today, r, p := goalBook(0)
+	p.Holdings = []*ntxv1.Holding{{Symbol: "MEN", Transactions: []*ntxv1.Transaction{
+		{Day: "2027-02-01", Kind: ntxv1.TransactionKind_TRANSACTION_KIND_BUY, Quantity: 100, Price: 600},
+	}}}
+	g := goal(today, r, p, nil)
+	if s := g.GetSeries(); len(s) != 1 || s[0].GetMonth() != "2026-10" || s[0].GetValueRs() != 374000 {
+		t.Errorf("series %v", s)
+	}
+	if g.ReturnPercent != nil {
+		t.Errorf("a return of %v on money not yet paid", g.GetReturnPercent())
+	}
+}
