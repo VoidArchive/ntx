@@ -48,10 +48,6 @@
 		story?.filedAt ? Math.floor((Date.now() - Date.parse(story.filedAt)) / 86_400_000) : undefined
 	);
 	let allChecks = $derived(story?.checks ?? []);
-	// Listed shares when NEPSE publishes them, else paid-up capital over the Rs 100 par.
-	let shares = $derived(
-		Number(company?.listedShares ?? 0) || (fundamentalsHistory[0]?.paidUpCapital ?? 0) / 100
-	);
 	let holds = $derived(allChecks.filter((c) => c.verdict === 'holds'));
 	let watch = $derived(allChecks.filter((c) => c.verdict === 'watch'));
 	let pending = $derived(allChecks.filter((c) => c.verdict === 'needs more history'));
@@ -63,9 +59,12 @@
 	);
 
 	const strip = (ratio: string) => story?.strips.find((x) => x.ratio === ratio);
-	let peCheck = $derived(allChecks.find((c) => c.name === 'PE against its own history'));
-	let pbCheck = $derived(allChecks.find((c) => c.name === 'PB against the sector'));
-	const RATIO: Record<string, string> = { pe: 'PE', pb: 'PB', eps: 'EPS', yield: 'Dividend yield' };
+	const RATIO: Record<string, string> = {
+		pe: 'PE',
+		pb: 'PB',
+		eps: 'EPS, annualized',
+		yield: 'Dividend yield'
+	};
 	function ratioFmt(ratio: string, v: number): string {
 		const n = v.toLocaleString('en-NP', { maximumFractionDigits: 2 });
 		return ratio === 'eps' ? `Rs ${n}` : ratio === 'yield' ? `${n}%` : `${n}x`;
@@ -77,10 +76,16 @@
 		return (story?.claims ?? []).filter((c) => kinds.includes(c.kind));
 	}
 
-	// A section shows the checks its snowflake axis reads (GLOSSARY: Check).
+	// A section shows the checks its snowflake axis reads (GLOSSARY: Check), unmet ones first.
+	const ORDER = ['watch', 'needs more history', 'holds'];
 	function axis(id: AxisId): Check[] {
-		return checksFor(allChecks, id);
+		return checksFor(allChecks, id).toSorted(
+			(a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict)
+		);
 	}
+
+	// The API words a rule as the case that holds, so one on watch needs saying so.
+	const ruleText = (c: Check) => (c.verdict === 'watch' ? `Not met: ${c.rule}` : c.rule);
 
 	const VERDICT: Record<string, string> = {
 		holds: 'Holds',
@@ -120,7 +125,12 @@
 		{:else if s.evaluated === 0}
 			<CircleDashed class="size-3.5" aria-hidden="true" /> needs more history
 		{:else}
-			<CircleCheck class="size-3.5" aria-hidden="true" /> {s.holds} of {s.total} hold
+			{#if s.holds === 0}
+				<TriangleAlert class="size-3.5" aria-hidden="true" />
+			{:else}
+				<CircleCheck class="size-3.5" aria-hidden="true" />
+			{/if}
+			{s.holds} of {s.total} hold
 		{/if}
 	</span>
 {/snippet}
@@ -151,7 +161,7 @@
 						<span class="font-medium">{check.name}</span>
 						<span class="text-muted-foreground"> · {VERDICT[check.verdict]}</span>
 						{#if check.verdict !== 'needs more history'}
-							<span class="block text-xs text-muted-foreground">{check.rule}</span>
+							<span class="block text-xs text-muted-foreground">{ruleText(check)}</span>
 						{/if}
 					</span>
 				</li>
@@ -178,7 +188,7 @@
 
 {#if company}
 	<div class="mx-auto max-w-7xl px-4 py-6">
-		<StoryOpening {company} {story} prices={priceHistory} {shares} />
+		<StoryOpening {company} {story} prices={priceHistory} />
 
 		<!-- Overview: the sentences, the lists, the snowflake -->
 		<section id="overview" class="mt-6 card-report">
@@ -196,32 +206,15 @@
 					<h3
 						class="mt-7 font-sans text-xs font-semibold tracking-wider text-muted-foreground uppercase"
 					>
-						Holds
-					</h3>
-					{#if holds.length > 0}
-						<ul class="mt-2 space-y-2">
-							{#each holds as check (check.name)}
-								<li class="flex gap-2.5">
-									{@render icon(check.verdict)}
-									<span>{check.rule}</span>
-								</li>
-							{/each}
-						</ul>
-					{:else}
-						<p class="mt-2 text-sm text-muted-foreground">No check holds yet.</p>
-					{/if}
-
-					<h3
-						class="mt-6 font-sans text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-					>
-						Watch
+						Watch: {watch.length}
+						{watch.length === 1 ? 'rule' : 'rules'} not met
 					</h3>
 					{#if watch.length > 0}
 						<ul class="mt-2 space-y-2">
 							{#each watch as check (check.name)}
 								<li class="flex gap-2.5">
 									{@render icon(check.verdict)}
-									<span>{check.rule}</span>
+									<span>{ruleText(check)}</span>
 								</li>
 							{/each}
 						</ul>
@@ -229,10 +222,31 @@
 						<p class="mt-2 text-sm text-muted-foreground">No check is on watch.</p>
 					{/if}
 
+					{#if holds.length > 0}
+						<details class="mt-6">
+							<summary
+								class="cursor-pointer py-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
+							>
+								Holds: {holds.length}
+								{holds.length === 1 ? 'rule' : 'rules'} met
+							</summary>
+							<ul class="mt-2 space-y-2">
+								{#each holds as check (check.name)}
+									<li class="flex gap-2.5">
+										{@render icon(check.verdict)}
+										<span>{check.rule}</span>
+									</li>
+								{/each}
+							</ul>
+						</details>
+					{:else}
+						<p class="mt-5 text-sm text-muted-foreground">No check holds yet.</p>
+					{/if}
+
 					{#if pending.length > 0}
 						<p class="mt-5 text-sm text-muted-foreground">
 							{pending.length} of {allChecks.length} checks need more history: {pending
-								.map((c) => c.name.toLowerCase())
+								.map((c) => c.name)
 								.join(', ')}.
 						</p>
 					{/if}
@@ -248,10 +262,15 @@
 						{:else}
 							Too few checks have history to rate.
 						{/if}
+						Not a recommendation.
+					</p>
+					<details class="mt-2 w-full text-sm text-muted-foreground">
+						<summary class="cursor-pointer py-1 hover:text-foreground">How it is worked out</summary
+						>
 						Each axis is the share of all its checks that hold, from the published rules, drawn out from
 						a small core. A check on watch or without history scores zero, and no company is rated A while
-						a check lacks history. Not a recommendation.
-					</p>
+						a check lacks history.
+					</details>
 				</div>
 			</div>
 		</section>
@@ -297,7 +316,7 @@
 							class="mt-3 flex flex-wrap gap-2 text-sm"
 						>
 							<input type="hidden" name="symbol" value={h.symbol} />
-							<input type="date" name="day" value={today} required class={field} />
+							<input type="date" name="day" defaultValue={today} required class={field} />
 							<input
 								type="text"
 								name="text"
@@ -393,14 +412,9 @@
 			{/if}
 
 			<div class="mt-10 grid gap-10 lg:grid-cols-2">
-				<!-- Each chart answers one check; the API's verdict sits beside the question. -->
+				<!-- Each chart answers one check; its verdict stands in the list above. -->
 				<div id="strip-pe" class="min-w-0 scroll-mt-6">
 					<h3 class="font-serif text-lg font-medium">Is the PE below its own three-year median?</h3>
-					{#if peCheck}
-						<p class="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-							{@render icon(peCheck.verdict)}{VERDICT[peCheck.verdict]}
-						</p>
-					{/if}
 					<RatioHistory
 						quarters={story?.quarters ?? []}
 						median={strip('pe')?.own?.median}
@@ -410,11 +424,6 @@
 				</div>
 				<div id="strip-pb" class="min-w-0 scroll-mt-6">
 					<h3 class="font-serif text-lg font-medium">Is the PB below the sector median?</h3>
-					{#if pbCheck}
-						<p class="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-							{@render icon(pbCheck.verdict)}{VERDICT[pbCheck.verdict]}
-						</p>
-					{/if}
 					<PeerBars
 						peers={story?.peers ?? []}
 						metric="pb"
@@ -465,11 +474,6 @@
 					? `Book value, profit and shares per fiscal year, from full-year filings${isLender(company.sector) ? '; NPL and capital ratio, from Nepal Rastra Bank' : ''}.`
 					: `No full-year filings. ${lastFiling}`
 			)}
-			{#if story?.fiscalYears.length}
-				<div class="mt-6">
-					<FiscalYears years={story.fiscalYears} growth={story.growth} />
-				</div>
-			{/if}
 			{#if isLender(company.sector)}
 				{@const lender = story?.lenderHealth}
 				<dl class="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
@@ -499,6 +503,11 @@
 					weighted by risk; no check reads it. Nepal Rastra Bank's figures are provisional and can trail
 					the latest filing.
 				</p>
+			{/if}
+			{#if story?.fiscalYears.length}
+				<div class="mt-6">
+					<FiscalYears years={story.fiscalYears} growth={story.growth} />
+				</div>
 			{/if}
 		</section>
 
@@ -578,7 +587,7 @@
 					none
 				{/if}
 				·
-				<a href="#earnings" class="underline hover:text-foreground">raw rows</a>
+				<a href="#filed-rows" class="underline hover:text-foreground">raw rows</a>
 			</p>
 		</footer>
 	</div>

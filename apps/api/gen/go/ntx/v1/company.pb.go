@@ -117,13 +117,14 @@ type ScreenerRow struct {
 	Rating         string                 `protobuf:"bytes,11,opt,name=rating,proto3" json:"rating,omitempty"`                                            // "A".."D", "" when unrated or not yet computed
 	Period         string                 `protobuf:"bytes,12,opt,name=period,proto3" json:"period,omitempty"`                                            // the filing the ratios come from, "Q1 2083/84"; "" without one
 	CloseDate      string                 `protobuf:"bytes,13,opt,name=close_date,json=closeDate,proto3" json:"close_date,omitempty"`                     // business date of the close, "2026-11-03"; "" without one
-	ChangePercent  *float64               `protobuf:"fixed64,14,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"` // %, on the previous close; unset without one or on an ex-date
+	ChangePercent  *float64               `protobuf:"fixed64,14,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"` // %, on the previous close; unset without one, on an ex-date, or when close_date is older than most rows'
 	Roe            *float64               `protobuf:"fixed64,15,opt,name=roe,proto3,oneof" json:"roe,omitempty"`                                          // %, `eps` over book value per share; unset without both
 	RatingCoverage string                 `protobuf:"bytes,16,opt,name=rating_coverage,json=ratingCoverage,proto3" json:"rating_coverage,omitempty"`      // "5 of 10 hold, 9 evaluated"; "" when unrated
 	// Nepal Rastra Bank's figures, lenders only; their quarter can trail `period`.
 	NplPercent          *float64 `protobuf:"fixed64,17,opt,name=npl_percent,json=nplPercent,proto3,oneof" json:"npl_percent,omitempty"`
 	CarPercent          *float64 `protobuf:"fixed64,18,opt,name=car_percent,json=carPercent,proto3,oneof" json:"car_percent,omitempty"`
 	LenderMetricsPeriod string   `protobuf:"bytes,19,opt,name=lender_metrics_period,json=lenderMetricsPeriod,proto3" json:"lender_metrics_period,omitempty"` // "Q1 2083/84"; "" without a row
+	RatingCapReason     string   `protobuf:"bytes,20,opt,name=rating_cap_reason,json=ratingCapReason,proto3" json:"rating_cap_reason,omitempty"`             // Rating.cap_reason for the stored letter; "" when nothing lowered it
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -287,6 +288,13 @@ func (x *ScreenerRow) GetCarPercent() float64 {
 func (x *ScreenerRow) GetLenderMetricsPeriod() string {
 	if x != nil {
 		return x.LenderMetricsPeriod
+	}
+	return ""
+}
+
+func (x *ScreenerRow) GetRatingCapReason() string {
+	if x != nil {
+		return x.RatingCapReason
 	}
 	return ""
 }
@@ -942,7 +950,7 @@ const file_ntx_v1_company_proto_rawDesc = "" +
 	"\x14ntx/v1/company.proto\x12\x06ntx.v1\x1a\x13ntx/v1/common.proto\"\x15\n" +
 	"\x13ListScreenerRequest\"?\n" +
 	"\x14ListScreenerResponse\x12'\n" +
-	"\x04rows\x18\x01 \x03(\v2\x13.ntx.v1.ScreenerRowR\x04rows\"\xd9\x05\n" +
+	"\x04rows\x18\x01 \x03(\v2\x13.ntx.v1.ScreenerRowR\x04rows\"\x85\x06\n" +
 	"\vScreenerRow\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12&\n" +
@@ -968,7 +976,8 @@ const file_ntx_v1_company_proto_rawDesc = "" +
 	"\vcar_percent\x18\x12 \x01(\x01H\n" +
 	"R\n" +
 	"carPercent\x88\x01\x01\x122\n" +
-	"\x15lender_metrics_period\x18\x13 \x01(\tR\x13lenderMetricsPeriodB\b\n" +
+	"\x15lender_metrics_period\x18\x13 \x01(\tR\x13lenderMetricsPeriod\x12*\n" +
+	"\x11rating_cap_reason\x18\x14 \x01(\tR\x0fratingCapReasonB\b\n" +
 	"\x06_closeB\x05\n" +
 	"\x03_peB\x05\n" +
 	"\x03_pbB\x06\n" +

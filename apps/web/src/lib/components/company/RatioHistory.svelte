@@ -18,6 +18,9 @@
 			.map((q) => ({ period: q.period, peRatio: q.trailingPe as number }))
 			.slice(-12)
 	);
+	// The bars can stop before the newest filing, and an old bar must not pass for today's PE.
+	let endsAt = $derived(rows.at(-1)?.period);
+	let upToDate = $derived(endsAt === quarters.at(-1)?.period);
 	let max = $derived(Math.max(...rows.map((r) => r.peRatio), median ?? 0) * 1.15);
 	const fmt = (v: number) => `${v.toLocaleString('en-NP', { maximumFractionDigits: 2 })}x`;
 </script>
@@ -31,16 +34,11 @@
 					class="absolute inset-x-0 border-t border-dashed border-foreground/60"
 					style="bottom: {(median / max) * 100}%"
 					aria-hidden="true"
-				>
-					<span
-						class="absolute -top-5 right-0 rounded bg-card px-1 text-[11px] text-muted-foreground tabular-nums"
-						>median {fmt(median)}</span
-					>
-				</div>
+				></div>
 			{/if}
-			<div class="flex h-44 items-end gap-2">
+			<div class="flex h-44 items-end gap-1">
 				{#each rows as r, i (r.period)}
-					{@const latest = i === rows.length - 1}
+					{@const latest = upToDate && i === rows.length - 1}
 					<div
 						class="h-full min-w-0 flex-1 flex-col items-center justify-end {i < rows.length - 6
 							? 'hidden sm:flex'
@@ -48,7 +46,7 @@
 						title="{r.period}: PE {fmt(r.peRatio ?? 0)}"
 					>
 						<span
-							class="mb-1 text-[11px] tabular-nums {latest
+							class="relative z-1 mb-1 bg-card text-[11px] tabular-nums {latest
 								? 'font-medium'
 								: 'text-muted-foreground'}">{fmt(r.peRatio ?? 0)}</span
 						>
@@ -60,7 +58,7 @@
 				{/each}
 			</div>
 		</div>
-		<div class="mt-1 flex gap-2">
+		<div class="mt-1 flex gap-1">
 			{#each rows as r, i (r.period)}
 				<span
 					class="min-w-0 flex-1 text-center text-[10px] text-muted-foreground {i < rows.length - 6
@@ -70,8 +68,14 @@
 			{/each}
 		</div>
 		<p class="mt-3 text-xs text-muted-foreground">
-			PE at each filing's price on the four quarters to it{#if current !== undefined}; at the latest
-				close it is {fmt(current)}{/if}.
+			PE at each filing's price on the four quarters to it{upToDate && current !== undefined
+				? `; at the latest close it is ${fmt(current)}`
+				: ''}.
+			{#if !upToDate}
+				The bars end at {endsAt}; no later filing has a four-quarter PE.
+				{#if current !== undefined}The check reads {fmt(current)}, the PE at the latest close.{/if}
+			{/if}
+			{median !== undefined ? `The dashed line is the median, ${fmt(median)}.` : ''}
 		</p>
 	</div>
 {:else}

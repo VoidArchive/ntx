@@ -20,12 +20,26 @@ type Funds struct {
 	AsOf                string // NAV report month
 }
 
+// observations keeps the rows where the split moved, each dated when it did. A row is also
+// stored when only the share counts moved, as after a bonus issue.
 func observations(rows []sqlc.OwnershipHistory) []Observation {
 	out := make([]Observation, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Observation{AsOf: r.AsOf, Promoter: val(r.PromoterPercent), Public: val(r.PublicPercent)})
+		o := Observation{AsOf: r.AsOf, Promoter: val(r.PromoterPercent), Public: val(r.PublicPercent)}
+		if len(out) > 0 && printedShare(out[len(out)-1].Promoter) == printedShare(o.Promoter) {
+			continue
+		}
+		out = append(out, o)
 	}
 	return out
+}
+
+// printedShare is a share as the page prints it, so two rows differ only when a reader sees it.
+func printedShare(v *float64) string {
+	if v == nil {
+		return ""
+	}
+	return fmt.Sprintf("%.2f%%", *v)
 }
 
 func ownership(obs []Observation) []Claim {
@@ -42,7 +56,7 @@ func ownership(obs []Observation) []Claim {
 	out := []Claim{
 		claim(fmt.Sprintf("Promoters hold %.2f%% and the public %.2f%%.", *cur.Promoter, *cur.Public), *cur.Promoter),
 	}
-	// Rows are changes, so the row before the newest is the split it moved from.
+	// Rows are changes, so the row before the newest is the holding it moved from.
 	if len(obs) == 1 {
 		return append(
 			out,
@@ -54,7 +68,12 @@ func ownership(obs []Observation) []Claim {
 		return out
 	}
 	return append(out, claim(
-		fmt.Sprintf("The promoter share moved from %.2f%% to %.2f%% on %s.", *prev.Promoter, *cur.Promoter, cur.AsOf),
+		fmt.Sprintf(
+			"The promoter share moved from %s to %s on %s.",
+			printedShare(prev.Promoter),
+			printedShare(cur.Promoter),
+			cur.AsOf,
+		),
 		*prev.Promoter,
 	))
 }

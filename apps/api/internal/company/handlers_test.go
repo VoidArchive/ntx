@@ -226,3 +226,73 @@ func TestListScreener(t *testing.T) {
 		}
 	}
 }
+
+// The company page and the screener must price the same share count (paid-up capital lags a bonus issue).
+func TestMarketCapSharesAgree(t *testing.T) {
+	ctx := context.Background()
+	q := database.OpenTestDB(t)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(q.UpsertCompany(ctx, sqlc.UpsertCompanyParams{
+		ID: 166, Name: "Deprosc", Symbol: "DDBL", Status: "A", Sector: "Microfinance", InstrumentType: "Equity",
+	}))
+	must(q.UpsertFundamental(ctx, sqlc.UpsertFundamentalParams{
+		CompanyID: 166, FiscalYear: "2026-2027", Quarter: "First Quarter",
+		PaidUpCapital: sql.NullFloat64{Float64: 2_055_114_300, Valid: true},
+	}))
+	must(q.UpsertOwnership(ctx, sqlc.UpsertOwnershipParams{
+		CompanyID: 166, ListedShares: sql.NullInt64{Int64: 22_606_257, Valid: true},
+	}))
+	must(q.UpsertPrice(ctx, sqlc.UpsertPriceParams{
+		CompanyID: 166, BusinessDate: "2026-12-23", ClosePrice: sql.NullFloat64{Float64: 761, Valid: true},
+	}))
+	svc := NewCompanyService(q)
+	page, err := svc.GetCompany(ctx, connect.NewRequest(&ntxv1.GetCompanyRequest{Symbol: "DDBL"}))
+	must(err)
+	list, err := svc.ListScreener(ctx, connect.NewRequest(&ntxv1.ListScreenerRequest{}))
+	must(err)
+	shares := page.Msg.GetCompany().GetListedShares()
+	if got := list.Msg.GetRows()[0].GetMarketCap(); shares != 22_606_257 || got != 761*float64(shares) {
+		t.Errorf("page shares %d, screener market cap %.0f", shares, got)
+	}
+}
+
+// A company that did not trade lately keeps its close and date but has no change today.
+func TestScreenerOldCloseHasNoChange(t *testing.T) {
+	ctx := context.Background()
+	q := database.OpenTestDB(t)
+	closes := map[string][]string{
+		"AAA": {"2026-12-22", "2026-12-23"},
+		"BBB": {"2026-12-22", "2026-12-23"},
+		"NLO": {"2026-09-29", "2026-09-30"},
+	}
+	id := int64(0)
+	for symbol, days := range closes {
+		id++
+		if err := q.UpsertCompany(ctx, sqlc.UpsertCompanyParams{
+			ID: id, Name: symbol, Symbol: symbol, Status: "A", Sector: "Others", InstrumentType: "Equity",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		for i, day := range days {
+			if err := q.UpsertPrice(ctx, sqlc.UpsertPriceParams{
+				CompanyID: id, BusinessDate: day, ClosePrice: sql.NullFloat64{Float64: float64(100 + i), Valid: true},
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	res, err := NewCompanyService(q).ListScreener(ctx, connect.NewRequest(&ntxv1.ListScreenerRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range res.Msg.GetRows() {
+		if old := r.GetSymbol() == "NLO"; (r.ChangePercent == nil) != old || r.Close == nil {
+			t.Errorf("%s: close %v, change %v", r.GetSymbol(), r.Close, r.ChangePercent)
+		}
+	}
+}

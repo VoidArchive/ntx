@@ -4,35 +4,27 @@
 	import { Sector } from '#lib/gen/ntx/v1/common_pb.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { untrack } from 'svelte';
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
+	import { basis, differs, usual, usualDates } from '#lib/as-of.js';
+	import { isLender, sectorNames, symbolList } from '#lib/utils.js';
 
 	let { data }: { data: PageData } = $props();
 
-	const sectors = [
-		{ value: Sector.COMMERCIAL_BANK, label: 'Banks' },
-		{ value: Sector.DEVELOPMENT_BANK, label: 'Dev Banks' },
-		{ value: Sector.FINANCE, label: 'Finance' },
-		{ value: Sector.MICROFINANCE, label: 'Microfinance' },
-		{ value: Sector.LIFE_INSURANCE, label: 'Life Insurance' },
-		{ value: Sector.NON_LIFE_INSURANCE, label: 'Non-Life Insurance' },
-		{ value: Sector.HYDROPOWER, label: 'Hydropower' },
-		{ value: Sector.MANUFACTURING, label: 'Manufacturing' },
-		{ value: Sector.HOTEL, label: 'Hotels' },
-		{ value: Sector.TRADING, label: 'Trading' },
-		{ value: Sector.INVESTMENT, label: 'Investment' },
-		{ value: Sector.MUTUAL_FUND, label: 'Mutual Fund' },
-		{ value: Sector.OTHERS, label: 'Others' }
-	];
-	const sectorLabel = new Map(sectors.map((s) => [s.value, s.label]));
+	// A mutual fund is not a company here, so it has no chip.
+	const sectors = Object.entries(sectorNames)
+		.map(([value, label]) => ({ value: Number(value), label }))
+		.filter((s) => s.value !== Sector.MUTUAL_FUND);
 
 	// Range filters, read from `<key>_min` and `<key>_max`; `value` is the row's figure in the input's unit.
-	const ranges: {
+	type Range = {
 		key: string;
 		label: string;
 		unit: string;
 		step: string;
 		value: (r: ScreenerRow) => number | undefined;
-	}[] = [
+	};
+	const ratioRanges: Range[] = [
 		{ key: 'pe', label: 'PE', unit: 'x', step: '1', value: (r) => r.pe },
 		{ key: 'pb', label: 'PB', unit: 'x', step: '0.1', value: (r) => r.pb },
 		{ key: 'eps', label: 'EPS', unit: 'Rs', step: '1', value: (r) => r.eps },
@@ -46,14 +38,32 @@
 			value: (r) => (r.marketCap === undefined ? undefined : r.marketCap / 1e7)
 		}
 	];
+	const nplRange: Range = {
+		key: 'npl',
+		label: 'NPL',
+		unit: '%',
+		step: '0.5',
+		value: (r) => r.nplPercent
+	};
 
 	type NumericKey =
-		'close' | 'changePercent' | 'pe' | 'pb' | 'eps' | 'roe' | 'yield' | 'marketCap' | 'turnover';
+		| 'close'
+		| 'changePercent'
+		| 'pe'
+		| 'pb'
+		| 'eps'
+		| 'roe'
+		| 'yield'
+		| 'marketCap'
+		| 'nplPercent'
+		| 'turnover';
 	type SortKey = 'symbol' | 'rating' | NumericKey;
 
 	// Column order; `param` is the URL spelling, `desc` the direction a first click sorts by.
-	const columns: { key: SortKey; param: string; label: string; desc: boolean }[] = [
+	const allColumns: { key: SortKey; param: string; label: string; desc: boolean }[] = [
 		{ key: 'symbol', param: 'symbol', label: 'Symbol', desc: false },
+		{ key: 'rating', param: 'rating', label: 'Rating', desc: false },
+		{ key: 'nplPercent', param: 'npl', label: 'NPL', desc: false },
 		{ key: 'close', param: 'close', label: 'Close', desc: true },
 		{ key: 'changePercent', param: 'change', label: 'Today', desc: true },
 		{ key: 'pe', param: 'pe', label: 'PE', desc: false },
@@ -62,8 +72,7 @@
 		{ key: 'roe', param: 'roe', label: 'ROE', desc: true },
 		{ key: 'yield', param: 'yield', label: 'Yield', desc: true },
 		{ key: 'marketCap', param: 'market_cap', label: 'Mkt cap, Rs cr', desc: true },
-		{ key: 'turnover', param: 'turnover', label: 'Turnover, Rs cr', desc: true },
-		{ key: 'rating', param: 'rating', label: 'Rating', desc: false }
+		{ key: 'turnover', param: 'turnover', label: 'Turnover, Rs cr', desc: true }
 	];
 
 	// The URL is the only filter state, so a filter set is a link and back works.
@@ -74,18 +83,32 @@
 	let sectorFilter = $derived(
 		new SvelteSet((params.get('sector') ?? '').split(',').filter(Boolean).map(Number))
 	);
-	let minRating = $derived(params.get('rating') ?? '');
+	let ratingFilter = $derived(params.get('rating') ?? '');
 	let sortCol = $derived(
-		columns.find((c) => c.param === params.get('sort')) ??
-			columns.find((c) => c.key === 'marketCap')!
+		allColumns.find((c) => c.param === params.get('sort')) ??
+			allColumns.find((c) => c.key === 'marketCap')!
+	);
+	// NPL exists for lenders only, so it shows when every picked sector lends; a URL that filters
+	// or sorts by it shows it too, or the list would be narrowed by something out of sight.
+	let showNpl = $derived(
+		(sectorFilter.size > 0 && [...sectorFilter].every(isLender)) ||
+			sortCol.key === 'nplPercent' ||
+			!!(bound(nplRange, 'min') || bound(nplRange, 'max'))
+	);
+	let ranges = $derived(showNpl ? [...ratioRanges, nplRange] : ratioRanges);
+	let activeRanges = $derived(ranges.filter((f) => bound(f, 'min') || bound(f, 'max')));
+	let columns = $derived(
+		allColumns.filter(
+			(c) =>
+				(c.key !== 'nplPercent' || showNpl) && (c.key !== 'turnover' || sortCol.key === 'turnover')
+		)
 	);
 	let sortDesc = $derived(params.has('dir') ? params.get('dir') === 'desc' : sortCol.desc);
-	let hasFilters = $derived(
-		!!(q || sectorFilter.size || minRating) ||
-			ranges.some((f) => bound(f, 'min') || bound(f, 'max'))
-	);
+	let hasFilters = $derived(!!(q || sectorFilter.size || ratingFilter || activeRanges.length));
+	// A link that carries a range opens on it.
+	let showFilters = $state(untrack(() => activeRanges.length > 0));
 
-	function bound(f: (typeof ranges)[number], side: 'min' | 'max'): string {
+	function bound(f: Range, side: 'min' | 'max'): string {
 		return params.get(`${f.key}_${side}`) ?? '';
 	}
 
@@ -105,7 +128,7 @@
 		setParams({ sector: [...next].join(',') });
 	}
 
-	function sortBy(col: (typeof columns)[number]) {
+	function sortBy(col: (typeof allColumns)[number]) {
 		const desc = col.key === sortCol.key ? !sortDesc : col.desc;
 		setParams({ sort: col.param, dir: desc ? 'desc' : 'asc' });
 	}
@@ -122,10 +145,13 @@
 		return true;
 	}
 
+	let picked = $derived(symbolList(q, data.rows));
 	let rows = $derived.by(() => {
 		const needle = q.trim().toLowerCase();
 		const out = data.rows.filter((r) => {
+			if (picked && !picked.found.includes(r.symbol)) return false;
 			if (
+				!picked &&
 				needle &&
 				!r.symbol.toLowerCase().includes(needle) &&
 				!r.name.toLowerCase().includes(needle)
@@ -134,8 +160,7 @@
 			if (sectorFilter.size && !sectorFilter.has(r.sector)) return false;
 			for (const f of ranges)
 				if (!inRange(f.value(r), bound(f, 'min'), bound(f, 'max'))) return false;
-			// Letters order A < B < C < D; unrated never meets a minimum.
-			if (minRating && (!r.rating || r.rating > minRating)) return false;
+			if (ratingFilter && r.rating !== ratingFilter) return false;
 			return true;
 		});
 		const key = sortCol.key;
@@ -150,6 +175,66 @@
 				return Number(av === undefined) - Number(bv === undefined);
 			return dir * (av - bv);
 		});
+	});
+
+	// Taken from every row, not the filtered ones, so the line above the table stays put while filtering.
+	let common = $derived(usualDates(data.rows));
+	// Every row, like the line it stands in: a close from an earlier day than the common one.
+	let older = $derived(
+		data.rows.filter((r) => r.closeDate && r.closeDate < common.closeDate).map((r) => r.symbol)
+	);
+	// Banks and microfinance get their NPL at different quarters, so this one follows the picked sectors.
+	let nplPeriod = $derived(
+		usual(
+			data.rows
+				.filter((r) => !sectorFilter.size || sectorFilter.has(r.sector))
+				.map((r) => r.lenderMetricsPeriod)
+		)
+	);
+	function exception(r: ScreenerRow): string {
+		const npl = showNpl && r.nplPercent !== undefined && r.lenderMetricsPeriod !== nplPeriod;
+		return [
+			differs(r, common, r.eps !== undefined),
+			npl ? `NPL ${r.lenderMetricsPeriod || 'period not recorded'}` : ''
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
+	let hasExceptions = $derived(rows.some((r) => exception(r)));
+
+	// The filters in words: "Microfinance, rated B, PE at most 15x".
+	let filterText = $derived(
+		[
+			picked ? pickedText(picked) : q.trim() && `matching “${q.trim()}”`,
+			[...sectorFilter].map((v) => sectorNames[v] ?? 'Others').join(' or '),
+			ratingFilter && `rated ${ratingFilter}`,
+			...activeRanges.map(rangeText)
+		]
+			.filter(Boolean)
+			.join(', ')
+	);
+	function pickedText(p: { found: string[]; unknown: string[] }): string {
+		return p.found.join(', ') + (p.unknown.length ? ` (no symbol ${p.unknown.join(', ')})` : '');
+	}
+	function rangeText(f: Range): string {
+		const amount = (v: string) => {
+			if (f.unit === 'Rs') return `Rs ${v}`;
+			return f.unit === 'Rs cr' ? `Rs ${v} crore` : `${v}${f.unit}`;
+		};
+		const [min, max] = [bound(f, 'min'), bound(f, 'max')];
+		if (min && max) return `${f.label} ${amount(min)} to ${amount(max)}`;
+		return min ? `${f.label} at least ${amount(min)}` : `${f.label} at most ${amount(max)}`;
+	}
+
+	// A phone row always has these four; the sorted or filtered figure joins when it is another one.
+	const phoneKeys: SortKey[] = ['pe', 'pb', 'roe', 'yield'];
+	const onFirstLine: SortKey[] = ['symbol', 'rating', 'close', 'changePercent'];
+	const rangeColumn: Record<string, SortKey> = { cap: 'marketCap', npl: 'nplPercent' };
+	let phoneColumns = $derived.by(() => {
+		const wanted = [sortCol.key, ...activeRanges.map((f) => rangeColumn[f.key] ?? f.key)];
+		return allColumns.filter(
+			(c) => phoneKeys.includes(c.key) || (wanted.includes(c.key) && !onFirstLine.includes(c.key))
+		);
 	});
 
 	function rank(rating: string): string {
@@ -184,13 +269,19 @@
 				: `${r.changePercent > 0 ? '+' : ''}${num(r.changePercent)}%`;
 		if (key === 'pe' || key === 'pb') return r[key] === undefined ? '—' : `${num(r[key], 1)}x`;
 		if (key === 'eps') return num(r.eps);
+		if (key === 'nplPercent') {
+			if (r.nplPercent !== undefined) return `${num(r.nplPercent)}%`;
+			return isLender(r.sector) ? 'not recorded' : '—';
+		}
 		if (key === 'yield' || key === 'roe') return r[key] === undefined ? '—' : `${num(r[key], 1)}%`;
 		if (key === 'marketCap') return crore(r.marketCap);
 		return crore(r.turnover, 2);
 	}
 
 	const inputClass =
-		'h-8 w-20 rounded-md border border-input bg-background px-2 text-sm tabular-nums placeholder:text-muted-foreground focus:border-foreground focus:outline-none';
+		'h-8 rounded-md border border-input bg-background px-2 text-sm tabular-nums placeholder:text-muted-foreground';
+	const buttonClass =
+		'h-8 rounded-md border border-input bg-background px-3 hover:bg-accent max-sm:px-2';
 </script>
 
 <svelte:head>
@@ -200,47 +291,108 @@
 <div class="mx-auto min-h-screen max-w-7xl px-4 py-6">
 	<header class="card-report">
 		<h1 class="font-serif text-3xl font-medium tracking-tight">Screener</h1>
-		<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
-			{data.rows.length} listed on NEPSE. Set a range on any ratio to narrow the list. PE, EPS and ROE
-			are over the last four quarters where four consecutive quarters exist, else from the latest filing,
-			and the As-of column says which; book value and yield use the latest filing; the rating is one letter
-			for its published checks, with one more for lenders, on non-performing loans: at 5% or more, the
-			rating is C at best.
+		<p class="mt-2 max-w-3xl font-serif text-xl leading-snug" aria-live="polite">
+			{#if hasFilters}
+				{rows.length} of {data.rows.length} companies: {filterText}.
+			{:else}
+				{data.rows.length} companies listed on NEPSE.
+			{/if}
 		</p>
 
 		<!-- Filters: every control writes the URL -->
-		<div class="mt-6 flex flex-col gap-4 text-sm">
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+		<div class="mt-4 flex flex-col gap-3 text-sm">
+			<div class="flex flex-wrap items-center gap-2">
 				<input
 					type="search"
-					placeholder="Symbol or name"
+					placeholder="Name, or NABIL, GBIME"
+					aria-label="Search by name or symbol; commas or spaces separate several symbols"
 					value={q}
 					oninput={(e) => setParams({ q: e.currentTarget.value })}
-					class="{inputClass} w-48"
+					class="{inputClass} w-full sm:w-56"
 				/>
-				<label class="flex items-center gap-1">
-					Rating at least
+				<select
+					value={ratingFilter}
+					onchange={(e) => setParams({ rating: e.currentTarget.value })}
+					aria-label="Rating"
+					class="{inputClass} max-sm:w-25 max-sm:px-1"
+				>
+					<option value="">Any rating</option>
+					{#each ['A', 'B', 'C', 'D'] as letter (letter)}
+						<option value={letter}>Rated {letter}</option>
+					{/each}
+				</select>
+				<!-- Below 1360px the list has no column heads to sort by. -->
+				<span class="flex items-center gap-1 min-[1360px]:hidden">
 					<select
-						value={minRating}
-						onchange={(e) => setParams({ rating: e.currentTarget.value })}
-						class="{inputClass} w-16"
+						value={sortCol.param}
+						onchange={(e) => setParams({ sort: e.currentTarget.value, dir: '' })}
+						aria-label="Sort by"
+						class="{inputClass} max-sm:w-22 max-sm:px-1"
 					>
-						<option value="">any</option>
-						{#each ['A', 'B', 'C', 'D'] as letter (letter)}
-							<option value={letter}>{letter}</option>
+						{#each allColumns.filter((c) => c.key !== 'nplPercent' || showNpl) as col (col.key)}
+							<option value={col.param}>{col.label.split(',')[0]}</option>
 						{/each}
 					</select>
-				</label>
+					<button
+						onclick={() => sortBy(sortCol)}
+						aria-label={sortDesc
+							? 'Descending; switch to ascending'
+							: 'Ascending; switch to descending'}
+						class="size-8 rounded-md border border-input bg-background hover:bg-accent"
+						>{sortDesc ? '▼' : '▲'}</button
+					>
+				</span>
+				<button
+					onclick={() => (showFilters = !showFilters)}
+					aria-expanded={showFilters}
+					aria-controls="screener-sectors screener-ranges"
+					class={buttonClass}
+				>
+					<span class="min-[1360px]:hidden"
+						>Filters{sectorFilter.size + activeRanges.length
+							? ` (${sectorFilter.size + activeRanges.length})`
+							: ''}</span
+					>
+					<span class="max-[1360px]:hidden"
+						>More filters{activeRanges.length ? ` (${activeRanges.length})` : ''}</span
+					>
+				</button>
 				{#if hasFilters}
 					<button
 						onclick={clear}
-						class="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+						class="h-8 text-muted-foreground underline underline-offset-2 hover:text-foreground"
 					>
 						Clear
 					</button>
 				{/if}
 			</div>
-			<div class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+			<div
+				id="screener-sectors"
+				role="group"
+				aria-label="Sectors"
+				class="flex-wrap gap-1.5 min-[1360px]:flex min-[1360px]:gap-1 {showFilters
+					? 'flex'
+					: 'hidden'}"
+			>
+				{#each sectors as sector (sector.value)}
+					<button
+						onclick={() => toggleSector(sector.value)}
+						aria-pressed={sectorFilter.has(sector.value)}
+						class="rounded-full px-2.5 py-1 text-xs transition-colors min-[1360px]:px-2 {sectorFilter.has(
+							sector.value
+						)
+							? 'bg-foreground text-background'
+							: 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground'}"
+					>
+						{sector.label}
+					</button>
+				{/each}
+			</div>
+			<div
+				id="screener-ranges"
+				hidden={!showFilters}
+				class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6"
+			>
 				{#each ranges as f (f.key)}
 					<fieldset>
 						<legend class="mb-1 text-muted-foreground">{f.label}, {f.unit}</legend>
@@ -268,36 +420,90 @@
 					</fieldset>
 				{/each}
 			</div>
-			<div class="flex flex-wrap gap-1.5">
-				{#each sectors as sector (sector.value)}
-					<button
-						onclick={() => toggleSector(sector.value)}
-						aria-pressed={sectorFilter.has(sector.value)}
-						class="rounded-full px-2.5 py-1 text-xs transition-colors {sectorFilter.has(
-							sector.value
-						)
-							? 'bg-foreground text-background'
-							: 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground'}"
-					>
-						{sector.label}
-					</button>
-				{/each}
-			</div>
 		</div>
 	</header>
 
-	<section class="mt-6 card-report">
-		<p class="text-xs text-muted-foreground tabular-nums">
-			{rows.length} of {data.rows.length} companies
-		</p>
+	<section class="mt-6 card-report" aria-label="Companies">
+		<div class="text-xs text-muted-foreground tabular-nums">
+			Close of {common.closeDate || 'not recorded'}. PE, EPS and ROE: {basis(common.period)}, unless
+			the row says otherwise.
+			{#if older.length}
+				{older.length === 1 ? '1 company has' : `${older.length} companies have`} an older close:
+				{#each older.slice(0, 3) as symbol, i (symbol)}{i ? ', ' : ''}<a
+						href="/company/{symbol}"
+						class="underline underline-offset-2 hover:text-foreground">{symbol}</a
+					>{/each}{older.length > 3 ? ` and ${older.length - 3} more` : ''}.
+			{/if}
+			{#if showNpl}
+				NPL: {nplPeriod || 'quarter not recorded'}, from Nepal Rastra Bank.
+			{/if}
+			<details class="inline">
+				<summary
+					class="inline cursor-pointer underline underline-offset-2 hover:text-foreground [&::-webkit-details-marker]:hidden"
+					>How these are worked out</summary
+				>
+				<p class="mt-2 mb-1 max-w-3xl text-sm">
+					PE, EPS and ROE are over the last four quarters where four consecutive quarters exist,
+					else from the latest filing, annualized. Book value and yield use the latest filing. A row
+					whose period or close differs from the ones above says so. The rating is one letter for
+					the published checks, with one more for lenders, on non-performing loans: at 5% or more,
+					the rating is C at best.
+				</p>
+			</details>
+		</div>
 
-		<div class="table-scroll mt-3">
-			<table class="w-full text-sm whitespace-nowrap tabular-nums [&_td+td]:pl-3 [&_th+th]:pl-3">
-				<thead class="text-xs text-muted-foreground">
+		<ul class="mt-2 text-sm tabular-nums min-[1360px]:hidden" aria-label="Companies">
+			{#each rows as r (r.symbol)}
+				{@const own = exception(r)}
+				<li class="border-b border-border/50">
+					<a
+						href="/company/{r.symbol}"
+						class="-mx-2 block rounded px-2 py-2 transition-colors hover:bg-accent/40"
+					>
+						<span class="flex items-baseline gap-2">
+							<span class="font-medium">{r.symbol}</span>
+							<span class="text-muted-foreground"
+								><span class="sr-only">Rating </span>{r.rating || 'unrated'}</span
+							>
+							<span class="ml-auto">{cell(r, 'close')}</span>
+							<span class="w-16 text-right {tone(r.changePercent)}">{cell(r, 'changePercent')}</span
+							>
+						</span>
+						<span class="block truncate text-xs text-muted-foreground">{r.name}</span>
+						<span class="flex flex-wrap gap-x-3 text-xs">
+							{#each phoneColumns as col (col.key)}
+								<span
+									><span class="text-muted-foreground">{col.label}</span>
+									{cell(r, col.key)}</span
+								>
+							{/each}
+							{#if own}<span class="text-muted-foreground">{own}</span>{/if}
+						</span>
+					</a>
+				</li>
+			{:else}
+				<li class="py-12 text-center text-muted-foreground">
+					No company matches. <button onclick={clear} class="underline">Clear filters</button>
+				</li>
+			{/each}
+		</ul>
+
+		<!-- Shown only where every column fits, so the head can stick to the window. -->
+		<div class="mt-3 hidden min-[1360px]:block">
+			<table
+				class="w-full text-sm whitespace-nowrap tabular-nums [&_td+td]:pl-2 min-[1440px]:[&_td+td]:pl-3 [&_th+th]:pl-2 min-[1440px]:[&_th+th]:pl-3"
+			>
+				<thead class="sticky top-0 bg-card text-xs text-muted-foreground">
 					<tr class="border-b border-border">
 						{#each columns as col (col.key)}
 							<th
-								class="py-2 font-normal {col.key === 'symbol' ? 'text-left' : 'text-right'}"
+								class="py-2 align-bottom font-normal whitespace-normal {col.label.includes(',')
+									? 'min-w-18'
+									: ''} {col.key === 'symbol'
+									? 'text-left'
+									: col.key === 'rating'
+										? 'text-center'
+										: 'text-right'}"
 								aria-sort={col.key === sortCol.key
 									? sortDesc
 										? 'descending'
@@ -310,16 +516,23 @@
 										? 'text-foreground'
 										: ''}"
 								>
-									{col.label}{#if col.key === sortCol.key}
-										<span aria-hidden="true">{sortDesc ? ' ▼' : ' ▲'}</span>{/if}
+									{col.label}{#if col.key === sortCol.key}<span aria-hidden="true"
+											>&nbsp;{sortDesc ? '▼' : '▲'}</span
+										>{/if}
 								</button>
 							</th>
 							{#if col.key === 'symbol'}
-								<th class="py-2 text-left font-normal">Name</th>
-								<th class="py-2 text-left font-normal">Sector</th>
-								<th class="py-2 text-left font-normal">As of</th>
+								<th class="min-w-28 py-2 text-left align-bottom font-normal">Name</th>
 							{/if}
 						{/each}
+						{#if sectorFilter.size !== 1}
+							<th class="py-2 text-left align-bottom font-normal">Sector</th>
+						{/if}
+						{#if hasExceptions}
+							<th class="min-w-28 py-2 text-left align-bottom font-normal"
+								>Date or period if different</th
+							>
+						{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -327,11 +540,14 @@
 						<tr class="border-b border-border/50 hover:bg-accent/40">
 							{#each columns as col (col.key)}
 								<td
-									class="py-1.5 {col.key === 'symbol' ? 'text-left' : 'text-right'} {col.key ===
-									'changePercent'
-										? tone(r.changePercent)
-										: ''}"
-									title={col.key === 'rating' ? r.ratingCoverage || undefined : undefined}
+									class="py-1.5 {col.key === 'symbol'
+										? 'text-left'
+										: col.key === 'rating'
+											? 'text-center'
+											: 'text-right'} {col.key === 'changePercent' ? tone(r.changePercent) : ''}"
+									title={col.key === 'rating'
+										? [r.ratingCapReason, r.ratingCoverage].filter(Boolean).join(' ') || undefined
+										: undefined}
 								>
 									{#if col.key === 'symbol'}
 										<a href="/company/{r.symbol}" class="font-medium hover:underline">{r.symbol}</a>
@@ -340,18 +556,21 @@
 									{/if}
 								</td>
 								{#if col.key === 'symbol'}
-									<td class="max-w-44 truncate py-1.5 text-muted-foreground" title={r.name}
-										>{r.name}</td
-									>
-									<td class="py-1.5 text-muted-foreground"
-										>{sectorLabel.get(r.sector) ?? 'Others'}</td
-									>
-									<!-- Each row's own filing and close: rows differ, so one footer line would not do. -->
-									<td class="py-1.5 text-xs text-muted-foreground"
-										>{r.period || 'not recorded'} · {r.closeDate || 'not recorded'}</td
+									<!-- Takes the width the other columns leave, so an added column shortens names first. -->
+									<td
+										class="w-full max-w-0 min-w-28 truncate py-1.5 text-muted-foreground"
+										title={r.name}>{r.name}</td
 									>
 								{/if}
 							{/each}
+							{#if sectorFilter.size !== 1}
+								<td class="py-1.5 text-muted-foreground">{sectorNames[r.sector] ?? 'Others'}</td>
+							{/if}
+							{#if hasExceptions}
+								<td class="py-1.5 text-xs whitespace-normal text-muted-foreground"
+									>{exception(r)}</td
+								>
+							{/if}
 						</tr>
 					{:else}
 						<tr

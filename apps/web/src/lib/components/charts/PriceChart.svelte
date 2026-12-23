@@ -68,8 +68,10 @@
 						'stroke-dasharray': '3 3'
 					},
 					label: {
+						// Centred on its line, a label near the last close would run past the card.
+						...((date.getTime() - first) / (last - first) > 0.8 && { textAnchor: 'end' as const }),
 						class:
-							e.kind === 'result' ? 'fill-muted-foreground text-[10px]' : 'fill-chart-4 text-[10px]'
+							e.kind === 'result' ? 'fill-muted-foreground text-[11px]' : 'fill-chart-4 text-[11px]'
 					}
 				}
 			}));

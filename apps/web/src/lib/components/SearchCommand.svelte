@@ -24,8 +24,8 @@
 	let inputEl = $state<HTMLInputElement | null>(null);
 
 	let results = $derived.by(() => {
-		if (!query.trim() || companies.length === 0) return [];
-		const q = query.toLowerCase();
+		const q = query.trim().toLowerCase();
+		if (!q) return [];
 		return companies
 			.filter((c) => c.symbol.toLowerCase().includes(q) || c.name.toLowerCase().includes(q))
 			.slice(0, 8);
@@ -38,7 +38,13 @@
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (!isOpen || results.length === 0) return;
+		if (!isOpen) return;
+		if (e.key === 'Escape') {
+			isOpen = false;
+			inputEl?.blur();
+			return;
+		}
+		if (results.length === 0) return;
 
 		if (e.key === 'ArrowDown') {
 			e.preventDefault();
@@ -49,9 +55,6 @@
 		} else if (e.key === 'Enter') {
 			e.preventDefault();
 			handleSelect(results[selectedIndex].symbol);
-		} else if (e.key === 'Escape') {
-			isOpen = false;
-			inputEl?.blur();
 		}
 	}
 
@@ -88,11 +91,14 @@
 			<div
 				class="absolute -inset-1 rounded-2xl bg-gradient-to-r from-chart-1/20 via-positive/10 to-chart-2/20 opacity-0 blur-xl transition-opacity duration-500 group-focus-within:opacity-100"
 			></div>
-			<div class="relative flex items-center rounded-xl border border-border bg-card shadow-lg">
+			<div
+				class="relative flex items-center rounded-xl border border-border bg-card shadow-lg focus-within:ring-2 focus-within:ring-ring"
+			>
 				<Search class="ml-5 size-5 text-muted-foreground" />
 				<input
 					bind:this={inputEl}
 					type="text"
+					aria-label="Search companies by symbol or name"
 					{placeholder}
 					bind:value={query}
 					onkeydown={handleKeydown}
@@ -109,11 +115,14 @@
 		</div>
 	{:else}
 		<!-- Compact variant: navbar style -->
-		<div class="relative flex items-center rounded-lg border border-border bg-background">
+		<div
+			class="relative flex items-center rounded-lg border border-border bg-background focus-within:ring-2 focus-within:ring-ring"
+		>
 			<Search class="ml-3 size-4 text-muted-foreground" />
 			<input
 				bind:this={inputEl}
 				type="text"
+				aria-label="Search companies by symbol or name"
 				{placeholder}
 				bind:value={query}
 				onkeydown={handleKeydown}
@@ -124,6 +133,7 @@
 			{#if query}
 				<button
 					onclick={() => (query = '')}
+					aria-label="Clear the search"
 					class="mr-2 rounded p-0.5 text-muted-foreground hover:text-foreground"
 				>
 					<X class="size-3" />
@@ -139,7 +149,14 @@
 	{/if}
 
 	<!-- Results dropdown -->
-	{#if isOpen && results.length > 0}
+	{#if isOpen && results.length === 0}
+		<div
+			role="status"
+			class="absolute top-full z-50 mt-2 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-2xl"
+		>
+			No company matches
+		</div>
+	{:else if isOpen}
 		<div
 			class="absolute top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-border bg-card shadow-2xl {variant ===
 			'compact'

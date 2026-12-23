@@ -323,6 +323,13 @@ export declare type Rating = Message<"ntx.v1.Rating"> & {
    * @generated from field: int32 total = 4;
    */
   total: number;
+
+  /**
+   * Why the letter is lower than the checks alone would give, "Held at C: NPL 6.49%, …"; "" when nothing lowered it.
+   *
+   * @generated from field: string cap_reason = 5;
+   */
+  capReason: string;
 };
 
 /**
@@ -659,11 +666,15 @@ export declare type Quote = Message<"ntx.v1.Quote"> & {
   close: number;
 
   /**
+   * unset when old
+   *
    * @generated from field: optional double change = 2;
    */
   change?: number;
 
   /**
+   * unset when old
+   *
    * @generated from field: optional double change_percent = 3;
    */
   changePercent?: number;
@@ -681,6 +692,13 @@ export declare type Quote = Message<"ntx.v1.Quote"> & {
    * @generated from field: string business_date_bs = 5;
    */
   businessDateBs: string;
+
+  /**
+   * the market has had a session since this close
+   *
+   * @generated from field: bool old = 6;
+   */
+  old: boolean;
 };
 
 /**

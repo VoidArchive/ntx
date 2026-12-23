@@ -81,6 +81,8 @@ message Rating {
   int32 holds = 2;
   int32 evaluated = 3; // checks whose verdict is not "needs more history"
   int32 total = 4;     // every published check
+  // Why the letter is lower than the checks alone would give, "Held at C: NPL 6.49%, …"; "" when nothing lowered it.
+  string cap_reason = 5;
 }
 
 // One published rule and its verdict; a verdict is not a recommendation.
@@ -149,10 +151,11 @@ message Range {
 // The latest close and its change on the previous trading day.
 message Quote {
   double close = 1;
-  optional double change = 2;
-  optional double change_percent = 3;
+  optional double change = 2;         // unset when old
+  optional double change_percent = 3; // unset when old
   string business_date = 4;    // "2026-11-03"
   string business_date_bs = 5; // "Kartik 17, 2083"
+  bool old = 6;                // the market has had a session since this close
 }
 
 // One quarter's own result; stored profit is year-to-date, this is the difference.

@@ -211,6 +211,40 @@ func TestGetCompanyStoryPeersAndFooter(t *testing.T) {
 	}
 }
 
+func TestQuoteOlderThanTheMarket(t *testing.T) {
+	q := database.OpenTestDB(t)
+	seed(t, q)
+	quote := func() *ntxv1.Quote {
+		res, err := NewService(q).GetCompanyStory(
+			context.Background(),
+			connect.NewRequest(&ntxv1.GetCompanyStoryRequest{Symbol: "NABIL"}),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.GetQuote()
+	}
+	before := quote()
+	if err := q.UpsertMarketDay(
+		context.Background(),
+		sqlc.UpsertMarketDayParams{BusinessDate: before.GetBusinessDate()},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if got := quote(); got.GetOld() || got.ChangePercent == nil {
+		t.Errorf("a close of the latest session = %v", got)
+	}
+	if err := q.UpsertMarketDay(
+		context.Background(),
+		sqlc.UpsertMarketDayParams{BusinessDate: "2099-01-01"},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if got := quote(); !got.GetOld() || got.ChangePercent != nil || got.Change != nil {
+		t.Errorf("a close from before the latest session = %v", got)
+	}
+}
+
 func TestSyncRatings(t *testing.T) {
 	ctx := context.Background()
 	q := database.OpenTestDB(t)

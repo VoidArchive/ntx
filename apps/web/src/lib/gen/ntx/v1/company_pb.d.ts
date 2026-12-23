@@ -129,7 +129,7 @@ export declare type ScreenerRow = Message<"ntx.v1.ScreenerRow"> & {
   closeDate: string;
 
   /**
-   * %, on the previous close; unset without one or on an ex-date
+   * %, on the previous close; unset without one, on an ex-date, or when close_date is older than most rows'
    *
    * @generated from field: optional double change_percent = 14;
    */
@@ -167,6 +167,13 @@ export declare type ScreenerRow = Message<"ntx.v1.ScreenerRow"> & {
    * @generated from field: string lender_metrics_period = 19;
    */
   lenderMetricsPeriod: string;
+
+  /**
+   * Rating.cap_reason for the stored letter; "" when nothing lowered it
+   *
+   * @generated from field: string rating_cap_reason = 20;
+   */
+  ratingCapReason: string;
 };
 
 /**

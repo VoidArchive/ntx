@@ -499,11 +499,13 @@ func (x *Peer) GetPb() float64 {
 // A to D from the share of Holds among every published check; a check without
 // history counts as not holding (ADR 0005). Not a recommendation.
 type Rating struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Letter        string                 `protobuf:"bytes,1,opt,name=letter,proto3" json:"letter,omitempty"` // "A".."D", "" when unrated
-	Holds         int32                  `protobuf:"varint,2,opt,name=holds,proto3" json:"holds,omitempty"`
-	Evaluated     int32                  `protobuf:"varint,3,opt,name=evaluated,proto3" json:"evaluated,omitempty"` // checks whose verdict is not "needs more history"
-	Total         int32                  `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`         // every published check
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Letter    string                 `protobuf:"bytes,1,opt,name=letter,proto3" json:"letter,omitempty"` // "A".."D", "" when unrated
+	Holds     int32                  `protobuf:"varint,2,opt,name=holds,proto3" json:"holds,omitempty"`
+	Evaluated int32                  `protobuf:"varint,3,opt,name=evaluated,proto3" json:"evaluated,omitempty"` // checks whose verdict is not "needs more history"
+	Total     int32                  `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`         // every published check
+	// Why the letter is lower than the checks alone would give, "Held at C: NPL 6.49%, …"; "" when nothing lowered it.
+	CapReason     string `protobuf:"bytes,5,opt,name=cap_reason,json=capReason,proto3" json:"cap_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -564,6 +566,13 @@ func (x *Rating) GetTotal() int32 {
 		return x.Total
 	}
 	return 0
+}
+
+func (x *Rating) GetCapReason() string {
+	if x != nil {
+		return x.CapReason
+	}
+	return ""
 }
 
 // One published rule and its verdict; a verdict is not a recommendation.
@@ -1123,10 +1132,11 @@ func (x *Range) GetCount() int32 {
 type Quote struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Close          float64                `protobuf:"fixed64,1,opt,name=close,proto3" json:"close,omitempty"`
-	Change         *float64               `protobuf:"fixed64,2,opt,name=change,proto3,oneof" json:"change,omitempty"`
-	ChangePercent  *float64               `protobuf:"fixed64,3,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"`
-	BusinessDate   string                 `protobuf:"bytes,4,opt,name=business_date,json=businessDate,proto3" json:"business_date,omitempty"`         // "2026-11-03"
-	BusinessDateBs string                 `protobuf:"bytes,5,opt,name=business_date_bs,json=businessDateBs,proto3" json:"business_date_bs,omitempty"` // "Kartik 17, 2083"
+	Change         *float64               `protobuf:"fixed64,2,opt,name=change,proto3,oneof" json:"change,omitempty"`                                    // unset when old
+	ChangePercent  *float64               `protobuf:"fixed64,3,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"` // unset when old
+	BusinessDate   string                 `protobuf:"bytes,4,opt,name=business_date,json=businessDate,proto3" json:"business_date,omitempty"`            // "2026-11-03"
+	BusinessDateBs string                 `protobuf:"bytes,5,opt,name=business_date_bs,json=businessDateBs,proto3" json:"business_date_bs,omitempty"`    // "Kartik 17, 2083"
+	Old            bool                   `protobuf:"varint,6,opt,name=old,proto3" json:"old,omitempty"`                                                 // the market has had a session since this close
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1194,6 +1204,13 @@ func (x *Quote) GetBusinessDateBs() string {
 		return x.BusinessDateBs
 	}
 	return ""
+}
+
+func (x *Quote) GetOld() bool {
+	if x != nil {
+		return x.Old
+	}
+	return false
 }
 
 // One quarter's own result; stored profit is year-to-date, this is the difference.
@@ -1498,12 +1515,14 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"\x02pe\x18\x03 \x01(\x01H\x00R\x02pe\x88\x01\x01\x12\x13\n" +
 	"\x02pb\x18\x04 \x01(\x01H\x01R\x02pb\x88\x01\x01B\x05\n" +
 	"\x03_peB\x05\n" +
-	"\x03_pb\"j\n" +
+	"\x03_pb\"\x89\x01\n" +
 	"\x06Rating\x12\x16\n" +
 	"\x06letter\x18\x01 \x01(\tR\x06letter\x12\x14\n" +
 	"\x05holds\x18\x02 \x01(\x05R\x05holds\x12\x1c\n" +
 	"\tevaluated\x18\x03 \x01(\x05R\tevaluated\x12\x14\n" +
-	"\x05total\x18\x04 \x01(\x05R\x05total\"]\n" +
+	"\x05total\x18\x04 \x01(\x05R\x05total\x12\x1d\n" +
+	"\n" +
+	"cap_reason\x18\x05 \x01(\tR\tcapReason\"]\n" +
 	"\x05Check\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04rule\x18\x02 \x01(\tR\x04rule\x12\x18\n" +
@@ -1564,13 +1583,14 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"\x03low\x18\x01 \x01(\x01R\x03low\x12\x16\n" +
 	"\x06median\x18\x02 \x01(\x01R\x06median\x12\x12\n" +
 	"\x04high\x18\x03 \x01(\x01R\x04high\x12\x14\n" +
-	"\x05count\x18\x04 \x01(\x05R\x05count\"\xd3\x01\n" +
+	"\x05count\x18\x04 \x01(\x05R\x05count\"\xe5\x01\n" +
 	"\x05Quote\x12\x14\n" +
 	"\x05close\x18\x01 \x01(\x01R\x05close\x12\x1b\n" +
 	"\x06change\x18\x02 \x01(\x01H\x00R\x06change\x88\x01\x01\x12*\n" +
 	"\x0echange_percent\x18\x03 \x01(\x01H\x01R\rchangePercent\x88\x01\x01\x12#\n" +
 	"\rbusiness_date\x18\x04 \x01(\tR\fbusinessDate\x12(\n" +
-	"\x10business_date_bs\x18\x05 \x01(\tR\x0ebusinessDateBsB\t\n" +
+	"\x10business_date_bs\x18\x05 \x01(\tR\x0ebusinessDateBs\x12\x10\n" +
+	"\x03old\x18\x06 \x01(\bR\x03oldB\t\n" +
 	"\a_changeB\x11\n" +
 	"\x0f_change_percent\"\xe5\x02\n" +
 	"\aQuarter\x12\x16\n" +

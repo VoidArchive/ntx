@@ -50,7 +50,15 @@ func (s *Service) GetCompanyStory(
 			AsOf:         f.GetAsOf(),
 		}
 	}
-	res := toProto(Build(in))
+	st := Build(in)
+	day, err := s.queries.GetLatestMarketDay(ctx)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("market day: %w", err))
+	}
+	if q := st.Quote; q != nil && q.Date < day.BusinessDate {
+		q.Old, q.Change, q.ChangePercent = true, nil, nil
+	}
+	res := toProto(st)
 	addQuarters(res, in)
 	addFooter(res, in)
 	rows, err := s.queries.ListSectorPeers(ctx, in.Company.Sector)
@@ -188,6 +196,7 @@ func toProto(st Story) *ntxv1.GetCompanyStoryResponse {
 			ChangePercent:  q.ChangePercent,
 			BusinessDate:   q.Date,
 			BusinessDateBs: q.DateBS,
+			Old:            q.Old,
 		}
 	}
 	for _, fy := range st.FiscalYears {
@@ -218,7 +227,9 @@ func toProto(st Story) *ntxv1.GetCompanyStoryResponse {
 		res.Checks = append(res.Checks, &ntxv1.Check{Name: c.Name, Rule: c.Rule, Verdict: c.Verdict, Axis: c.Axis})
 	}
 	r := st.Rating
-	res.Rating = &ntxv1.Rating{Letter: r.Letter, Holds: r.Holds, Evaluated: r.Evaluated, Total: r.Total}
+	res.Rating = &ntxv1.Rating{
+		Letter: r.Letter, Holds: r.Holds, Evaluated: r.Evaluated, Total: r.Total, CapReason: r.CapReason,
+	}
 	return res
 }
 

@@ -10,16 +10,17 @@
 		company: Company;
 		story?: GetCompanyStoryResponse;
 		prices?: Price[]; // the last year of closes, any order
-		shares?: number; // listed shares, for the market cap
 	}
 
-	let { company, story, prices = [], shares = 0 }: Props = $props();
+	let { company, story, prices = [] }: Props = $props();
 
 	let quote = $derived(story?.quote);
 	let rating = $derived(story?.rating);
 	let sector = $derived(sectorNames[company.sector] ?? 'Others');
 	// Close times listed shares, the same arithmetic the screener uses.
-	let marketCap = $derived(quote && shares > 0 ? shares * quote.close : undefined);
+	let marketCap = $derived(
+		quote && company.listedShares ? Number(company.listedShares) * quote.close : undefined
+	);
 	let initials = $derived(
 		company.name
 			.split(/\s+/)
@@ -45,7 +46,7 @@
 </script>
 
 <header class="rounded-lg bg-card p-6 shadow-card sm:p-8">
-	<div class="grid gap-8 lg:grid-cols-[1fr_minmax(0,480px)]">
+	<div class="grid gap-8 xl:grid-cols-[1fr_minmax(0,480px)]">
 		<div class="min-w-0">
 			<p class="text-sm text-muted-foreground">
 				<a href="/company" class="hover:text-foreground">Stocks</a>
@@ -54,30 +55,30 @@
 			</p>
 			<div class="mt-4 flex items-start gap-5">
 				<div
-					class="flex size-20 shrink-0 items-center justify-center rounded-lg bg-primary/15 font-serif text-3xl font-medium text-primary"
+					class="flex size-20 shrink-0 items-center justify-center rounded-lg bg-primary/15 font-serif text-3xl font-medium text-primary max-sm:hidden"
 					aria-hidden="true"
 				>
 					{initials}
 				</div>
 				<div class="min-w-0">
 					<h1 class="font-serif text-3xl font-medium tracking-tight sm:text-4xl">{company.name}</h1>
-					<p class="mt-1 text-base text-muted-foreground">NEPSE:{company.symbol} Stock Report</p>
+					<p class="mt-1 text-sm text-muted-foreground">NEPSE:{company.symbol} Stock Report</p>
 					<p class="mt-1 text-sm text-muted-foreground">
-						{#if marketCap}<span
-								title="Latest close times listed shares; paid-up capital over the Rs 100 par when NEPSE lists no share count"
+						{#if marketCap}<span title="Latest close times listed shares"
 								>Market Cap Rs {(marketCap / 1e7).toLocaleString('en-NP', {
 									maximumFractionDigits: 0
 								})} crore</span
-							>{/if}
+							>{:else}Market Cap not recorded{/if}
 						{#if rating?.letter}
-							{#if marketCap}·{/if}
+							·
 							<span title="A to D from the share of checks that hold; not a recommendation">
-								Rating <span class="font-medium text-foreground">{rating.letter}</span>, {rating.holds}
-								of {rating.total} checks hold, {rating.evaluated} evaluated
+								Rating <span class="font-medium text-foreground">{rating.letter}</span
+								>{#if rating.capReason}. <span class="text-foreground">{rating.capReason}</span
+									>{:else},{/if}
+								{rating.holds} of {rating.total} checks hold, {rating.evaluated} evaluated
 							</span>
 						{:else if rating && story}
-							{#if marketCap}·{/if}
-							Unrated, {rating.evaluated} of {story.checks.length} checks have enough history
+							· Unrated, {rating.evaluated} of {story.checks.length} checks have enough history
 						{/if}
 					</p>
 				</div>
@@ -96,11 +97,18 @@
 		</div>
 
 		{#if quote}
-			<div class="flex flex-col lg:pt-1">
+			<div class="flex flex-col xl:pt-1">
 				<p class="flex items-center gap-2 text-sm text-muted-foreground">
 					<span class="size-2 rounded-full bg-primary" aria-hidden="true"></span> Share price
 				</p>
-				<p class="mt-1 font-serif text-3xl font-medium tabular-nums">Rs {fmt(quote.close)}</p>
+				<p class="mt-1 font-serif text-3xl font-medium tabular-nums">
+					Rs {fmt(quote.close)}
+					{#if quote.old}
+						<span class="font-sans text-sm font-normal text-muted-foreground"
+							>close of {quote.businessDate}</span
+						>
+					{/if}
+				</p>
 				{#if prices.length > 0}
 					<div class="mt-3 h-44">
 						<PriceChart {prices} events={story?.events ?? []} days={chartDays} class="h-44" />
