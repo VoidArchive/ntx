@@ -32,7 +32,7 @@ type Input struct {
 	Company      sqlc.Company
 	Fundamentals []sqlc.Fundamental // any order
 	Prices       []sqlc.Price       // newest first; the first two give the quote
-	CashDividend *float64           // latest fiscal year's cash dividend, % of par
+	CashDividend *float64           // latest fiscal year's cash dividend, % of par; nil without a notice that has figures
 	Sector       Sector
 	Actions      []sqlc.CorporateAction       // notices, newest submitted first
 	Ownership    []sqlc.OwnershipHistory      // oldest first

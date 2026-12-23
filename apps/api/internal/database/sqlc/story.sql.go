@@ -250,9 +250,11 @@ JOIN prices p ON p.id = (
   ORDER BY p2.business_date DESC LIMIT 1
 )
 WHERE c.status = 'A' AND c.sector = ? AND p.close_price != 0
+  AND COALESCE(ca.bonus_percentage, ca.cash_dividend, ca.right_percentage) IS NOT NULL
 `
 
 // Cash dividend is a percentage of the Rs 100 par, so percent yield = cash% * 100 / close.
+// A notice with bonus or rights alone is 0% cash; one with no figure at all is left out.
 func (q *Queries) ListSectorYield(ctx context.Context, sector string) ([]float64, error) {
 	rows, err := q.db.QueryContext(ctx, listSectorYield, sector)
 	if err != nil {

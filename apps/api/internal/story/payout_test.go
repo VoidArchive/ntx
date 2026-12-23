@@ -66,6 +66,13 @@ func TestNoPayoutVersusNotRecorded(t *testing.T) {
 	}{
 		{"notice with a payout", nabilNotices, "2082/83", "paid"},
 		{"notice recording nothing", []sqlc.CorporateAction{notice("2025-2026", 0, 0, 0, "")}, "2082/83", "none"},
+		{"notice without figures", []sqlc.CorporateAction{{FiscalYear: "2025-2026"}}, "2082/83", "not recorded"},
+		{
+			"newer notice without figures",
+			[]sqlc.CorporateAction{{FiscalYear: "2025-2026"}, notice("2025-2026", 0, 5, 0, "")},
+			"2082/83",
+			"paid",
+		},
 		{
 			"silent year before a later notice",
 			[]sqlc.CorporateAction{notice("2025-2026", 0, 5, 0, "")},
@@ -104,6 +111,29 @@ func TestPayoutNotRecordedWithoutNotices(t *testing.T) {
 	}
 	if row := s.FiscalYears[0]; row.Year.String() != "2082/83" || row.Payout != "not recorded" || row.Cash != nil {
 		t.Errorf("newest row = %+v", row)
+	}
+}
+
+// UNL's 2082/83 notice states its dividend only in the headline.
+func TestNoticeWithoutFigures(t *testing.T) {
+	in := nabilFull()
+	in.Actions = append([]sqlc.CorporateAction{{FiscalYear: "2025-2026"}}, nabilNotices[1:]...)
+	s := Build(in)
+	got := texts(Story{Claims: claimsOf(s, "payout")})
+	if want := []string{"Payout for FY 2082/83 is not recorded."}; !slices.Equal(got, want) {
+		t.Errorf("payout claims = %q, want %q", got, want)
+	}
+	for _, check := range []string{"Dividend record", "Cash payout"} {
+		if v := verdict(s, check); v != NeedsHistory {
+			t.Errorf("%s = %q", check, v)
+		}
+	}
+	null := sql.NullFloat64{}
+	if CashDividend(null, null, null) != nil {
+		t.Error("no figures is not a 0% dividend")
+	}
+	if c := CashDividend(num(10), null, null); c == nil || *c != 0 {
+		t.Errorf("bonus alone = %v, want 0%% cash", c)
 	}
 }
 

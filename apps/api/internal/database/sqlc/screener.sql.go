@@ -31,7 +31,7 @@ SELECT c.id, c.symbol, c.name, c.sector,
   p.close_price, p.turnover,
   prev.close_price AS prev_close,
   f.eps, f.book_value,
-  ca.cash_dividend,
+  ca.cash_dividend, ca.bonus_percentage, ca.right_percentage,
   r.letter AS rating, r.holds, r.evaluated, r.total, r.dividend_record,
   f.fiscal_year, f.quarter, f.fiscal_year_np, p.business_date
 FROM companies c
@@ -65,26 +65,28 @@ ORDER BY c.symbol
 `
 
 type ListScreenerRow struct {
-	ID             int64           `json:"id"`
-	Symbol         string          `json:"symbol"`
-	Name           string          `json:"name"`
-	Sector         string          `json:"sector"`
-	ListedShares   sql.NullInt64   `json:"listed_shares"`
-	ClosePrice     sql.NullFloat64 `json:"close_price"`
-	Turnover       sql.NullFloat64 `json:"turnover"`
-	PrevClose      sql.NullFloat64 `json:"prev_close"`
-	Eps            sql.NullFloat64 `json:"eps"`
-	BookValue      sql.NullFloat64 `json:"book_value"`
-	CashDividend   sql.NullFloat64 `json:"cash_dividend"`
-	Rating         sql.NullString  `json:"rating"`
-	Holds          sql.NullInt64   `json:"holds"`
-	Evaluated      sql.NullInt64   `json:"evaluated"`
-	Total          sql.NullInt64   `json:"total"`
-	DividendRecord sql.NullString  `json:"dividend_record"`
-	FiscalYear     sql.NullString  `json:"fiscal_year"`
-	Quarter        sql.NullString  `json:"quarter"`
-	FiscalYearNp   sql.NullString  `json:"fiscal_year_np"`
-	BusinessDate   sql.NullString  `json:"business_date"`
+	ID              int64           `json:"id"`
+	Symbol          string          `json:"symbol"`
+	Name            string          `json:"name"`
+	Sector          string          `json:"sector"`
+	ListedShares    sql.NullInt64   `json:"listed_shares"`
+	ClosePrice      sql.NullFloat64 `json:"close_price"`
+	Turnover        sql.NullFloat64 `json:"turnover"`
+	PrevClose       sql.NullFloat64 `json:"prev_close"`
+	Eps             sql.NullFloat64 `json:"eps"`
+	BookValue       sql.NullFloat64 `json:"book_value"`
+	CashDividend    sql.NullFloat64 `json:"cash_dividend"`
+	BonusPercentage sql.NullFloat64 `json:"bonus_percentage"`
+	RightPercentage sql.NullFloat64 `json:"right_percentage"`
+	Rating          sql.NullString  `json:"rating"`
+	Holds           sql.NullInt64   `json:"holds"`
+	Evaluated       sql.NullInt64   `json:"evaluated"`
+	Total           sql.NullInt64   `json:"total"`
+	DividendRecord  sql.NullString  `json:"dividend_record"`
+	FiscalYear      sql.NullString  `json:"fiscal_year"`
+	Quarter         sql.NullString  `json:"quarter"`
+	FiscalYearNp    sql.NullString  `json:"fiscal_year_np"`
+	BusinessDate    sql.NullString  `json:"business_date"`
 }
 
 // One row per listed company with the inputs of the screener columns; ratios
@@ -112,6 +114,8 @@ func (q *Queries) ListScreener(ctx context.Context, version int64) ([]ListScreen
 			&i.Eps,
 			&i.BookValue,
 			&i.CashDividend,
+			&i.BonusPercentage,
+			&i.RightPercentage,
 			&i.Rating,
 			&i.Holds,
 			&i.Evaluated,

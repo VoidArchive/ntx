@@ -1,6 +1,7 @@
 package story
 
 import (
+	"database/sql"
 	"fmt"
 	"strconv"
 	"strings"
@@ -8,6 +9,20 @@ import (
 	"github.com/voidarchive/ntx/internal/database/sqlc"
 	"github.com/voidarchive/ntx/internal/fiscal"
 )
+
+// CashDividend is a notice's cash as % of par: 0 when it records only bonus or
+// rights, nil when it records no figure at all. The feed sends such notices
+// with the amount in the headline alone, or with no dividend to declare.
+func CashDividend(bonus, cash, rights sql.NullFloat64) *float64 {
+	if !bonus.Valid && !cash.Valid && !rights.Valid {
+		return nil
+	}
+	return &cash.Float64
+}
+
+func hasFigures(n sqlc.CorporateAction) bool {
+	return CashDividend(n.BonusPercentage, n.CashDividend, n.RightPercentage) != nil
+}
 
 // payoutStatus never treats a silent feed as a fact: a year without a notice is
 // "none" only when a later year has a notice, or the year's annual report is
@@ -22,6 +37,9 @@ func payoutStatus(
 	if n, ok := notices[y]; ok {
 		if n.BonusPercentage.Float64 > 0 || n.CashDividend.Float64 > 0 || n.RightPercentage.Float64 > 0 {
 			return "paid"
+		}
+		if !hasFigures(n) {
+			return "not recorded"
 		}
 		return "none"
 	}

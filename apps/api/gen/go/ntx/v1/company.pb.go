@@ -111,7 +111,7 @@ type ScreenerRow struct {
 	Pe             *float64               `protobuf:"fixed64,5,opt,name=pe,proto3,oneof" json:"pe,omitempty"`                                             // unset when EPS is not positive
 	Pb             *float64               `protobuf:"fixed64,6,opt,name=pb,proto3,oneof" json:"pb,omitempty"`                                             // unset without book value
 	Eps            *float64               `protobuf:"fixed64,7,opt,name=eps,proto3,oneof" json:"eps,omitempty"`                                           // trailing four quarters when `period` starts "4Q to", else annualized as filed
-	Yield          *float64               `protobuf:"fixed64,8,opt,name=yield,proto3,oneof" json:"yield,omitempty"`                                       // %, cash dividend over close; unset without a notice
+	Yield          *float64               `protobuf:"fixed64,8,opt,name=yield,proto3,oneof" json:"yield,omitempty"`                                       // %, cash dividend over close; unset without a notice that has figures
 	MarketCap      *float64               `protobuf:"fixed64,9,opt,name=market_cap,json=marketCap,proto3,oneof" json:"market_cap,omitempty"`              // Rs, close times listed shares
 	Turnover       *float64               `protobuf:"fixed64,10,opt,name=turnover,proto3,oneof" json:"turnover,omitempty"`                                // Rs, latest session
 	Rating         string                 `protobuf:"bytes,11,opt,name=rating,proto3" json:"rating,omitempty"`                                            // "A".."D", "" when unrated or not yet computed

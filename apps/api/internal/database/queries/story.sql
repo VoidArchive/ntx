@@ -49,6 +49,7 @@ JOIN fundamentals f ON f.id = (
 WHERE c.status = 'A' AND c.sector = ? AND f.eps IS NOT NULL;
 
 -- Cash dividend is a percentage of the Rs 100 par, so percent yield = cash% * 100 / close.
+-- A notice with bonus or rights alone is 0% cash; one with no figure at all is left out.
 -- name: ListSectorYield :many
 SELECT CAST(COALESCE(ca.cash_dividend, 0) * 100.0 / p.close_price AS REAL) AS yield
 FROM companies c
@@ -63,7 +64,8 @@ JOIN prices p ON p.id = (
   WHERE p2.company_id = c.id AND p2.close_price IS NOT NULL
   ORDER BY p2.business_date DESC LIMIT 1
 )
-WHERE c.status = 'A' AND c.sector = ? AND p.close_price != 0;
+WHERE c.status = 'A' AND c.sector = ? AND p.close_price != 0
+  AND COALESCE(ca.bonus_percentage, ca.cash_dividend, ca.right_percentage) IS NOT NULL;
 
 -- name: GetLatestCorporateActionByCompany :one
 SELECT * FROM corporate_actions

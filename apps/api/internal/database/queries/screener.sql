@@ -20,7 +20,7 @@ SELECT c.id, c.symbol, c.name, c.sector,
   p.close_price, p.turnover,
   prev.close_price AS prev_close,
   f.eps, f.book_value,
-  ca.cash_dividend,
+  ca.cash_dividend, ca.bonus_percentage, ca.right_percentage,
   r.letter AS rating, r.holds, r.evaluated, r.total, r.dividend_record,
   f.fiscal_year, f.quarter, f.fiscal_year_np, p.business_date
 FROM companies c

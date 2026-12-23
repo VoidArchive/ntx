@@ -356,8 +356,8 @@ func screenerRow(r sqlc.ListScreenerRow, quarterly []sqlc.Fundamental) *ntxv1.Sc
 		row.Roe = &roe
 	}
 	// Cash dividend is a percentage of the Rs 100 par, as in ListSectorYield.
-	if r.CashDividend.Valid && close > 0 {
-		y := r.CashDividend.Float64 * 100 / close
+	if cash := story.CashDividend(r.BonusPercentage, r.CashDividend, r.RightPercentage); cash != nil && close > 0 {
+		y := *cash * 100 / close
 		row.Yield = &y
 	}
 	if r.ListedShares.Valid {

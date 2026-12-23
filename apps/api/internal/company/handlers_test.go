@@ -175,16 +175,27 @@ func TestListScreener(t *testing.T) {
 		),
 	)
 
+	// Bonus alone is 0% cash; NABIL's notice has no figure, so it has no yield.
+	must(q.UpsertCorporateAction(ctx, sqlc.UpsertCorporateActionParams{
+		CompanyID: 300, FiscalYear: "2025-2026", BonusPercentage: sql.NullFloat64{Float64: 10, Valid: true},
+	}))
+	must(q.UpsertCorporateAction(ctx, sqlc.UpsertCorporateActionParams{CompanyID: 131, FiscalYear: "2025-2026"}))
+	yields, err := q.ListSectorYield(ctx, "Commercial Banks")
+	must(err)
+	if len(yields) != 1 || yields[0] != 0 {
+		t.Errorf("sector yields = %v, want the bonus-only company's 0", yields)
+	}
+
 	res, err := NewCompanyService(q).ListScreener(ctx, connect.NewRequest(&ntxv1.ListScreenerRequest{}))
 	must(err)
 
-	// A filed company carries every ratio but yield (no notice); an unfiled one only its identity;
+	// A filed company carries every ratio but yield (no figures in its notice); an unfiled one only its identity;
 	// one with four consecutive quarters is priced on trailing EPS and says so in its period.
 	want := []*ntxv1.ScreenerRow{
 		{
 			Symbol: "FQB", Name: "Four Quarters Bank", Sector: ntxv1.Sector_SECTOR_COMMERCIAL_BANK,
 			Close: proto.Float64(280), Pe: proto.Float64(20), Pb: proto.Float64(2.8), Eps: proto.Float64(14),
-			Roe:    proto.Float64(14),
+			Roe: proto.Float64(14), Yield: proto.Float64(0),
 			Period: "4Q to Q1 2083/84", CloseDate: "2026-11-03",
 		},
 		{

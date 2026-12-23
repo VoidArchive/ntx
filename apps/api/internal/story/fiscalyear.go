@@ -82,7 +82,8 @@ func fiscalYears(in Input) []FiscalYear {
 	return out
 }
 
-// noticesByYear keeps the newest notice per fiscal year; actions arrive newest first.
+// noticesByYear keeps the newest notice with a figure per fiscal year, else the
+// newest; actions arrive newest first.
 func noticesByYear(actions []sqlc.CorporateAction) map[fiscal.Year]sqlc.CorporateAction {
 	out := map[fiscal.Year]sqlc.CorporateAction{}
 	for _, a := range actions {
@@ -90,7 +91,7 @@ func noticesByYear(actions []sqlc.CorporateAction) map[fiscal.Year]sqlc.Corporat
 		if err != nil {
 			continue
 		}
-		if _, ok := out[y]; !ok {
+		if kept, ok := out[y]; !ok || !hasFigures(kept) && hasFigures(a) {
 			out[y] = a
 		}
 	}

@@ -87,7 +87,7 @@ export declare type ScreenerRow = Message<"ntx.v1.ScreenerRow"> & {
   eps?: number;
 
   /**
-   * %, cash dividend over close; unset without a notice
+   * %, cash dividend over close; unset without a notice that has figures
    *
    * @generated from field: optional double yield = 8;
    */

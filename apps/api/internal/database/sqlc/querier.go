@@ -108,6 +108,7 @@ type Querier interface {
 	ListSectorPB(ctx context.Context, sector string) ([]float64, error)
 	ListSectorPeers(ctx context.Context, sector string) ([]ListSectorPeersRow, error)
 	// Cash dividend is a percentage of the Rs 100 par, so percent yield = cash% * 100 / close.
+	// A notice with bonus or rights alone is 0% cash; one with no figure at all is left out.
 	ListSectorYield(ctx context.Context, sector string) ([]float64, error)
 	ListTransactions(ctx context.Context) ([]Transaction, error)
 	ListTransactionsByHolding(ctx context.Context, holdingID int64) ([]Transaction, error)
