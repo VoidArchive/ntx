@@ -11,9 +11,9 @@ import (
 )
 
 const getLatestCorporateActionByCompany = `-- name: GetLatestCorporateActionByCompany :one
-SELECT id, company_id, fiscal_year, bonus_percentage, right_percentage, cash_dividend, submitted_date, notice_headline, notice_body, notice_url FROM corporate_actions
+SELECT id, company_id, fiscal_year, bonus_percentage, right_percentage, cash_dividend, submitted_date, notice_headline, notice_body, notice_url, notice_id FROM corporate_actions
 WHERE company_id = ?
-ORDER BY fiscal_year DESC, submitted_date DESC
+ORDER BY fiscal_year DESC, notice_id DESC, id
 LIMIT 1
 `
 
@@ -31,6 +31,7 @@ func (q *Queries) GetLatestCorporateActionByCompany(ctx context.Context, company
 		&i.NoticeHeadline,
 		&i.NoticeBody,
 		&i.NoticeUrl,
+		&i.NoticeID,
 	)
 	return i, err
 }
@@ -240,7 +241,7 @@ FROM companies c
 JOIN corporate_actions ca ON ca.id = (
   SELECT ca2.id FROM corporate_actions ca2
   WHERE ca2.company_id = c.id
-  ORDER BY ca2.fiscal_year DESC, ca2.submitted_date DESC
+  ORDER BY ca2.fiscal_year DESC, ca2.notice_id DESC, ca2.id
   LIMIT 1
 )
 JOIN prices p ON p.id = (

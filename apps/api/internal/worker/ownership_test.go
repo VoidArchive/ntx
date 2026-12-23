@@ -11,8 +11,9 @@ import (
 
 func newTestWorker(t *testing.T) (*Worker, *sqlc.Queries) {
 	t.Helper()
-	queries := database.OpenTestDB(t)
-	return New(nil, queries), queries
+	db := database.OpenTestSQL(t)
+	queries := sqlc.New(db)
+	return New(nil, db, queries), queries
 }
 
 func TestStoreOwnershipRecordsHistoryOnlyOnChange(t *testing.T) {

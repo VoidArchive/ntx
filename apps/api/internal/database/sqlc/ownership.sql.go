@@ -55,7 +55,7 @@ func (q *Queries) GetOwnership(ctx context.Context, companyID int64) (Ownership,
 const getOwnershipBySymbol = `-- name: GetOwnershipBySymbol :one
 SELECT o.company_id, o.listed_shares, o.public_shares, o.public_percent, o.promoter_shares, o.promoter_percent, o.updated_at FROM ownership o
 JOIN companies c ON c.id = o.company_id
-WHERE c.symbol = ?
+WHERE c.symbol = ? COLLATE NOCASE
 `
 
 func (q *Queries) GetOwnershipBySymbol(ctx context.Context, symbol string) (Ownership, error) {

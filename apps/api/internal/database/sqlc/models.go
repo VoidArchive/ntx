@@ -57,6 +57,7 @@ type CorporateAction struct {
 	NoticeHeadline  sql.NullString  `json:"notice_headline"`
 	NoticeBody      sql.NullString  `json:"notice_body"`
 	NoticeUrl       sql.NullString  `json:"notice_url"`
+	NoticeID        sql.NullInt64   `json:"notice_id"`
 }
 
 type Fundamental struct {

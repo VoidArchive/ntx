@@ -18,6 +18,8 @@ type Querier interface {
 	CountUnratedCompanies(ctx context.Context, version int64) (int64, error)
 	DeleteAllBankMetrics(ctx context.Context) error
 	DeleteAllHoldings(ctx context.Context) error
+	// Rows stored before notice ids existed; the sync replaces them with the fetched ones.
+	DeleteCorporateActionsWithoutNoticeID(ctx context.Context, companyID int64) error
 	DeleteGate(ctx context.Context, id int64) error
 	DeleteHolding(ctx context.Context, symbol string) error
 	// The owner's personal tables as one file (issue #62). Rows are exported and
@@ -55,6 +57,7 @@ type Querier interface {
 	ListBankMetricsByCompany(ctx context.Context, companyID int64) ([]BankMetric, error)
 	ListCompanies(ctx context.Context, arg ListCompaniesParams) ([]ListCompaniesRow, error)
 	ListCompaniesBySector(ctx context.Context, arg ListCompaniesBySectorParams) ([]Company, error)
+	// Newest first: notice ids grow with time, and rows without one were stored in the feed's newest-first order.
 	ListCorporateActionsByCompany(ctx context.Context, companyID int64) ([]CorporateAction, error)
 	// Change columns are NULL on backfilled rows, so the change comes from consecutive closes.
 	ListDayChanges(ctx context.Context) ([]ListDayChangesRow, error)
@@ -110,6 +113,8 @@ type Querier interface {
 	ListTransactionsByHolding(ctx context.Context, holdingID int64) ([]Transaction, error)
 	// Companies that stop arriving in the NEPSE feed keep their row (and history) but leave every list.
 	MarkCompaniesDelistedExcept(ctx context.Context, ids []int64) error
+	// A ticker the exchange gave to another company: the old holder moves to SYMBOL-id so both rows stay served.
+	ReleaseSymbol(ctx context.Context, arg ReleaseSymbolParams) error
 	SearchCompanies(ctx context.Context, arg SearchCompaniesParams) ([]Company, error)
 	UpdateGate(ctx context.Context, arg UpdateGateParams) (Gate, error)
 	UpdateHoldingCarry(ctx context.Context, arg UpdateHoldingCarryParams) error
@@ -117,6 +122,7 @@ type Querier interface {
 	UpsertBankMetric(ctx context.Context, arg UpsertBankMetricParams) (BankMetric, error)
 	UpsertCompany(ctx context.Context, arg UpsertCompanyParams) error
 	UpsertCompanyRating(ctx context.Context, arg UpsertCompanyRatingParams) error
+	// A failed corporate-actions call leaves the date and path empty; it must not erase the stored ones.
 	UpsertCorporateAction(ctx context.Context, arg UpsertCorporateActionParams) error
 	UpsertDischargeReading(ctx context.Context, arg UpsertDischargeReadingParams) error
 	UpsertFundamental(ctx context.Context, arg UpsertFundamentalParams) error
@@ -125,6 +131,9 @@ type Querier interface {
 	UpsertMarketDay(ctx context.Context, arg UpsertMarketDayParams) error
 	UpsertOwnership(ctx context.Context, arg UpsertOwnershipParams) error
 	UpsertOwnershipHistory(ctx context.Context, arg UpsertOwnershipHistoryParams) error
+	// The live feed and the price history fill different columns of one row, so a
+	// column the caller lacks keeps its stored value, and the change follows the
+	// close that ends up stored.
 	UpsertPrice(ctx context.Context, arg UpsertPriceParams) error
 	UpsertRainReading(ctx context.Context, arg UpsertRainReadingParams) error
 }

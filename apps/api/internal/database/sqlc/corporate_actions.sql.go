@@ -10,11 +10,21 @@ import (
 	"database/sql"
 )
 
+const deleteCorporateActionsWithoutNoticeID = `-- name: DeleteCorporateActionsWithoutNoticeID :exec
+DELETE FROM corporate_actions WHERE company_id = ? AND notice_id IS NULL
+`
+
+// Rows stored before notice ids existed; the sync replaces them with the fetched ones.
+func (q *Queries) DeleteCorporateActionsWithoutNoticeID(ctx context.Context, companyID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteCorporateActionsWithoutNoticeID, companyID)
+	return err
+}
+
 const getCorporateActionsBySymbol = `-- name: GetCorporateActionsBySymbol :many
-SELECT ca.id, ca.company_id, ca.fiscal_year, ca.bonus_percentage, ca.right_percentage, ca.cash_dividend, ca.submitted_date, ca.notice_headline, ca.notice_body, ca.notice_url FROM corporate_actions ca
+SELECT ca.id, ca.company_id, ca.fiscal_year, ca.bonus_percentage, ca.right_percentage, ca.cash_dividend, ca.submitted_date, ca.notice_headline, ca.notice_body, ca.notice_url, ca.notice_id FROM corporate_actions ca
 JOIN companies c ON c.id = ca.company_id
-WHERE c.symbol = ?
-ORDER BY ca.submitted_date DESC
+WHERE c.symbol = ? COLLATE NOCASE
+ORDER BY ca.fiscal_year DESC, ca.notice_id DESC, ca.id
 `
 
 func (q *Queries) GetCorporateActionsBySymbol(ctx context.Context, symbol string) ([]CorporateAction, error) {
@@ -37,6 +47,7 @@ func (q *Queries) GetCorporateActionsBySymbol(ctx context.Context, symbol string
 			&i.NoticeHeadline,
 			&i.NoticeBody,
 			&i.NoticeUrl,
+			&i.NoticeID,
 		); err != nil {
 			return nil, err
 		}
@@ -52,10 +63,10 @@ func (q *Queries) GetCorporateActionsBySymbol(ctx context.Context, symbol string
 }
 
 const getLatestCorporateAction = `-- name: GetLatestCorporateAction :one
-SELECT ca.id, ca.company_id, ca.fiscal_year, ca.bonus_percentage, ca.right_percentage, ca.cash_dividend, ca.submitted_date, ca.notice_headline, ca.notice_body, ca.notice_url FROM corporate_actions ca
+SELECT ca.id, ca.company_id, ca.fiscal_year, ca.bonus_percentage, ca.right_percentage, ca.cash_dividend, ca.submitted_date, ca.notice_headline, ca.notice_body, ca.notice_url, ca.notice_id FROM corporate_actions ca
 JOIN companies c ON c.id = ca.company_id
-WHERE c.symbol = ?
-ORDER BY ca.submitted_date DESC
+WHERE c.symbol = ? COLLATE NOCASE
+ORDER BY ca.fiscal_year DESC, ca.notice_id DESC, ca.id
 LIMIT 1
 `
 
@@ -73,16 +84,18 @@ func (q *Queries) GetLatestCorporateAction(ctx context.Context, symbol string) (
 		&i.NoticeHeadline,
 		&i.NoticeBody,
 		&i.NoticeUrl,
+		&i.NoticeID,
 	)
 	return i, err
 }
 
 const listCorporateActionsByCompany = `-- name: ListCorporateActionsByCompany :many
-SELECT id, company_id, fiscal_year, bonus_percentage, right_percentage, cash_dividend, submitted_date, notice_headline, notice_body, notice_url FROM corporate_actions
+SELECT id, company_id, fiscal_year, bonus_percentage, right_percentage, cash_dividend, submitted_date, notice_headline, notice_body, notice_url, notice_id FROM corporate_actions
 WHERE company_id = ?
-ORDER BY submitted_date DESC
+ORDER BY fiscal_year DESC, notice_id DESC, id
 `
 
+// Newest first: notice ids grow with time, and rows without one were stored in the feed's newest-first order.
 func (q *Queries) ListCorporateActionsByCompany(ctx context.Context, companyID int64) ([]CorporateAction, error) {
 	rows, err := q.db.QueryContext(ctx, listCorporateActionsByCompany, companyID)
 	if err != nil {
@@ -103,6 +116,7 @@ func (q *Queries) ListCorporateActionsByCompany(ctx context.Context, companyID i
 			&i.NoticeHeadline,
 			&i.NoticeBody,
 			&i.NoticeUrl,
+			&i.NoticeID,
 		); err != nil {
 			return nil, err
 		}
@@ -118,19 +132,22 @@ func (q *Queries) ListCorporateActionsByCompany(ctx context.Context, companyID i
 }
 
 const upsertCorporateAction = `-- name: UpsertCorporateAction :exec
-INSERT INTO corporate_actions (company_id, fiscal_year, bonus_percentage, right_percentage, cash_dividend, submitted_date, notice_headline, notice_body, notice_url)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(company_id, fiscal_year, submitted_date) DO UPDATE SET
+INSERT INTO corporate_actions (company_id, notice_id, fiscal_year, bonus_percentage, right_percentage, cash_dividend, submitted_date, notice_headline, notice_body, notice_url)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(company_id, notice_id) DO UPDATE SET
+  fiscal_year = excluded.fiscal_year,
   bonus_percentage = excluded.bonus_percentage,
   right_percentage = excluded.right_percentage,
   cash_dividend = excluded.cash_dividend,
+  submitted_date = COALESCE(excluded.submitted_date, corporate_actions.submitted_date),
   notice_headline = excluded.notice_headline,
   notice_body = excluded.notice_body,
-  notice_url = excluded.notice_url
+  notice_url = COALESCE(excluded.notice_url, corporate_actions.notice_url)
 `
 
 type UpsertCorporateActionParams struct {
 	CompanyID       int64           `json:"company_id"`
+	NoticeID        sql.NullInt64   `json:"notice_id"`
 	FiscalYear      string          `json:"fiscal_year"`
 	BonusPercentage sql.NullFloat64 `json:"bonus_percentage"`
 	RightPercentage sql.NullFloat64 `json:"right_percentage"`
@@ -141,9 +158,11 @@ type UpsertCorporateActionParams struct {
 	NoticeUrl       sql.NullString  `json:"notice_url"`
 }
 
+// A failed corporate-actions call leaves the date and path empty; it must not erase the stored ones.
 func (q *Queries) UpsertCorporateAction(ctx context.Context, arg UpsertCorporateActionParams) error {
 	_, err := q.db.ExecContext(ctx, upsertCorporateAction,
 		arg.CompanyID,
+		arg.NoticeID,
 		arg.FiscalYear,
 		arg.BonusPercentage,
 		arg.RightPercentage,

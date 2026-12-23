@@ -56,7 +56,7 @@ LEFT JOIN fundamentals f ON f.id = (
 LEFT JOIN corporate_actions ca ON ca.id = (
   SELECT ca2.id FROM corporate_actions ca2
   WHERE ca2.company_id = c.id
-  ORDER BY ca2.fiscal_year DESC, ca2.submitted_date DESC
+  ORDER BY ca2.fiscal_year DESC, ca2.notice_id DESC, ca2.id
   LIMIT 1
 )
 LEFT JOIN company_ratings r ON r.company_id = c.id AND r.version = ?1

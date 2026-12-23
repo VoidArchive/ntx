@@ -82,3 +82,43 @@ func TestStoreCompaniesRenamesByIDAndDelistsMissing(t *testing.T) {
 		t.Fatal("an empty feed must not delist every company")
 	}
 }
+
+func TestStoreCompaniesFreesAReusedTicker(t *testing.T) {
+	ctx := context.Background()
+	w, q := newTestWorker(t)
+	company := func(id int64, symbol string) nepse.Company {
+		return nepse.Company{
+			ID: id, Name: symbol, Symbol: symbol, Status: "A", Sector: "Hydro Power", InstrumentType: "Equity",
+		}
+	}
+	if err := w.storeCompanies(ctx, []nepse.Company{
+		company(1, "AAA"), company(2, "BBB"), company(3, "OLD"), company(4, "GONE"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1 and 2 swap tickers, 5 takes the ticker 3 left behind, and 6 and 7 are bad rows.
+	if err := w.storeCompanies(ctx, []nepse.Company{
+		company(1, "BBB"), company(2, "AAA"), company(5, "OLD"), company(6, ""), company(7, "OLD"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct {
+		symbol string
+		id     int64
+		status string
+	}{
+		{"BBB", 1, "A"},
+		{"AAA", 2, "A"},
+		{"OLD", 5, "A"},
+		{"OLD-3", 3, "D"},
+		{"GONE", 4, "D"}, // nobody claimed it, so its page keeps its address
+		{"gone", 4, "D"}, // lookups ignore case
+	} {
+		got, err := q.GetCompany(ctx, want.symbol)
+		if err != nil || got.ID != want.id || got.Status != want.status {
+			t.Errorf("GetCompany(%q) = %d %q, %v; want %d %q",
+				want.symbol, got.ID, got.Status, err, want.id, want.status)
+		}
+	}
+}

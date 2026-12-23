@@ -1,3 +1,6 @@
+-- The live feed and the price history fill different columns of one row, so a
+-- column the caller lacks keeps its stored value, and the change follows the
+-- close that ends up stored.
 -- name: UpsertPrice :exec
 INSERT INTO prices (
     company_id, business_date, open_price, high_price, low_price, close_price,
@@ -6,17 +9,23 @@ INSERT INTO prices (
 )
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(company_id, business_date) DO UPDATE SET
-    open_price = excluded.open_price,
-    high_price = excluded.high_price,
-    low_price = excluded.low_price,
-    close_price = excluded.close_price,
-    last_traded_price = excluded.last_traded_price,
-    previous_close = excluded.previous_close,
-    change_amount = excluded.change_amount,
-    change_percent = excluded.change_percent,
-    volume = excluded.volume,
-    turnover = excluded.turnover,
-    trades = excluded.trades;
+    open_price = COALESCE(excluded.open_price, prices.open_price),
+    high_price = COALESCE(excluded.high_price, prices.high_price),
+    low_price = COALESCE(excluded.low_price, prices.low_price),
+    close_price = COALESCE(excluded.close_price, prices.close_price),
+    last_traded_price = COALESCE(excluded.last_traded_price, prices.last_traded_price),
+    previous_close = COALESCE(excluded.previous_close, prices.previous_close),
+    change_amount = COALESCE(
+        excluded.close_price - COALESCE(excluded.previous_close, prices.previous_close),
+        excluded.change_amount, prices.change_amount
+    ),
+    change_percent = COALESCE(
+        (excluded.close_price / COALESCE(excluded.previous_close, prices.previous_close) - 1) * 100,
+        excluded.change_percent, prices.change_percent
+    ),
+    volume = COALESCE(excluded.volume, prices.volume),
+    turnover = COALESCE(excluded.turnover, prices.turnover),
+    trades = COALESCE(excluded.trades, prices.trades);
 
 -- name: GetLatestPrice :one
 SELECT * FROM prices
@@ -43,7 +52,7 @@ JOIN LatestDates ld ON p.company_id = ld.company_id AND p.business_date = ld.max
 -- name: GetLatestPriceBySymbol :one
 SELECT p.*, c.sector as company_sector, c.id as company_id FROM prices p
 JOIN companies c ON p.company_id = c.id
-WHERE c.symbol = ?
+WHERE c.symbol = ? COLLATE NOCASE
 ORDER BY p.business_date DESC
 LIMIT 1;
 

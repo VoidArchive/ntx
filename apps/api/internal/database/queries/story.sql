@@ -54,7 +54,7 @@ FROM companies c
 JOIN corporate_actions ca ON ca.id = (
   SELECT ca2.id FROM corporate_actions ca2
   WHERE ca2.company_id = c.id
-  ORDER BY ca2.fiscal_year DESC, ca2.submitted_date DESC
+  ORDER BY ca2.fiscal_year DESC, ca2.notice_id DESC, ca2.id
   LIMIT 1
 )
 JOIN prices p ON p.id = (
@@ -67,7 +67,7 @@ WHERE c.status = 'A' AND c.sector = ? AND p.close_price != 0;
 -- name: GetLatestCorporateActionByCompany :one
 SELECT * FROM corporate_actions
 WHERE company_id = ?
-ORDER BY fiscal_year DESC, submitted_date DESC
+ORDER BY fiscal_year DESC, notice_id DESC, id
 LIMIT 1;
 
 -- name: ListSectorPeers :many
