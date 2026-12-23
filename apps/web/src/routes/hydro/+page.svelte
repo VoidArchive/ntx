@@ -399,7 +399,7 @@
 										onclick={() => select(selected?.id === p.id ? undefined : p)}
 										aria-pressed={selected?.id === p.id}
 										title={p.plant}
-										class="inline-block max-w-48 truncate align-bottom hover:underline"
+										class="inline-block max-w-40 truncate align-bottom hover:underline"
 										>{p.plant}</button
 									>{#if p.status !== 'operating'}
 										<span class="text-xs font-normal text-muted-foreground">
@@ -413,7 +413,7 @@
 										title={p.companyName}>{p.symbol}</a
 									>
 								</td>
-								<td class="max-w-40 truncate py-1.5 text-muted-foreground" title={p.river}
+								<td class="max-w-28 truncate py-1.5 text-muted-foreground" title={p.river}
 									>{p.river}</td
 								>
 								<td class="py-1.5">{p.basin}</td>
@@ -434,7 +434,9 @@
 								<td class="py-1.5 text-right">{p.pe === undefined ? '—' : `${num(p.pe)}x`}</td>
 								<td class="py-1.5">{p.rating || '—'}</td>
 								{#if hasExceptions}
-									<td class="py-1.5 text-xs text-muted-foreground">{exception(p)}</td>
+									<td class="min-w-24 py-1.5 text-xs whitespace-normal text-muted-foreground"
+										>{exception(p)}</td
+									>
 								{/if}
 							</tr>
 							{#if days}

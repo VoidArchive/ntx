@@ -55,14 +55,14 @@
 			</p>
 			<div class="mt-4 flex items-start gap-5">
 				<div
-					class="flex size-20 shrink-0 items-center justify-center rounded-lg bg-primary/15 font-serif text-3xl font-medium text-primary"
+					class="flex size-20 shrink-0 items-center justify-center rounded-lg bg-primary/15 font-serif text-3xl font-medium text-primary max-sm:hidden"
 					aria-hidden="true"
 				>
 					{initials}
 				</div>
 				<div class="min-w-0">
 					<h1 class="font-serif text-3xl font-medium tracking-tight sm:text-4xl">{company.name}</h1>
-					<p class="mt-1 text-base text-muted-foreground">NEPSE:{company.symbol} Stock Report</p>
+					<p class="mt-1 text-sm text-muted-foreground">NEPSE:{company.symbol} Stock Report</p>
 					<p class="mt-1 text-sm text-muted-foreground">
 						{#if marketCap}<span title="Latest close times listed shares"
 								>Market Cap Rs {(marketCap / 1e7).toLocaleString('en-NP', {

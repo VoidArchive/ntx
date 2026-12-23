@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatLarge } from '#lib/utils.js';
+	import { formatLarge, sectorNames } from '#lib/utils.js';
 	import type { Price } from '#lib/gen/ntx/v1/common_pb.js';
 
 	let { data } = $props();
@@ -30,7 +30,9 @@
 	}
 
 	let marketDay = $derived(data.marketDay);
-	let sectors = $derived(data.overview?.sectors ?? []);
+	let sectors = $derived(
+		(data.overview?.sectors ?? []).map((s) => ({ ...s, name: sectorNames[s.sector] ?? s.name }))
+	);
 
 	// The sentence first, as on every page: the session when one is recorded, else the market's shape.
 	let listed = $derived(sectors.reduce((n, s) => n + s.companyCount, 0));
@@ -361,7 +363,7 @@
 								<td class="py-2.5 pr-4 text-right">
 									{ratio(s.medianPe)}
 									<span class="hidden text-xs text-muted-foreground sm:inline"
-										>of {s.peCount} profitable</span
+										>{s.peCount} with a PE</span
 									>
 								</td>
 								<td class="py-2.5 pr-4 text-right">{ratio(s.medianPb)}</td>

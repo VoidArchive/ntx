@@ -209,6 +209,12 @@
    column in view so a row never loses its name. Above lg the whole table fits. */
 @utility table-scroll {
 	overflow-x: auto;
+	/* A link is as tall as its row, so a thumb can hit it. */
+	& td > a {
+		display: inline-block;
+		padding-block: --spacing(1.5);
+		margin-block: calc(-1 * --spacing(1.5));
+	}
 	@variant max-sm {
 		margin-inline: calc(-1 * --spacing(6));
 		& tr > :first-child {

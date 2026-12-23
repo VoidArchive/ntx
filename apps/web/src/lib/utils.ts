@@ -9,8 +9,8 @@ export function cn(...inputs: ClassValue[]) {
 export const SITE_URL = 'https://ntx.anishshrestha.com';
 
 export const sectorNames: Record<number, string> = {
-	[Sector.COMMERCIAL_BANK]: 'Commercial Banking',
-	[Sector.DEVELOPMENT_BANK]: 'Development Banking',
+	[Sector.COMMERCIAL_BANK]: 'Commercial Banks',
+	[Sector.DEVELOPMENT_BANK]: 'Development Banks',
 	[Sector.FINANCE]: 'Finance',
 	[Sector.MICROFINANCE]: 'Microfinance',
 	[Sector.LIFE_INSURANCE]: 'Life Insurance',
@@ -23,6 +23,28 @@ export const sectorNames: Record<number, string> = {
 	[Sector.MUTUAL_FUND]: 'Mutual Fund',
 	[Sector.OTHERS]: 'Others'
 };
+
+// "NABIL, GBIME" lists exactly those companies. A comma search that names no known symbol, or that
+// a company's own name contains, stays a plain search and returns nothing here.
+export function symbolList(
+	query: string,
+	companies: { symbol: string; name: string }[]
+): { found: string[]; unknown: string[] } | undefined {
+	if (!query.includes(',')) return undefined;
+	const needle = query.trim().toLowerCase();
+	if (companies.some((c) => c.name.toLowerCase().includes(needle))) return undefined;
+	const known = new Set(companies.map((c) => c.symbol));
+	const asked = [
+		...new Set(
+			query
+				.split(',')
+				.map((s) => s.trim().toUpperCase())
+				.filter(Boolean)
+		)
+	];
+	const found = asked.filter((s) => known.has(s));
+	return found.length ? { found, unknown: asked.filter((s) => !known.has(s)) } : undefined;
+}
 
 // The four sectors Nepal Rastra Bank licenses to lend (GLOSSARY: Lender).
 export const isLender = (sector: Sector) =>

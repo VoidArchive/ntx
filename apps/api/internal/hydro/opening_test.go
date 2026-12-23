@@ -56,10 +56,21 @@ func TestMapOpening(t *testing.T) {
 		{Name: "Gandaki", State: ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE, PlantCount: 2},
 		{Name: "Kankai", State: ntxv1.PlantState_PLANT_STATE_NORMAL, PlantCount: 2},
 	}
-	want := "4 plants of 3 listed companies on 3 rivers. Basins on 2026-11-05: Karnali unknown, " +
-		"Gandaki high discharge, Kankai normal."
-	if got := MapOpening(plants, basins); got != want {
-		t.Errorf("got %q\nwant %q", got, want)
+	normal := func(name string) *ntxv1.Basin {
+		return &ntxv1.Basin{Name: name, State: ntxv1.PlantState_PLANT_STATE_NORMAL, PlantCount: 1}
+	}
+	for _, c := range []struct {
+		basins []*ntxv1.Basin
+		want   string
+	}{
+		{basins, "Basins on 2026-11-05: Karnali unknown, Gandaki high discharge, Kankai normal."},
+		{append(basins, normal("Bagmati")), "Basins on 2026-11-05: Karnali unknown, Gandaki high discharge, the other 2 normal."},
+		{[]*ntxv1.Basin{{Name: "Koshi"}, normal("Kankai"), normal("Bagmati")}, "All 2 basins are normal on 2026-11-05."},
+	} {
+		want := "4 plants of 3 listed companies on 3 rivers. " + c.want
+		if got := MapOpening(plants, c.basins); got != want {
+			t.Errorf("got %q\nwant %q", got, want)
+		}
 	}
 	if got := MapOpening(plants[3:], basins); got != "1 plants of 1 listed companies on 1 rivers. No readings yet." {
 		t.Errorf("without readings: %q", got)

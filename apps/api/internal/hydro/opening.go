@@ -16,8 +16,8 @@ var stateWords = map[ntxv1.PlantState]string{
 	ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE: "high discharge",
 }
 
-// MapOpening is the /hydro page's first sentence: counts, then each basin with
-// plants and its state on the newest reading day.
+// MapOpening is the /hydro page's first sentence: counts, then the basins with
+// plants whose state on the newest reading day is not normal.
 func MapOpening(plants []*ntxv1.Plant, basins []*ntxv1.Basin) string {
 	companies, rivers := map[string]bool{}, map[string]bool{}
 	day := ""
@@ -30,12 +30,24 @@ func MapOpening(plants []*ntxv1.Plant, basins []*ntxv1.Basin) string {
 	if day == "" {
 		return s + " No readings yet."
 	}
-	var states []string
+	var states, normal []string
 	for _, b := range basins {
-		if b.PlantCount > 0 {
-			states = append(states, b.Name+" "+stateWords[b.State])
+		if b.PlantCount == 0 {
+			continue
 		}
+		if b.State == ntxv1.PlantState_PLANT_STATE_NORMAL {
+			normal = append(normal, b.Name+" normal")
+			continue
+		}
+		states = append(states, b.Name+" "+stateWords[b.State])
 	}
+	if len(normal) > 1 && len(states) == 0 {
+		return fmt.Sprintf("%s All %d basins are normal on %s.", s, len(normal), day)
+	}
+	if len(normal) > 1 {
+		normal = []string{fmt.Sprintf("the other %d normal", len(normal))}
+	}
+	states = append(states, normal...)
 	return s + " Basins on " + day + ": " + strings.Join(states, ", ") + "."
 }
 

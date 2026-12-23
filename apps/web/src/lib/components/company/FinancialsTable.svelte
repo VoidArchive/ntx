@@ -28,11 +28,15 @@
 	let provenance = $derived(rows.some((f) => f.publishedAt || f.sourceUrl));
 </script>
 
-<div class={className}>
-	<h4 class="mb-2 text-xs font-medium text-muted-foreground">
-		Rows as filed: for most companies year-to-date profit and annualized EPS{#if rows.length > 0 && !provenance}&nbsp;·
-			published dates and source filings not recorded{/if}
-	</h4>
+<details class={className}>
+	<summary class="cursor-pointer py-1 text-sm font-medium hover:underline"
+		>Rows as filed{rows.length > 0 ? `, newest ${rows[0].period}` : ''}</summary
+	>
+	<!-- The id sits inside, so a link to it opens the details in the browser. -->
+	<p id="filed-rows" class="my-2 scroll-mt-20 text-xs text-muted-foreground">
+		For most companies year-to-date profit and annualized EPS{#if rows.length > 0 && !provenance}&nbsp;·
+			published dates and source filings not recorded{/if}.
+	</p>
 
 	{#if rows.length > 0}
 		<div class="table-scroll">
@@ -91,4 +95,4 @@
 			</table>
 		</div>
 	{/if}
-</div>
+</details>

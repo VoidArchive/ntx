@@ -1,5 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { at, formatLarge, pricesWithin, yearChange } from './utils.js';
+import { at, formatLarge, pricesWithin, symbolList, yearChange } from './utils.js';
+
+describe('symbolList', () => {
+	const companies = [
+		{ symbol: 'NABIL', name: 'Nabil Bank Limited' },
+		{ symbol: 'GBIME', name: 'Global IME Bank Limited' },
+		{ symbol: 'ABC', name: 'Alpha, Beta and Company' }
+	];
+
+	it('reads several symbols, any case, and names the ones it does not know', () => {
+		expect(symbolList('nabil, GBIME,', companies)).toEqual({
+			found: ['NABIL', 'GBIME'],
+			unknown: []
+		});
+		expect(symbolList('NABIL, GBIMEE', companies)).toEqual({
+			found: ['NABIL'],
+			unknown: ['GBIMEE']
+		});
+	});
+
+	it('leaves a plain search and a name with a comma alone', () => {
+		expect(symbolList('nabil', companies)).toBeUndefined();
+		expect(symbolList('alpha, beta', companies)).toBeUndefined();
+		expect(symbolList('foo, bar', companies)).toBeUndefined();
+	});
+});
 
 describe('at', () => {
 	// A bank sector: PE from 11.65 to 111.48 with the median at 18.52.

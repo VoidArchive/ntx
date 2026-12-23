@@ -7,25 +7,14 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	import { basis, differs, usual, usualDates } from '#lib/as-of.js';
-	import { isLender, sectorNames } from '#lib/utils.js';
+	import { isLender, sectorNames, symbolList } from '#lib/utils.js';
 
 	let { data }: { data: PageData } = $props();
 
-	const sectors = [
-		{ value: Sector.COMMERCIAL_BANK, label: 'Banks' },
-		{ value: Sector.DEVELOPMENT_BANK, label: 'Dev Banks' },
-		{ value: Sector.FINANCE, label: 'Finance' },
-		{ value: Sector.MICROFINANCE, label: 'Microfinance' },
-		{ value: Sector.LIFE_INSURANCE, label: 'Life Insurance' },
-		{ value: Sector.NON_LIFE_INSURANCE, label: 'Non-Life Insurance' },
-		{ value: Sector.HYDROPOWER, label: 'Hydropower' },
-		{ value: Sector.MANUFACTURING, label: 'Manufacturing' },
-		{ value: Sector.HOTEL, label: 'Hotels' },
-		{ value: Sector.TRADING, label: 'Trading' },
-		{ value: Sector.INVESTMENT, label: 'Investment' },
-		{ value: Sector.OTHERS, label: 'Others' }
-	];
-	const sectorLabel = new Map(sectors.map((s) => [s.value, s.label]));
+	// A mutual fund is not a company here, so it has no chip.
+	const sectors = Object.entries(sectorNames)
+		.map(([value, label]) => ({ value: Number(value), label }))
+		.filter((s) => s.value !== Sector.MUTUAL_FUND);
 
 	// Range filters, read from `<key>_min` and `<key>_max`; `value` is the row's figure in the input's unit.
 	type Range = {
@@ -156,10 +145,13 @@
 		return true;
 	}
 
+	let picked = $derived(symbolList(q, data.rows));
 	let rows = $derived.by(() => {
 		const needle = q.trim().toLowerCase();
 		const out = data.rows.filter((r) => {
+			if (picked && !picked.found.includes(r.symbol)) return false;
 			if (
+				!picked &&
 				needle &&
 				!r.symbol.toLowerCase().includes(needle) &&
 				!r.name.toLowerCase().includes(needle)
@@ -209,14 +201,17 @@
 	// The filters in words: "Microfinance, rated B, PE at most 15x".
 	let filterText = $derived(
 		[
-			q.trim() && `matching “${q.trim()}”`,
-			[...sectorFilter].map((v) => sectorLabel.get(v) ?? sectorNames[v] ?? 'Others').join(' or '),
+			picked ? pickedText(picked) : q.trim() && `matching “${q.trim()}”`,
+			[...sectorFilter].map((v) => sectorNames[v] ?? 'Others').join(' or '),
 			ratingFilter && `rated ${ratingFilter}`,
 			...activeRanges.map(rangeText)
 		]
 			.filter(Boolean)
 			.join(', ')
 	);
+	function pickedText(p: { found: string[]; unknown: string[] }): string {
+		return p.found.join(', ') + (p.unknown.length ? ` (no symbol ${p.unknown.join(', ')})` : '');
+	}
 	function rangeText(f: Range): string {
 		const amount = (v: string) => {
 			if (f.unit === 'Rs') return `Rs ${v}`;
@@ -305,8 +300,8 @@
 			<div class="flex flex-wrap items-center gap-2">
 				<input
 					type="search"
-					placeholder="Symbol or name"
-					aria-label="Search by symbol or name"
+					placeholder="Name, or NABIL, GBIME"
+					aria-label="Search by name or symbol; commas separate several symbols"
 					value={q}
 					oninput={(e) => setParams({ q: e.currentTarget.value })}
 					class="{inputClass} w-full sm:w-56"
@@ -371,13 +366,13 @@
 				id="screener-sectors"
 				role="group"
 				aria-label="Sectors"
-				class="flex-wrap gap-1.5 lg:flex {showFilters ? 'flex' : 'hidden'}"
+				class="flex-wrap gap-1.5 lg:flex lg:gap-1 {showFilters ? 'flex' : 'hidden'}"
 			>
 				{#each sectors as sector (sector.value)}
 					<button
 						onclick={() => toggleSector(sector.value)}
 						aria-pressed={sectorFilter.has(sector.value)}
-						class="rounded-full px-2.5 py-1 text-xs transition-colors {sectorFilter.has(
+						class="rounded-full px-2.5 py-1 text-xs transition-colors lg:px-2 {sectorFilter.has(
 							sector.value
 						)
 							? 'bg-foreground text-background'
@@ -550,8 +545,7 @@
 								{/if}
 							{/each}
 							{#if sectorFilter.size !== 1}
-								<td class="py-1.5 text-muted-foreground">{sectorLabel.get(r.sector) ?? 'Others'}</td
-								>
+								<td class="py-1.5 text-muted-foreground">{sectorNames[r.sector] ?? 'Others'}</td>
 							{/if}
 							{#if hasExceptions}
 								<td class="py-1.5 text-xs whitespace-normal text-muted-foreground"

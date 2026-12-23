@@ -123,7 +123,7 @@
 	<!-- Labels -->
 	{#each axes as a (a.id)}
 		<text
-			class="text-[13px] font-semibold tracking-[0.18em] uppercase {a.evaluated
+			class="text-sm font-semibold tracking-[0.18em] uppercase {a.evaluated
 				? 'fill-foreground'
 				: 'fill-muted-foreground'}"
 		>
