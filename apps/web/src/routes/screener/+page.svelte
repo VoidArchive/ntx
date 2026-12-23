@@ -7,6 +7,7 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	import { basis, differs, usual, usualDates } from '#lib/as-of.js';
+	import Figure from '#lib/components/Figure.svelte';
 	import { compareHref, MOST } from '#lib/compare.js';
 	import { isLender, sectorNames, symbolList } from '#lib/utils.js';
 
@@ -111,6 +112,13 @@
 	let hasFilters = $derived(!!(q || sectorFilter.size || ratingFilter || activeRanges.length));
 	// A link that carries a range opens on it.
 	let showFilters = $state(untrack(() => activeRanges.length > 0));
+	let filtersButton = $state<HTMLButtonElement>();
+
+	// The button that closes the panel goes away with it, so focus returns to the one that opened it.
+	function closeFilters() {
+		showFilters = false;
+		filtersButton?.focus();
+	}
 
 	function bound(f: Range, side: 'min' | 'max'): string {
 		return params.get(`${f.key}_${side}`) ?? '';
@@ -263,8 +271,10 @@
 		return rating || (sortDesc ? '' : 'Z');
 	}
 
+	const MISSING = 'not recorded';
+
 	function num(value: number | undefined, digits = 2): string {
-		if (value === undefined) return '—';
+		if (value === undefined) return MISSING;
 		return value.toLocaleString('en-NP', {
 			minimumFractionDigits: digits,
 			maximumFractionDigits: digits
@@ -278,24 +288,27 @@
 	}
 
 	function crore(value: number | undefined, digits = 0): string {
-		return value === undefined ? '—' : num(value / 1e7, digits);
+		return value === undefined ? MISSING : num(value / 1e7, digits);
 	}
 
 	function cell(r: ScreenerRow, key: SortKey): string {
 		if (key === 'symbol') return r.symbol;
-		if (key === 'rating') return r.rating || '—';
+		if (key === 'rating') return r.rating || 'unrated';
 		if (key === 'close') return num(r.close);
 		if (key === 'changePercent')
 			return r.changePercent === undefined
-				? '—'
+				? MISSING
 				: `${r.changePercent > 0 ? '+' : ''}${num(r.changePercent)}%`;
-		if (key === 'pe' || key === 'pb') return r[key] === undefined ? '—' : `${num(r[key], 1)}x`;
+		if (key === 'pe' && r.pe === undefined && r.eps !== undefined && r.eps <= 0)
+			return r.eps < 0 ? 'none, a loss' : 'none, no profit';
+		if (key === 'pe' || key === 'pb') return r[key] === undefined ? MISSING : `${num(r[key], 1)}x`;
 		if (key === 'eps') return num(r.eps);
 		if (key === 'nplPercent') {
 			if (r.nplPercent !== undefined) return `${num(r.nplPercent)}%`;
-			return isLender(r.sector) ? 'not recorded' : '—';
+			return isLender(r.sector) ? MISSING : 'not a lender';
 		}
-		if (key === 'yield' || key === 'roe') return r[key] === undefined ? '—' : `${num(r[key], 1)}%`;
+		if (key === 'yield' || key === 'roe')
+			return r[key] === undefined ? MISSING : `${num(r[key], 1)}%`;
 		if (key === 'marketCap') return crore(r.marketCap);
 		return crore(r.turnover, 2);
 	}
@@ -387,6 +400,7 @@
 					>
 				</span>
 				<button
+					bind:this={filtersButton}
 					onclick={() => (showFilters = !showFilters)}
 					aria-expanded={showFilters}
 					aria-controls="screener-sectors screener-ranges"
@@ -460,6 +474,12 @@
 					</fieldset>
 				{/each}
 			</div>
+			{#if showFilters}
+				<button onclick={closeFilters} class="{buttonClass} self-start min-[1360px]:hidden">
+					Show {rows.length}
+					{rows.length === 1 ? 'company' : 'companies'}
+				</button>
+			{/if}
 		</div>
 	</header>
 
@@ -486,8 +506,7 @@
 					PE, EPS and ROE are over the last four quarters where four consecutive quarters exist,
 					else from the latest filing, annualized. Book value and yield use the latest filing. A row
 					whose period or close differs from the ones above says so. The rating is one letter for
-					the published checks, with one more for lenders, on non-performing loans: at 5% or more,
-					the rating is C at best.
+					the published checks, with one more for lenders, on non-performing loans. {data.ratingScale}
 				</p>
 			</details>
 		</div>
@@ -591,8 +610,10 @@
 								>
 									{#if col.key === 'symbol'}
 										<a href="/company/{r.symbol}" class="font-medium hover:underline">{r.symbol}</a>
+									{:else if col.key === 'rating' && r.rating}
+										{r.rating}
 									{:else}
-										{cell(r, col.key)}
+										<Figure text={cell(r, col.key)} />
 									{/if}
 								</td>
 								{#if col.key === 'symbol'}

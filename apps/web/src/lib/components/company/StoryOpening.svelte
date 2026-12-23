@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Company, Price } from '#lib/gen/ntx/v1/common_pb.js';
 	import type { GetCompanyStoryResponse } from '#lib/gen/ntx/v1/story_pb.js';
-	import { sectorNames, yearChange } from '#lib/utils.js';
+	import { crore, sectorNames, yearChange } from '#lib/utils.js';
 	import { PriceChart } from '#lib/components/charts/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { compareHref } from '#lib/compare.js';
@@ -36,6 +36,11 @@
 
 	let year = $derived(yearChange(prices));
 	let chartDays = $state(365);
+	// A bonus issue cuts the price without costing a holder anything, so the year says it counts price alone.
+	let exInYear = $derived(
+		!!year &&
+			!!story?.events.some((e) => e.kind === 'ex' && e.date > year.from && e.date <= year.to)
+	);
 
 	function fmt(value: number): string {
 		return value.toLocaleString('en-NP', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -49,7 +54,7 @@
 </script>
 
 <header class="rounded-lg bg-card p-6 shadow-card sm:p-8">
-	<div class="grid gap-8 xl:grid-cols-[1fr_minmax(0,480px)]">
+	<div class="grid gap-6 xl:grid-cols-[1fr_minmax(0,480px)] xl:grid-rows-[auto_1fr] xl:gap-x-8">
 		<div class="min-w-0">
 			<p class="text-sm text-muted-foreground">
 				<a href="/company" class="hover:text-foreground">Stocks</a>
@@ -68,46 +73,34 @@
 					<p class="mt-1 text-sm text-muted-foreground">NEPSE:{company.symbol} Stock Report</p>
 					<p class="mt-1 text-sm text-muted-foreground">
 						{#if marketCap}<span title="Latest close times listed shares"
-								>Market Cap Rs {(marketCap / 1e7).toLocaleString('en-NP', {
-									maximumFractionDigits: 0
-								})} crore</span
+								>Market Cap {crore(marketCap)}</span
 							>{:else}Market Cap not recorded{/if}
 						{#if rating?.letter}
 							·
 							<span title="A to D from the share of checks that hold; not a recommendation">
-								Rating <span class="font-medium text-foreground">{rating.letter}</span
+								Rating <a
+									href="#rating-scale"
+									aria-label="{rating.letter}, what the letters mean"
+									class="font-medium text-foreground underline decoration-dotted underline-offset-4"
+									>{rating.letter}</a
 								>{#if rating.capReason}. <span class="text-foreground">{rating.capReason}</span
 									>{:else},{/if}
 								{rating.holds} of {rating.total} checks hold, {rating.evaluated} evaluated
 							</span>
 						{:else if rating && story}
-							· Unrated, {rating.evaluated} of {story.checks.length} checks have enough history
+							· <a
+								href="#rating-scale"
+								class="underline decoration-dotted underline-offset-4 hover:text-foreground"
+								>Unrated</a
+							>, {rating.evaluated} of {story.checks.length} checks have enough history
 						{/if}
 					</p>
 				</div>
 			</div>
-			<div class="mt-6 flex flex-wrap items-center gap-2">
-				<AIResearchButton {company} {story} />
-				<a
-					href={compareHref([company.symbol])}
-					class={buttonVariants({ variant: 'outline', size: 'sm' })}
-				>
-					<Columns3 class="size-4" aria-hidden="true" />
-					Compare
-				</a>
-			</div>
-			<p class="mt-6 text-xs text-muted-foreground">
-				{#if quote}
-					Close of {quote.businessDate}{#if quote.businessDateBs}
-						&nbsp;({quote.businessDateBs}){/if} ·
-				{/if}
-				{story?.lastFiling ? `Last filing ${story.lastFiling}` : 'No filings recorded'} · Data from NEPSE
-				closes and company filings
-			</p>
 		</div>
 
 		{#if quote}
-			<div class="flex flex-col xl:pt-1">
+			<div class="flex min-w-0 flex-col xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:pt-1">
 				<p class="flex items-center gap-2 text-sm text-muted-foreground">
 					<span class="size-2 rounded-full bg-primary" aria-hidden="true"></span> Share price
 				</p>
@@ -144,7 +137,34 @@
 						{/if}
 					</p>
 				</div>
+				{#if exInYear}
+					<p class="mt-1 text-xs text-muted-foreground sm:text-right">
+						1Y is price only, not adjusted for bonus shares
+					</p>
+				{/if}
 			</div>
 		{/if}
+
+		<!-- After the price in the source, so a phone shows the price first. -->
+		<div class="min-w-0 xl:col-start-1 xl:row-start-2">
+			<div class="flex flex-wrap items-center gap-2">
+				<AIResearchButton {company} {story} />
+				<a
+					href={compareHref([company.symbol])}
+					class={buttonVariants({ variant: 'outline', size: 'sm' })}
+				>
+					<Columns3 class="size-4" aria-hidden="true" />
+					Compare
+				</a>
+			</div>
+			<p class="mt-6 text-xs text-muted-foreground">
+				{#if quote}
+					Close of {quote.businessDate}{#if quote.businessDateBs}
+						&nbsp;({quote.businessDateBs}){/if} ·
+				{/if}
+				{story?.lastFiling ? `Last filing ${story.lastFiling}` : 'No filings recorded'} · Data from NEPSE
+				closes and company filings
+			</p>
+		</div>
 	</div>
 </header>

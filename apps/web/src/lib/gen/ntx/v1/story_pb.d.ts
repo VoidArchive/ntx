@@ -111,7 +111,7 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
   quarters: Quarter[];
 
   /**
-   * Result publication and notice dates for the price chart, oldest first.
+   * Result publication, notice and ex-bonus dates for the price chart, oldest first.
    *
    * @generated from field: repeated ntx.v1.EventMark events = 21;
    */
@@ -193,6 +193,13 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
    * @generated from field: ntx.v1.LenderHealth lender_health = 50;
    */
   lenderHealth?: LenderHealth;
+
+  /**
+   * The EPS every PE here is priced on; unset when no filing covers a year.
+   *
+   * @generated from field: ntx.v1.PricedEps priced_eps = 51;
+   */
+  pricedEps?: PricedEps;
 };
 
 /**
@@ -200,6 +207,31 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
  * Use `create(GetCompanyStoryResponseSchema)` to create a new message.
  */
 export declare const GetCompanyStoryResponseSchema: GenMessage<GetCompanyStoryResponse>;
+
+/**
+ * @generated from message ntx.v1.PricedEps
+ */
+export declare type PricedEps = Message<"ntx.v1.PricedEps"> & {
+  /**
+   * Rs; no PE exists when it is not above zero
+   *
+   * @generated from field: double value = 1;
+   */
+  value: number;
+
+  /**
+   * "4Q to Q1 2083/84" for the last four quarters, else the filing it is annualized from
+   *
+   * @generated from field: string period = 2;
+   */
+  period: string;
+};
+
+/**
+ * Describes the message ntx.v1.PricedEps.
+ * Use `create(PricedEpsSchema)` to create a new message.
+ */
+export declare const PricedEpsSchema: GenMessage<PricedEps>;
 
 /**
  * A lender's latest NPL and capital ratio as Nepal Rastra Bank published them (GLOSSARY: NPL,
@@ -330,6 +362,13 @@ export declare type Rating = Message<"ntx.v1.Rating"> & {
    * @generated from field: string cap_reason = 5;
    */
   capReason: string;
+
+  /**
+   * what each letter takes, in words, the same for every company
+   *
+   * @generated from field: string scale = 6;
+   */
+  scale: string;
 };
 
 /**
@@ -371,7 +410,7 @@ export declare type Check = Message<"ntx.v1.Check"> & {
   axis: string;
 
   /**
-   * why it is on watch, one sentence with its figures and period; empty for any other verdict
+   * why it is on watch, one sentence with its figures and period; also set when a loss leaves no PE and when a loss narrowed
    *
    * @generated from field: string finding = 5;
    */
@@ -777,7 +816,7 @@ export declare type Quarter = Message<"ntx.v1.Quarter"> & {
   sourceUrl: string;
 
   /**
-   * hydro Q1: annualized EPS overstates the year
+   * hydro Q1: annualized EPS, when positive, overstates the year
    *
    * @generated from field: bool is_monsoon = 9;
    */
@@ -798,7 +837,7 @@ export declare type Quarter = Message<"ntx.v1.Quarter"> & {
 export declare const QuarterSchema: GenMessage<Quarter>;
 
 /**
- * A dated result or notice on the price chart's time axis.
+ * A dated result, notice or ex-bonus day on the price chart's time axis.
  *
  * @generated from message ntx.v1.EventMark
  */
@@ -811,14 +850,14 @@ export declare type EventMark = Message<"ntx.v1.EventMark"> & {
   date: string;
 
   /**
-   * result | notice
+   * result | notice | ex
    *
    * @generated from field: string kind = 2;
    */
   kind: string;
 
   /**
-   * "Q2", "FY", "10% cash, 5% bonus"
+   * "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus"
    *
    * @generated from field: string label = 3;
    */

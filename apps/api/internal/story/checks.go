@@ -29,7 +29,7 @@ const (
 // Check is one published rule and its verdict for this company.
 type Check struct {
 	Name, Rule, Verdict, Axis string
-	Finding                   string // what the figures say, set only on Watch (GLOSSARY: Finding)
+	Finding                   string // what the figures say when the rule or the verdict alone would not (GLOSSARY: Finding)
 }
 
 // cashCeiling is the cash payout rule's threshold, % of the fiscal year's profit.
@@ -111,6 +111,23 @@ var letterFloors = []struct {
 	letter string
 	floor  int
 }{{"A", 85}, {"B", 60}, {"C", 35}}
+
+// RatingScale explains the letters in words, from the figures the rating itself uses.
+func RatingScale() string {
+	a, b, c := letterFloors[0], letterFloors[1], letterFloors[2]
+	return fmt.Sprintf(
+		"%s: %d%% or more of the checks hold and none lacks history. %s: %d%% or more. %s: %d%% or more. D: below that. "+
+			"Unrated: fewer than %d checks could be evaluated. A lender with an NPL of %d%% or more is C at best.",
+		a.letter,
+		a.floor,
+		b.letter,
+		b.floor,
+		c.letter,
+		c.floor,
+		minEvaluated,
+		nplCeiling,
+	)
+}
 
 func rating(checks []Check) Rating {
 	badLoans := slices.ContainsFunc(checks, func(c Check) bool { return c.Name == nplCheck && c.Verdict == Watch })
@@ -237,10 +254,15 @@ func quarterlyProfit(_ Story, in Input) (string, string) {
 	if !ok {
 		return NeedsHistory, ""
 	}
-	return verdictOf(*cur.profit > prev, profitFinding(*cur.profit, prev, cur.period))
+	finding := profitFinding(*cur.profit, prev, cur.period)
+	// The rule speaks of a profit, so a smaller loss that holds needs its own words.
+	if *cur.profit > prev && *cur.profit < 0 {
+		return Holds, finding
+	}
+	return verdictOf(*cur.profit > prev, finding)
 }
 
-// profitFinding words a quarter's profit that is not above the one a year before.
+// profitFinding words a quarter's profit that is not above the one a year before, or a loss that narrowed.
 func profitFinding(cur, prev float64, p period) string {
 	before := period{p.year - 1, p.quarter}
 	digits := places(cur/1e7, prev/1e7)
@@ -258,6 +280,8 @@ func profitFinding(cur, prev float64, p period) string {
 		return fmt.Sprintf(
 			"Net profit of %s in %s turned to a net loss of %s in %s.", amount(prev), before, amount(cur), p,
 		)
+	case cur > prev:
+		return fmt.Sprintf("Net loss narrowed to %s in %s from %s in %s.", amount(cur), p, amount(prev), before)
 	default:
 		return fmt.Sprintf("Net loss widened to %s in %s from %s in %s.", amount(cur), p, amount(prev), before)
 	}
@@ -281,10 +305,33 @@ func earningsBasis(e Earnings) string {
 	return "annualized EPS, " + e.Period
 }
 
+// noPE says why earnings that are not above zero leave a company without a PE; "" when they are, or are missing.
+func noPE(in Input) string {
+	e, ok := LatestEarnings(in.Fundamentals)
+	if !ok || e.EPS > 0 {
+		return ""
+	}
+	made := "a loss"
+	if e.EPS == 0 {
+		made = "no profit"
+	}
+	if e.Trailing {
+		return fmt.Sprintf(
+			"No PE: the company made %s over the last four quarters, to %s.",
+			made,
+			strings.TrimPrefix(e.Period, "4Q to "),
+		)
+	}
+	return fmt.Sprintf("No PE: the company made %s in %s, on annualized EPS.", made, e.Period)
+}
+
 func peOwn(s Story, in Input) (string, string) {
 	pe := s.Strips[0]
+	if pe.Value == nil {
+		return NeedsHistory, noPE(in)
+	}
 	// A median over fewer quarters is not three years.
-	if pe.Value == nil || pe.Own.Count < ownQuarters {
+	if pe.Own.Count < ownQuarters {
 		return NeedsHistory, ""
 	}
 	e, _ := LatestEarnings(in.Fundamentals)
@@ -296,7 +343,10 @@ func peOwn(s Story, in Input) (string, string) {
 
 func peSector(s Story, in Input) (string, string) {
 	pe := s.Strips[0]
-	if pe.Value == nil || pe.Sector.Count == 0 {
+	if pe.Value == nil {
+		return NeedsHistory, noPE(in)
+	}
+	if pe.Sector.Count == 0 {
 		return NeedsHistory, ""
 	}
 	e, _ := LatestEarnings(in.Fundamentals)

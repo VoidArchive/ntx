@@ -2,6 +2,7 @@ package story
 
 import (
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/voidarchive/ntx/internal/database/sqlc"
@@ -237,5 +238,38 @@ func TestRating(t *testing.T) {
 		if got := rating(checks).Letter; got != tc.want {
 			t.Errorf("%d of %d: got %q, want %q", tc.holds, tc.evaluated, got, tc.want)
 		}
+	}
+}
+
+func TestNoPEIsALoss(t *testing.T) {
+	loss := nabilFull()
+	loss.Fundamentals = fundamentals(131, append(slices.Clone(nabilRows[:22]),
+		fixtureRow{"2026-2027", "First Quarter", -400, 0, 233.9, 27056996729.0, -27000000000.0}))
+	for _, tc := range []struct {
+		name string
+		in   Input
+		want string
+	}{
+		{"four quarters", loss, "No PE: the company made a loss over the last four quarters, to Q1 2083/84."},
+		{"one quarter", oneQuarter(-4), "No PE: the company made a loss in Q1 2083/84, on annualized EPS."},
+		{"no profit", oneQuarter(0), "No PE: the company made no profit in Q1 2083/84, on annualized EPS."},
+		{"a profit without a price", oneQuarter(4), ""},
+	} {
+		for _, c := range Build(tc.in).Checks {
+			if c.Axis != AxisValue || c.Name == "PB against the sector" {
+				continue
+			}
+			if c.Verdict != NeedsHistory || c.Finding != tc.want {
+				t.Errorf("%s, %s: got %q %q, want %q", tc.name, c.Name, c.Verdict, c.Finding, tc.want)
+			}
+		}
+	}
+}
+
+func TestRatingScale(t *testing.T) {
+	want := "A: 85% or more of the checks hold and none lacks history. B: 60% or more. C: 35% or more. D: below that. " +
+		"Unrated: fewer than 4 checks could be evaluated. A lender with an NPL of 5% or more is C at best."
+	if got := RatingScale(); got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

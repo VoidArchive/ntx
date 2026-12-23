@@ -20,7 +20,10 @@ service CompanyService {
 
 message ListScreenerRequest {}
 
-message ListScreenerResponse { repeated ScreenerRow rows = 1; }
+message ListScreenerResponse {
+  repeated ScreenerRow rows = 1;
+  string rating_scale = 2; // what each letter takes, in words
+}
 
 // Ratios come from the latest quarterly row at the latest close, as the strips do.
 message ScreenerRow {

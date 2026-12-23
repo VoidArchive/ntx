@@ -78,7 +78,7 @@ describe('pricesWithin', () => {
 		expect(dates(7)).toEqual(['2026-12-14', '2026-12-18', '2026-12-21']);
 	});
 
-	it('keeps the previous close for 1D across a weekend', () => {
+	it('keeps the previous close when the range holds one session', () => {
 		expect(dates(1)).toEqual(['2026-12-18', '2026-12-21']);
 	});
 

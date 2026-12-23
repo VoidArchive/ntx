@@ -167,7 +167,7 @@ export function buildCompanyExport(
 				quarter_only_net_profit_rs: q.profit,
 				quarter_only_eps_rs: q.eps ?? null,
 				annualized_eps_as_filed_rs: q.annualizedEps ?? null,
-				annualized_eps_overstates_year: q.isMonsoon,
+				annualized_eps_overstates_year: q.isMonsoon && (q.annualizedEps ?? 0) > 0,
 				published_date: recorded(q.publishedAt),
 				source_url: recorded(q.sourceUrl)
 			})),

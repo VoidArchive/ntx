@@ -19,7 +19,7 @@ The two verdicts of a Check. Holds means the rule is satisfied; Watch means it i
 _Avoid_: pass, fail, buy, sell, bullish, bearish
 
 **Finding**:
-The one sentence that says why a Check is on Watch, with the figure, what it was compared with and the period: "PB is 1.69x, above the sector median of 1.56x (Q1 2083/84)." A Check that holds or needs more history has none.
+The one sentence that says why a Check is on Watch, with the figure, what it was compared with and the period: "PB is 1.69x, above the sector median of 1.56x (Q1 2083/84)." A Check that holds or needs more history has one only where its rule or verdict would mislead: a loss that narrowed, or a loss that leaves no PE.
 _Avoid_: reason, failure, warning
 
 **Rating**:

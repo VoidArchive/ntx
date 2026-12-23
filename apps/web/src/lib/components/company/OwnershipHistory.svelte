@@ -10,7 +10,7 @@
 	let newestFirst = $derived([...observations].reverse());
 
 	function pct(value: number | undefined): string {
-		return value === undefined ? '—' : `${value.toFixed(2)}%`;
+		return value === undefined ? 'not recorded' : `${value.toFixed(2)}%`;
 	}
 </script>
 

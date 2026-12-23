@@ -53,7 +53,11 @@
 	let allChecks = $derived(story?.checks ?? []);
 	let holds = $derived(allChecks.filter((c) => c.verdict === 'holds'));
 	let watch = $derived(allChecks.filter((c) => c.verdict === 'watch'));
-	let pending = $derived(allChecks.filter((c) => c.verdict === 'needs more history'));
+	let unevaluated = $derived(allChecks.filter((c) => c.verdict === 'needs more history'));
+	// Only the two PE checks give a reason: earnings that are not above zero.
+	let noPe = $derived(unevaluated.filter((c) => c.finding));
+	let pending = $derived(unevaluated.filter((c) => !c.finding));
+	const names = (checks: Check[]) => checks.map((c) => c.name).join(', ');
 	// The overview reads the first earnings and valuation sentences; each section repeats its own.
 	let lede = $derived(
 		['earnings', 'valuation']
@@ -74,6 +78,8 @@
 		const n = v.toLocaleString('en-NP', { maximumFractionDigits: 2 });
 		return ratio === 'eps' ? `Rs ${n}` : ratio === 'yield' ? `${n}%` : `${n}x`;
 	}
+
+	let pricedOverYear = $derived(!!story?.pricedEps?.period.startsWith('4Q to '));
 
 	const percent = (v: number) => `${v.toLocaleString('en-NP', { maximumFractionDigits: 2 })}%`;
 
@@ -102,7 +108,9 @@
 		const held = rest.filter((c) => c.verdict === 'holds').length;
 		const short = rest.length - held;
 		const parts = held ? [plural(held, 'check holds', 'checks hold')] : [];
-		if (short)
+		if (rest.some((c) => c.verdict !== 'holds' && c.finding))
+			parts.push(`${held ? short : plural(short, 'check')} not evaluated`);
+		else if (short)
 			parts.push(
 				held
 					? plural(short, 'needs more history', 'need more history')
@@ -137,6 +145,9 @@
 		watch: 'Watch',
 		'needs more history': 'Needs more history'
 	};
+	// A loss leaves no PE to compare, and more history would not change that.
+	const verdictLabel = (c: Check) =>
+		c.verdict === 'needs more history' && c.finding ? 'Not evaluated' : VERDICT[c.verdict];
 </script>
 
 <svelte:window onclickcapture={revealLinked} onhashchange={() => reveal(location.hash)} />
@@ -164,7 +175,7 @@
 					? 'border-negative/40 text-negative'
 					: 'border-border text-foreground'}"
 		title={verdicts.length
-			? verdicts.map((c) => `${c.name}: ${VERDICT[c.verdict]}`).join('; ')
+			? verdicts.map((c) => `${c.name}: ${verdictLabel(c)}`).join('; ')
 			: 'None of the published checks reads this section'}
 	>
 		{#if s.total === 0}
@@ -230,8 +241,8 @@
 				{@render icon(check.verdict)}
 				<span>
 					<span class="font-medium">{check.name}</span>
-					<span class="text-muted-foreground"> · {VERDICT[check.verdict]}</span>
-					{#if check.verdict === 'watch'}
+					<span class="text-muted-foreground"> · {verdictLabel(check)}</span>
+					{#if check.verdict === 'watch' || check.finding}
 						<span class="block">{watchText(check)}</span>
 					{/if}
 					{#if check.verdict === 'holds' || check.finding}
@@ -309,7 +320,7 @@
 								{#each holds as check (check.name)}
 									<li class="flex gap-2.5">
 										{@render icon(check.verdict)}
-										<span>{check.rule}</span>
+										<span>{check.finding || check.rule}</span>
 									</li>
 								{/each}
 							</ul>
@@ -318,11 +329,17 @@
 						<p class="mt-5 text-sm text-muted-foreground">No check holds yet.</p>
 					{/if}
 
+					{#if noPe.length > 0}
+						<p class="mt-5 text-sm text-muted-foreground">
+							{noPe[0].finding} Not evaluated without one: {names(noPe)}.
+						</p>
+					{/if}
 					{#if pending.length > 0}
 						<p class="mt-5 text-sm text-muted-foreground">
-							{pending.length} of {allChecks.length} checks need more history: {pending
-								.map((c) => c.name)
-								.join(', ')}.
+							{pending.length} of {allChecks.length}
+							{pending.length === 1 ? 'checks needs' : 'checks need'} more history: {names(
+								pending
+							)}.
 						</p>
 					{/if}
 				</div>
@@ -347,8 +364,12 @@
 						<summary class="cursor-pointer py-1 hover:text-foreground">How it is worked out</summary
 						>
 						Each axis is the share of all its checks that hold, from the published rules, drawn out from
-						a small core. A check on watch or without history scores zero, and no company is rated A while
-						a check lacks history.
+						a small core. A check on watch or without history scores zero.
+						{#if story?.rating?.scale}
+							<p id="rating-scale" class="mt-2 scroll-mt-24 lg:scroll-mt-6">
+								The rating is one letter for all the checks. {story.rating.scale}
+							</p>
+						{/if}
 					</details>
 				</div>
 			</div>
@@ -468,12 +489,27 @@
 			{#if story?.strips.length}
 				<dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:mt-8 sm:grid-cols-4">
 					{#each story.strips as st (st.ratio)}
+						{@const overYear = st.ratio === 'eps' && pricedOverYear}
+						{@const value = overYear ? story.pricedEps?.value : st.value}
 						<div>
-							<dt class="text-xs text-muted-foreground">{RATIO[st.ratio] ?? st.ratio}</dt>
+							<dt class="text-xs text-muted-foreground">
+								{overYear ? 'EPS, last four quarters' : (RATIO[st.ratio] ?? st.ratio)}
+							</dt>
 							<dd class="mt-0.5 font-serif text-2xl font-medium tabular-nums">
-								{st.value !== undefined ? ratioFmt(st.ratio, st.value) : '—'}
+								{#if value !== undefined}
+									{ratioFmt(st.ratio, value)}
+								{:else}
+									<span class="text-lg"
+										>{st.ratio === 'pe' && (story.pricedEps?.value ?? 1) <= 0
+											? 'none, a loss'
+											: 'not recorded'}</span
+									>
+								{/if}
 							</dd>
 							<dd class="text-xs text-muted-foreground tabular-nums">
+								{#if overYear && st.value !== undefined}
+									annualized {ratioFmt('eps', st.value)},
+								{/if}
 								{#if st.sector}
 									sector median {ratioFmt(st.ratio, st.sector.median)}
 								{:else}
@@ -488,9 +524,10 @@
 				</p>
 				<Fold summary="How these figures are worked out">
 					<p class="text-xs text-muted-foreground">
-						PE is on trailing four-quarter EPS where four consecutive quarters exist, EPS is
-						annualized as filed, and — where the filing is not annualized. Sector medians are over
-						each sector company's latest filed quarter.
+						PE is the close over the EPS shown beside it: the last four quarters where four
+						consecutive ones exist, else the annualized EPS as filed. A company with a loss has no
+						PE. The sector's median EPS is of annualized figures, over each company's latest filed
+						quarter.
 					</p>
 				</Fold>
 			{/if}
@@ -621,7 +658,7 @@
 			{#if story?.fiscalYears.some((y) => y.payout !== 'not recorded')}
 				<Fold
 					evidence
-					summary="Dividend chart, {plural(Math.min(story.fiscalYears.length, 8), 'fiscal year')}"
+					summary="Cash and bonus, {plural(Math.min(story.fiscalYears.length, 8), 'fiscal year')}"
 					class="sm:mt-6"
 				>
 					<PayoutBars years={story.fiscalYears} />

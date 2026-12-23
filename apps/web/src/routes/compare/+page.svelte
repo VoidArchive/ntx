@@ -13,7 +13,7 @@
 		sharedPeriod,
 		type Figure
 	} from '#lib/compare.js';
-	import { isLender, sectorNames } from '#lib/utils.js';
+	import { crore, isLender, sectorNames } from '#lib/utils.js';
 
 	let { data } = $props();
 
@@ -30,8 +30,6 @@
 	const num = (v: number) => v.toLocaleString('en-NP', { maximumFractionDigits: 2 });
 	const money = (v: number) =>
 		v.toLocaleString('en-NP', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-	const crore = (v: number, digits: number) =>
-		`Rs ${(v / 1e7).toLocaleString('en-NP', { minimumFractionDigits: digits, maximumFractionDigits: digits })} crore`;
 	const figure = (v: number | undefined, print: (v: number) => string, period: string): Figure => ({
 		text: v === undefined ? '' : print(v),
 		period
@@ -60,7 +58,7 @@
 	// A PE needs earnings above zero, so a loss is named and not called missing.
 	function pe({ row }: Company): Figure {
 		if (row.pe === undefined && row.eps !== undefined && row.eps <= 0)
-			return { text: 'none, EPS is not above zero', period: basis(row.period) };
+			return { text: row.eps < 0 ? 'none, a loss' : 'none, no profit', period: basis(row.period) };
 		return figure(row.pe, (v) => `${num(v)}x`, basis(row.period));
 	}
 	function dividendYield({ row, story }: Company): Figure {
@@ -89,7 +87,7 @@
 		{ label: 'Close', cells: companies.map(close) },
 		{
 			label: 'Market cap',
-			cells: rows.map((r) => figure(r.marketCap, (v) => crore(v, 0), r.closeDate))
+			cells: rows.map((r) => figure(r.marketCap, (v) => crore(v), r.closeDate))
 		},
 		{ label: 'PE', cells: companies.map(pe) },
 		{ label: 'PB', cells: rows.map((r) => figure(r.pb, (v) => `${num(v)}x`, filing(r.period))) },

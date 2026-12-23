@@ -301,7 +301,10 @@ func (s *CompanyService) ListScreener(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	quarterly := story.ByCompany(earningsRows)
-	res := &ntxv1.ListScreenerResponse{Rows: make([]*ntxv1.ScreenerRow, 0, len(rows))}
+	res := &ntxv1.ListScreenerResponse{
+		Rows:        make([]*ntxv1.ScreenerRow, 0, len(rows)),
+		RatingScale: story.RatingScale(),
+	}
 	usual := usualCloseDate(rows)
 	for _, r := range rows {
 		row := screenerRow(r, quarterly[r.ID])

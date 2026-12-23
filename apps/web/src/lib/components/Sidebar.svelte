@@ -26,7 +26,11 @@
 		{ href: '/hydro', label: 'Hydro', short: 'Hydro', icon: Droplets },
 		{ href: '/mutual-funds', label: 'Mutual funds', short: 'Funds', icon: ChartPie }
 	];
-	let links = $derived([...tabs, ...(owner ? [{ href: '/portfolio', label: 'Portfolio' }] : [])]);
+	let links = $derived([
+		...tabs,
+		{ href: '/compare', label: 'Compare' },
+		...(owner ? [{ href: '/portfolio', label: 'Portfolio' }] : [])
+	]);
 
 	// Saved views of the company list; each is a URL the screener already understands.
 	const lists = [

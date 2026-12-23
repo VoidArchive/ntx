@@ -1,6 +1,7 @@
 package story
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/voidarchive/ntx/internal/database/sqlc"
@@ -102,7 +103,12 @@ func TestFindings(t *testing.T) {
 			"EPS grew in 4 of the last 4 fiscal years (FY 2079/80 to FY 2082/83), but EPS for FY 2082/83 was Rs 0.00.",
 		},
 
-		{"smaller loss holds", quarterlyProfit, Story{}, q1Profits(-1e7, -2e7), ""},
+		{
+			"smaller loss holds", quarterlyProfit,
+			Story{},
+			q1Profits(-1e7, -2e7),
+			"Net loss narrowed to Rs 1.00 crore in Q1 2083/84 from Rs 2.00 crore in Q1 2082/83.",
+		},
 		{
 			"profit fell", quarterlyProfit,
 			Story{},
@@ -244,7 +250,7 @@ func TestFindings(t *testing.T) {
 		},
 	} {
 		want := Watch
-		if tc.want == "" {
+		if tc.want == "" || strings.Contains(tc.want, "narrowed") {
 			want = Holds
 		}
 		if v, got := tc.eval(tc.s, tc.in); v != want || got != tc.want {

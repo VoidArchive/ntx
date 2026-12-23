@@ -119,6 +119,12 @@ func TestHydroStatesEPSThreeWays(t *testing.T) {
 			true,
 		},
 		{
+			"a loss does not overstate the year",
+			[]fixtureRow{{"2025-2026", "First Quarter", -4, 0, 100, 1e9, -1e7}},
+			"EPS was Rs -1.00 for the quarter and Rs -4.00 annualized.",
+			false,
+		},
+		{
 			"year end needs no flag",
 			apiRows,
 			"EPS was Rs 4.73 for the quarter, Rs 15.06 annualized, Rs 15.06 for FY 2082/83 and Rs 15.06 over the last four quarters.",

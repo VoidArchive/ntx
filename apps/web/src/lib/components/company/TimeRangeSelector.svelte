@@ -11,7 +11,6 @@
 	}
 
 	const defaultRanges: TimeRange[] = [
-		{ days: 1, label: '1D' },
 		{ days: 7, label: '1W' },
 		{ days: 30, label: '1M' },
 		{ days: 90, label: '3M' },

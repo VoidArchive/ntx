@@ -48,7 +48,13 @@
 		return [Math.max(0, minPrice - padding), maxPrice + padding];
 	});
 
-	// Notices label one row below results, so a result and a notice in the same week do not collide.
+	const MARK: Record<string, { y: number; line: string; label: string }> = {
+		result: { y: 2, line: 'stroke-chart-1/50', label: 'fill-muted-foreground' },
+		ex: { y: 16, line: 'stroke-foreground/60', label: 'fill-foreground' }
+	};
+	const NOTICE = { y: -12, line: 'stroke-chart-4/60', label: 'fill-chart-4' };
+
+	// Each kind labels on its own row, so marks in the same week do not collide.
 	const annotations = $derived.by(() => {
 		if (chartData.length === 0) return [];
 		const first = chartData[0].date.getTime();
@@ -56,22 +62,22 @@
 		return events
 			.map((e) => ({ e, date: new Date(e.date) }))
 			.filter(({ date }) => date.getTime() >= first && date.getTime() <= last)
-			.map(({ e, date }) => ({
+			.map(({ e, date }) => ({ e, date, mark: MARK[e.kind] ?? NOTICE }))
+			.map(({ e, date, mark }) => ({
 				type: 'line' as const,
 				x: date,
 				label: e.label,
 				labelPlacement: 'top' as const,
-				labelYOffset: e.kind === 'result' ? 2 : -12,
+				labelYOffset: mark.y,
 				props: {
 					line: {
-						class: e.kind === 'result' ? 'stroke-chart-1/50' : 'stroke-chart-4/60',
+						class: mark.line,
 						'stroke-dasharray': '3 3'
 					},
 					label: {
 						// Centred on its line, a label near the last close would run past the card.
 						...((date.getTime() - first) / (last - first) > 0.8 && { textAnchor: 'end' as const }),
-						class:
-							e.kind === 'result' ? 'fill-muted-foreground text-[11px]' : 'fill-chart-4 text-[11px]'
+						class: `${mark.label} text-[11px]`
 					}
 				}
 			}));

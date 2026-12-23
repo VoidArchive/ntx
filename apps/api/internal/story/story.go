@@ -341,7 +341,7 @@ func earnings(c sqlc.Company, quarters []filing, annual map[fiscal.Year]sqlc.Fun
 		}
 		text := "EPS was " + sentenceList(parts) + "."
 		out = append(out, claim("earnings", text, *cur.eps, "Rs"))
-		if c.Sector == hydroSector && cur.quarter == fiscal.Q1 && annualized != nil {
+		if c.Sector == hydroSector && cur.quarter == fiscal.Q1 && annualized != nil && *annualized > 0 {
 			out = append(
 				out,
 				claim(
