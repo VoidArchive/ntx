@@ -1,6 +1,9 @@
 -- name: UpsertCompanyRating :exec
-INSERT INTO company_ratings (company_id, letter, holds, evaluated, total, version, dividend_record, computed_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+INSERT INTO company_ratings (
+  company_id, letter, holds, evaluated, total, version, dividend_record,
+  reason, cap_reason, price_label, price_text, computed_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
 ON CONFLICT(company_id) DO UPDATE SET
   letter = excluded.letter,
   holds = excluded.holds,
@@ -8,6 +11,10 @@ ON CONFLICT(company_id) DO UPDATE SET
   total = excluded.total,
   version = excluded.version,
   dividend_record = excluded.dividend_record,
+  reason = excluded.reason,
+  cap_reason = excluded.cap_reason,
+  price_label = excluded.price_label,
+  price_text = excluded.price_text,
   computed_at = excluded.computed_at;
 
 -- One row per listed company with the inputs of the screener columns; ratios
@@ -22,6 +29,7 @@ SELECT c.id, c.symbol, c.name, c.sector,
   f.eps, f.book_value,
   ca.cash_dividend, ca.bonus_percentage, ca.right_percentage,
   r.letter AS rating, r.holds, r.evaluated, r.total, r.dividend_record,
+  r.reason AS rating_reason, r.cap_reason, r.price_label, r.price_text,
   f.fiscal_year, f.quarter, f.fiscal_year_np, p.business_date,
   lm.npl_percent, lm.car_percent, lm.fiscal_year AS lender_fiscal_year, lm.quarter AS lender_quarter
 FROM companies c

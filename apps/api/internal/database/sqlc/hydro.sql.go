@@ -121,7 +121,7 @@ func (q *Queries) ListDischargeP95(ctx context.Context, floor string) ([]ListDis
 const listHydroPlants = `-- name: ListHydroPlants :many
 SELECT hp.id, hp.symbol, hp.plant, hp.river, hp.basin, hp.district, hp.mw, hp.lat, hp.lon, hp.status, hp.source_url, c.id AS company_id, c.name AS company_name,
   p.close_price, p.business_date AS close_date,
-  r.letter AS rating
+  r.letter AS rating, r.reason AS rating_reason, r.price_label
 FROM hydro_plants hp
 LEFT JOIN companies c ON c.symbol = hp.symbol
 LEFT JOIN prices p ON p.id = (
@@ -134,22 +134,24 @@ ORDER BY hp.basin, hp.symbol, hp.plant
 `
 
 type ListHydroPlantsRow struct {
-	ID          int64           `json:"id"`
-	Symbol      string          `json:"symbol"`
-	Plant       string          `json:"plant"`
-	River       string          `json:"river"`
-	Basin       string          `json:"basin"`
-	District    string          `json:"district"`
-	Mw          float64         `json:"mw"`
-	Lat         float64         `json:"lat"`
-	Lon         float64         `json:"lon"`
-	Status      string          `json:"status"`
-	SourceUrl   string          `json:"source_url"`
-	CompanyID   sql.NullInt64   `json:"company_id"`
-	CompanyName sql.NullString  `json:"company_name"`
-	ClosePrice  sql.NullFloat64 `json:"close_price"`
-	CloseDate   sql.NullString  `json:"close_date"`
-	Rating      sql.NullString  `json:"rating"`
+	ID           int64           `json:"id"`
+	Symbol       string          `json:"symbol"`
+	Plant        string          `json:"plant"`
+	River        string          `json:"river"`
+	Basin        string          `json:"basin"`
+	District     string          `json:"district"`
+	Mw           float64         `json:"mw"`
+	Lat          float64         `json:"lat"`
+	Lon          float64         `json:"lon"`
+	Status       string          `json:"status"`
+	SourceUrl    string          `json:"source_url"`
+	CompanyID    sql.NullInt64   `json:"company_id"`
+	CompanyName  sql.NullString  `json:"company_name"`
+	ClosePrice   sql.NullFloat64 `json:"close_price"`
+	CloseDate    sql.NullString  `json:"close_date"`
+	Rating       sql.NullString  `json:"rating"`
+	RatingReason sql.NullString  `json:"rating_reason"`
+	PriceLabel   sql.NullString  `json:"price_label"`
 }
 
 // Every plant with its company's latest close and stored rating. LEFT joins: a plant
@@ -180,6 +182,8 @@ func (q *Queries) ListHydroPlants(ctx context.Context, version int64) ([]ListHyd
 			&i.ClosePrice,
 			&i.CloseDate,
 			&i.Rating,
+			&i.RatingReason,
+			&i.PriceLabel,
 		); err != nil {
 			return nil, err
 		}

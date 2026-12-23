@@ -75,20 +75,26 @@ func TestGetCompanyStoryTrailingPE(t *testing.T) {
 func TestGetCompanyStoryChecks(t *testing.T) {
 	q := database.OpenTestDB(t)
 	seed(t, q)
-	res, err := NewService(q).GetCompanyStory(
-		context.Background(),
-		connect.NewRequest(&ntxv1.GetCompanyStoryRequest{Symbol: "NABIL"}),
-	)
+	in, err := NewService(q).load(context.Background(), "NABIL")
 	if err != nil {
 		t.Fatal(err)
 	}
+	in.Today = "2026-11-03" // the reason depends on how old the filing is
+	res := toProto(Build(in))
 	// No notices are stored, so the dividend rule cannot be judged; every check names its axis.
-	if cs := res.Msg.GetChecks(); len(cs) != 11 || cs[1].GetName() != "Quarterly profit" ||
-		cs[1].GetVerdict() != Holds || cs[4].GetVerdict() != NeedsHistory || cs[8].GetAxis() != AxisValue {
+	cs := res.GetChecks()
+	if len(cs) != 13 || cs[1].GetName() != "Profit growth" || cs[1].GetVerdict() != Holds || !cs[1].GetCounts() ||
+		cs[5].GetName() != "Dividend record" || cs[5].GetVerdict() != NeedsHistory ||
+		cs[8].GetAxis() != AxisValue || cs[8].GetCounts() {
 		t.Errorf("checks = %v", cs)
 	}
-	if r := res.Msg.GetRating(); r.GetTotal() != 11 || r.GetEvaluated() != 7 {
-		t.Errorf("rating coverage = %v", r)
+	// Neither are the two checks on NRB's figures, which leaves too few for a letter.
+	const reason = "3 of 8 checks cannot be judged yet: Dividend record, Non-performing loans and Capital ratio."
+	if r := res.GetRating(); r.GetLetter() != "" || r.GetReason() != reason || r.GetCoverage() != "5 of 8 checked" {
+		t.Errorf("rating = %v", r)
+	}
+	if p := res.GetPrice(); p.GetLabel() != "fair" || p.GetText() == "" {
+		t.Errorf("price = %v", p)
 	}
 }
 
@@ -277,7 +283,31 @@ func TestSyncRatings(t *testing.T) {
 		row.Evaluated.Int64 != int64(page.GetEvaluated()) || row.Total.Int64 != int64(page.GetTotal()) {
 		t.Errorf("stored rating = %+v, the page says %v", row, page)
 	}
-	if c := res.Msg.GetChecks()[10]; c.GetName() != "Non-performing loans" || c.GetVerdict() != Holds {
+	stored := [...]string{row.RatingReason.String, row.CapReason.String, row.PriceLabel.String, row.PriceText.String}
+	price := res.Msg.GetPrice()
+	if want := [...]string{page.GetReason(), page.GetCapReason(), price.GetLabel(), price.GetText()}; stored != want {
+		t.Errorf("stored sentences = %q, the page says %q", stored, want)
+	}
+	if c := res.Msg.GetChecks()[6]; c.GetName() != "Non-performing loans" || c.GetVerdict() != Holds {
 		t.Errorf("npl check = %v", c)
+	}
+}
+
+func TestPlantsReachTheRating(t *testing.T) {
+	ctx := context.Background()
+	q := database.OpenTestDB(t)
+	seed(t, q)
+	if err := q.UpsertHydroPlant(ctx, sqlc.UpsertHydroPlantParams{
+		Symbol: "API", Plant: "Upper Naugad", Status: "under_construction",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	in, err := NewService(q).load(ctx, "API")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Today = "2026-11-03"
+	if got := Build(in).Rating.Reason; got != "Every plant recorded for the company is still under construction." {
+		t.Errorf("reason = %q", got)
 	}
 }

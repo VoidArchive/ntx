@@ -31,7 +31,8 @@ const story = create(GetCompanyStoryResponseSchema, {
 	filedAt: '2026-11-02',
 	syncedAt: '2026-12-23 09:20',
 	quote: { close: 555, changePercent: 0.6346, businessDate: '2026-12-23' },
-	rating: { letter: 'C', holds: 5, evaluated: 9, total: 10 },
+	rating: { letter: 'A', holds: 8, evaluated: 8, total: 8, coverage: '8 of 8 checked' },
+	price: { label: 'fair', text: 'At Rs 555.00 on 2026-12-23, PE is 17.25x.' },
 	claims: [
 		{ kind: 'earnings', text: 'Up 45.4% on Q1 2082/83.', period: 'Q1 2083/84', source: FILING },
 		{ kind: 'payout', text: 'It paid out.', period: 'FY 2082/83' }
@@ -75,11 +76,38 @@ describe('buildCompanyExport', () => {
 		expect(data.rating?.cap_reason).toBeNull();
 		const capReason = 'Held at C: NPL 6.49%, Q4 2082/83, is at or above 5%.';
 		const capped = create(GetCompanyStoryResponseSchema, {
-			rating: { letter: 'C', holds: 9, evaluated: 11, total: 11, capReason }
+			rating: {
+				letter: 'C',
+				holds: 7,
+				evaluated: 8,
+				total: 8,
+				coverage: '8 of 8 checked',
+				capReason
+			}
 		});
 		const d = buildCompanyExport(company, history, capped, rows);
 		expect(d.rating?.cap_reason).toBe(capReason);
-		expect(toMarkdown(d)).toContain(`11 evaluated. ${capReason} A summary`);
+		expect(toMarkdown(d)).toContain(`- Quality: C, 8 of 8 checked. ${capReason} A summary`);
+	});
+
+	it('says why there is no letter and no price label', () => {
+		const reason = 'No quarterly filing is recorded.';
+		const text = 'No price label: fewer than two comparisons can be made.';
+		const thin = create(GetCompanyStoryResponseSchema, {
+			rating: { total: 6, coverage: '0 of 6 checked', reason },
+			price: { text }
+		});
+		const d = buildCompanyExport(company, history, thin, rows);
+		expect(d.rating).toMatchObject({ letter: null, not_enough_data_reason: reason });
+		expect(d).toMatchObject({ price_label: null, price_text: text });
+		const md = toMarkdown(d);
+		expect(md).toContain(`- Quality: Not enough data, 0 of 6 checked. ${reason} A summary`);
+		expect(md).toContain(`- Price against the sector and its own past: ${text}\n`);
+	});
+
+	it('gives the price label with its sentence', () => {
+		expect(data.price_label).toBe('fair');
+		expect(toMarkdown(data)).toContain('own past: fair. At Rs 555.00 on 2026-12-23, PE is 17.25x.');
 	});
 
 	it('falls back to "not recorded" for the PE period without the screener', () => {
@@ -101,7 +129,9 @@ describe('buildCompanyExport', () => {
 
 	it('builds from a company with no filings and no close', () => {
 		const empty = buildCompanyExport(company, [], create(GetCompanyStoryResponseSchema), []);
-		expect(toMarkdown(empty)).toContain('- Close: not recorded\n- Rating: not recorded\n');
+		expect(toMarkdown(empty)).toContain(
+			'- Close: not recorded\n- Quality: not recorded\n- Price against the sector and its own past: not recorded\n'
+		);
 	});
 });
 
@@ -125,11 +155,11 @@ describe('formats', () => {
 });
 
 describe('checks', () => {
-	it('gives the finding of a check on watch and a dash for the rest', () => {
+	it('gives the finding of a check on watch and says which checks count', () => {
 		const finding = 'PB is 1.69x, above the sector median of 1.56x (Q1 2083/84).';
 		const checks = [
 			{ name: 'PB', rule: 'Below median.', verdict: 'watch', axis: 'value', finding },
-			{ name: 'PE', rule: 'Below median.', verdict: 'holds', axis: 'value' }
+			{ name: 'Profit', rule: 'Above zero.', verdict: 'holds', axis: 'past', counts: true }
 		];
 		const d = buildCompanyExport(
 			company,
@@ -139,7 +169,7 @@ describe('checks', () => {
 		);
 		expect(d.checks.map((c) => c.finding)).toEqual([finding, null]);
 		expect(toMarkdown(d)).toContain(
-			`| PB | watch | ${finding} | Below median. |\n| PE | holds | — | Below median. |`
+			`| PB | watch | no | ${finding} | Below median. |\n| Profit | holds | yes | — | Above zero. |`
 		);
 	});
 });

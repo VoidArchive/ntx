@@ -426,7 +426,7 @@
 	</div>
 	<p class="truncate text-xs text-muted-foreground">{c.name}</p>
 	<p class="mt-1 flex flex-wrap gap-x-3 text-xs">
-		<span><span class="text-muted-foreground">Rating</span> {c.rating}</span>
+		<span><span class="text-muted-foreground">Quality</span> {c.rating}</span>
 		<span
 			><span class="text-muted-foreground">Close</span>
 			{rs(c.close)}{#if c.closeDay !== closeDay}<span class="text-muted-foreground"
@@ -1088,10 +1088,10 @@
 			<h2 class="font-serif text-xl">Candidates</h2>
 			<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">{p.candidatesOpening}</p>
 			<p class="mt-1 text-sm text-muted-foreground">
-				Companies in the screener that pass your rules, sorted by rating and then by PE against the
-				sector median, lowest first. You do not hold or watch them, their rating meets your minimum,
-				and their dividend record holds. A minimum entry keeps the sector under its cap, PE is
-				within your sector rule, and no hydro shares a basin with one you hold. Lenders also pass
+				Companies in the screener that pass your rules, sorted by Quality and then by PE against the
+				sector median, lowest first. You do not hold or watch them, their Quality meets your
+				minimum, and their dividend record holds. A minimum entry keeps the sector under its cap, PE
+				is within your sector rule, and no hydro shares a basin with one you hold. Lenders also pass
 				your NPL, CAR and distributable-profit rules. Those use the figures you typed, and Nepal
 				Rastra Bank's NPL and CAR where you typed none. Entry is the smallest whole lot that reaches
 				your minimum.
@@ -1112,7 +1112,7 @@
 						<tr class="border-b border-border">
 							<th class="{th} text-left">Symbol</th>
 							<th class="{th} text-left">Sector</th>
-							<th class="{th} text-left">Rating</th>
+							<th class="{th} text-left">Quality</th>
 							<th class="{th} text-right">Close</th>
 							<th class="{th} text-right">PE, trailing and latest</th>
 							<th class="{th} text-right">Sector median</th>
@@ -1157,7 +1157,7 @@
 							<tr class="border-b border-border">
 								<th class="{th} text-left">Symbol</th>
 								<th class="{th} text-left">Sector</th>
-								<th class="{th} text-left">Rating</th>
+								<th class="{th} text-left">Quality</th>
 								<th class="{th} text-right">Close</th>
 								<th class="{th} text-right">PE, trailing and latest</th>
 								<th class="{th} text-right">Sector median</th>
@@ -1256,7 +1256,7 @@
 							{/each}
 							{#if ruleGroups[i] === 'Candidates'}
 								<label class="flex flex-col gap-1">
-									Rating at least
+									Quality at least
 									<select
 										name="candidate_min_rating"
 										value={rules.candidateMinRating}

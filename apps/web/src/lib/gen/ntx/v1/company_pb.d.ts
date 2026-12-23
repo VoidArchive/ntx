@@ -115,7 +115,7 @@ export declare type ScreenerRow = Message<"ntx.v1.ScreenerRow"> & {
   turnover?: number;
 
   /**
-   * "A".."D", "" when unrated or not yet computed
+   * Quality, "A".."D"; "" when there is not enough data (rating_reason says why) or not yet computed
    *
    * @generated from field: string rating = 11;
    */
@@ -150,7 +150,7 @@ export declare type ScreenerRow = Message<"ntx.v1.ScreenerRow"> & {
   roe?: number;
 
   /**
-   * "5 of 10 hold, 9 evaluated"; "" when unrated
+   * "7 of 8 checked", with or without a letter; "" when not yet computed
    *
    * @generated from field: string rating_coverage = 16;
    */
@@ -181,6 +181,39 @@ export declare type ScreenerRow = Message<"ntx.v1.ScreenerRow"> & {
    * @generated from field: string rating_cap_reason = 20;
    */
   ratingCapReason: string;
+
+  /**
+   * Rating.reason: why there is no letter; "" with one
+   *
+   * @generated from field: string rating_reason = 21;
+   */
+  ratingReason: string;
+
+  /**
+   * PriceView.label: low | fair | high, "" without one
+   *
+   * @generated from field: string price_label = 22;
+   */
+  priceLabel: string;
+
+  /**
+   * PriceView.text: the sentence behind the label, or why there is none
+   *
+   * @generated from field: string price_text = 23;
+   */
+  priceText: string;
+
+  /**
+   * The two numbers in rating_coverage, for sorting; 0 when not yet computed.
+   *
+   * @generated from field: int32 rating_evaluated = 24;
+   */
+  ratingEvaluated: number;
+
+  /**
+   * @generated from field: int32 rating_total = 25;
+   */
+  ratingTotal: number;
 };
 
 /**

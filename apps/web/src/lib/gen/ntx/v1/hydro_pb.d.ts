@@ -172,7 +172,7 @@ export declare type Plant = Message<"ntx.v1.Plant"> & {
   period: string;
 
   /**
-   * '' when unrated
+   * the company's Quality; '' when there is not enough data or not yet computed
    *
    * @generated from field: string rating = 21;
    */
@@ -191,6 +191,20 @@ export declare type Plant = Message<"ntx.v1.Plant"> & {
    * @generated from field: string discharge_note = 23;
    */
   dischargeNote: string;
+
+  /**
+   * why there is no letter; '' with one
+   *
+   * @generated from field: string rating_reason = 24;
+   */
+  ratingReason: string;
+
+  /**
+   * low | fair | high, '' without one
+   *
+   * @generated from field: string price_label = 25;
+   */
+  priceLabel: string;
 };
 
 /**

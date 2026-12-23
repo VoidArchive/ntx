@@ -44,6 +44,10 @@ type CompanyRating struct {
 	Total          int64     `json:"total"`
 	Version        int64     `json:"version"`
 	DividendRecord string    `json:"dividend_record"`
+	Reason         string    `json:"reason"`
+	CapReason      string    `json:"cap_reason"`
+	PriceLabel     string    `json:"price_label"`
+	PriceText      string    `json:"price_text"`
 }
 
 type CorporateAction struct {

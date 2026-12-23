@@ -11,6 +11,7 @@
 	import PlantCard from '#lib/components/hydro/PlantCard.svelte';
 	import StateMark from '#lib/components/hydro/StateMark.svelte';
 	import { basis, differs, usualDates } from '#lib/as-of.js';
+	import { qualityText } from '#lib/rating.js';
 	import {
 		STATE,
 		STATES,
@@ -181,7 +182,6 @@
 	// Likewise the close and the filing behind PE: said once above the list, then only where a row differs.
 	let common = $derived(usualDates(data.plants));
 	const exception = (p: Plant) => differs(p, common, p.pe !== undefined);
-	let hasExceptions = $derived(rows.some((p) => exception(p)));
 	let lastRun = $derived(data.lastRun ? `${data.lastRun} UTC` : 'not yet');
 	const thClass = 'py-2 font-normal';
 </script>
@@ -361,10 +361,14 @@
 								{#if exception(p)}
 									<span class="block text-xs text-muted-foreground">{exception(p)}</span>
 								{/if}
+								<span class="block text-xs text-muted-foreground">
+									Quality: {qualityText(p.rating, p.ratingReason)} · Price: {p.priceLabel ||
+										'no label'}{#if p.ratingReason}<span class="block">{p.ratingReason}</span>{/if}
+								</span>
 							</span>
 							<span class="shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 								<span class="block text-sm text-foreground">{num(p.close, 2)}</span>
-								PE {peText(p)} · {p.rating || 'not rated'}
+								PE {peText(p)}
 							</span>
 						</button>
 						{#if inRow && selected?.id === p.id}
@@ -423,23 +427,25 @@
 									<th class="{thClass} text-right">Close</th>
 								{/if}
 								{#if col.key === 'pe'}
-									<th class="{thClass} text-left">Rating</th>
-									{#if hasExceptions}
-										<th class="{thClass} text-left whitespace-normal">Period if different</th>
-									{/if}
+									<th class="{thClass} text-left">Quality</th>
+									<th class="{thClass} text-left">Price</th>
 								{/if}
 							{/each}
 						</tr>
 					</thead>
 					<tbody>
 						{#each rows as p, i (p.id)}
+							{@const own = exception(p)}
+							{@const note = [p.ratingReason, own && `Period or date: ${own}.`]
+								.filter(Boolean)
+								.join(' ')}
 							{@const days = open.has(p.id) ? readings.get(p.id) : undefined}
 							{#if sortCol.key === 'basin' && rows[i - 1]?.basin !== p.basin}
 								{@const b = data.basins.find((x) => x.name === p.basin)}
 								<!-- Sorted by basin, each basin opens with its state and count, the same line as its chip. -->
 								<tr class="border-b border-border bg-muted/30">
 									<!-- A full-width cell cannot stick, so its label does, at the Plant column's edge. -->
-									<th colspan="11" class="py-1.5 text-left text-xs font-medium">
+									<th colspan="10" class="py-1.5 text-left text-xs font-medium">
 										<span class="sticky left-6 inline-block sm:left-0">
 											{p.basin}
 											{#if b}
@@ -454,7 +460,8 @@
 								</tr>
 							{/if}
 							<tr
-								class="border-b border-border/50 hover:bg-accent/40 {active?.id === p.id
+								class="hover:bg-accent/40 {note ? '' : 'border-b border-border/50'} {active?.id ===
+								p.id
 									? 'bg-muted/50'
 									: ''}"
 								onmouseenter={() => (hovered = p)}
@@ -518,17 +525,22 @@
 								<td class="py-1.5 text-right"><Figure text={num(p.close, 2)} /></td>
 								<td class="py-1.5 text-right"><Figure text={peText(p)} /></td>
 								<td class="py-1.5"
-									>{#if p.rating}{p.rating}{:else}<Figure text="not rated" />{/if}</td
+									>{#if p.rating}{p.rating}{:else}<Figure
+											text={qualityText(p.rating, p.ratingReason)}
+										/>{/if}</td
 								>
-								{#if hasExceptions}
-									<td class="min-w-24 py-1.5 text-xs whitespace-normal text-muted-foreground"
-										>{exception(p)}</td
-									>
-								{/if}
+								<td class="py-1.5"
+									>{#if p.priceLabel}{p.priceLabel}{:else}<Figure text="no label" />{/if}</td
+								>
 							</tr>
+							{#if note}
+								<tr class="border-b border-border/50 text-xs text-muted-foreground">
+									<td colspan="10" class="pb-1.5 pl-5 whitespace-normal">{note}</td>
+								</tr>
+							{/if}
 							{#if days}
 								<tr class="border-b border-border/50 bg-muted/20">
-									<td colspan="11" class="py-2 pr-3 pl-7">
+									<td colspan="10" class="py-2 pr-3 pl-7">
 										{#if days === 'loading'}
 											<span class="text-xs text-muted-foreground">Loading…</span>
 										{:else if days === 'failed'}
@@ -582,7 +594,7 @@
 							{/if}
 						{:else}
 							<tr>
-								<td colspan="11" class="py-12 text-center text-muted-foreground">
+								<td colspan="10" class="py-12 text-center text-muted-foreground">
 									{answer}
 									<button
 										onclick={() => goto('?', { replace: true, shallow: true })}

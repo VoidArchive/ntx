@@ -144,18 +144,25 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
   ownership: OwnershipObservation[];
 
   /**
-   * The published rules that apply to the company, in a fixed order; lenders have one more (GLOSSARY: Check).
+   * The published rules that apply to the company, in a fixed order, the ones that count towards the letter first (GLOSSARY: Check).
    *
    * @generated from field: repeated ntx.v1.Check checks = 30;
    */
   checks: Check[];
 
   /**
-   * The checks summarised (GLOSSARY: Rating); the letter is empty when fewer than four evaluate.
+   * The Quality letter (GLOSSARY: Quality), from the checks that count towards it.
    *
    * @generated from field: ntx.v1.Rating rating = 31;
    */
   rating?: Rating;
+
+  /**
+   * Always set; says nothing about Quality.
+   *
+   * @generated from field: ntx.v1.PriceView price = 32;
+   */
+  price?: PriceView;
 
   /**
    * Same-sector companies from their latest quarterly row and close, by PE; no PE sorts last.
@@ -188,7 +195,7 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
   filedAtSeen: boolean;
 
   /**
-   * Lenders only, and only with a row from Nepal Rastra Bank. The non-performing loans check reads its NPL; no check reads its CAR.
+   * Lenders only, and only with a row from Nepal Rastra Bank. The non-performing loans and capital ratio checks read it.
    *
    * @generated from field: ntx.v1.LenderHealth lender_health = 50;
    */
@@ -324,20 +331,22 @@ export declare type Peer = Message<"ntx.v1.Peer"> & {
 export declare const PeerSchema: GenMessage<Peer>;
 
 /**
- * A to D from the share of Holds among every published check; a check without
- * history counts as not holding (ADR 0005). Not a recommendation.
+ * Quality, A to D, from how many of the checks that count are on watch (ADR 0008). It says
+ * nothing about the price. Not a recommendation.
  *
  * @generated from message ntx.v1.Rating
  */
 export declare type Rating = Message<"ntx.v1.Rating"> & {
   /**
-   * "A".."D", "" when unrated
+   * "A".."D", "" when there is not enough data; then reason is set
    *
    * @generated from field: string letter = 1;
    */
   letter: string;
 
   /**
+   * this and the next two cover only checks with counts = true
+   *
    * @generated from field: int32 holds = 2;
    */
   holds: number;
@@ -350,14 +359,14 @@ export declare type Rating = Message<"ntx.v1.Rating"> & {
   evaluated: number;
 
   /**
-   * every published check
+   * 6 for every company, 8 for a lender, 7 for an insurer or a hydro company
    *
    * @generated from field: int32 total = 4;
    */
   total: number;
 
   /**
-   * Why the letter is lower than the checks alone would give, "Held at C: NPL 6.49%, …"; "" when nothing lowered it.
+   * Why the letter is lower than the checks alone would give, a high NPL or a loss: "Held at C: NPL 6.49%, …"; "" when nothing lowered it.
    *
    * @generated from field: string cap_reason = 5;
    */
@@ -369,6 +378,20 @@ export declare type Rating = Message<"ntx.v1.Rating"> & {
    * @generated from field: string scale = 6;
    */
   scale: string;
+
+  /**
+   * why there is no letter, one sentence; "" with one
+   *
+   * @generated from field: string reason = 7;
+   */
+  reason: string;
+
+  /**
+   * "7 of 8 checked"
+   *
+   * @generated from field: string coverage = 8;
+   */
+  coverage: string;
 };
 
 /**
@@ -376,6 +399,34 @@ export declare type Rating = Message<"ntx.v1.Rating"> & {
  * Use `create(RatingSchema)` to create a new message.
  */
 export declare const RatingSchema: GenMessage<Rating>;
+
+/**
+ * The price against the sector and the company's own past, from PE and PB (GLOSSARY: Price
+ * label). Not a recommendation.
+ *
+ * @generated from message ntx.v1.PriceView
+ */
+export declare type PriceView = Message<"ntx.v1.PriceView"> & {
+  /**
+   * low | fair | high, "" when it cannot be given
+   *
+   * @generated from field: string label = 1;
+   */
+  label: string;
+
+  /**
+   * one sentence: the figures and periods behind the label, or why there is none
+   *
+   * @generated from field: string text = 2;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message ntx.v1.PriceView.
+ * Use `create(PriceViewSchema)` to create a new message.
+ */
+export declare const PriceViewSchema: GenMessage<PriceView>;
 
 /**
  * One published rule and its verdict; a verdict is not a recommendation.
@@ -410,11 +461,18 @@ export declare type Check = Message<"ntx.v1.Check"> & {
   axis: string;
 
   /**
-   * why it is on watch, one sentence with its figures and period; also set when a loss leaves no PE and when a loss narrowed
+   * why it is on watch, one sentence with its figures and period; also set when a loss leaves no PE
    *
    * @generated from field: string finding = 5;
    */
   finding: string;
+
+  /**
+   * counts towards the Quality letter; the rest are only shown
+   *
+   * @generated from field: bool counts = 6;
+   */
+  counts: boolean;
 };
 
 /**

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR 0008 for the letter; still the rule for the Snowflake
 ---
 # A check without history counts against the rating and the snowflake
 

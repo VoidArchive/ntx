@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
 
@@ -334,14 +333,6 @@ func usualCloseDate(rows []sqlc.ListScreenerRow) string {
 	return usual
 }
 
-// coverage says how many checks the stored letter rests on; "" when unrated.
-func coverage(r sqlc.ListScreenerRow) string {
-	if !r.Rating.Valid || r.Rating.String == "" {
-		return ""
-	}
-	return fmt.Sprintf("%d of %d hold, %d evaluated", r.Holds.Int64, r.Total.Int64, r.Evaluated.Int64)
-}
-
 func screenerRow(r sqlc.ListScreenerRow, quarterly []sqlc.Fundamental) *ntxv1.ScreenerRow {
 	row := &ntxv1.ScreenerRow{
 		Symbol: r.Symbol,
@@ -352,19 +343,19 @@ func screenerRow(r sqlc.ListScreenerRow, quarterly []sqlc.Fundamental) *ntxv1.Sc
 		Period: Period(
 			sqlc.Fundamental{FiscalYear: r.FiscalYear.String, Quarter: r.Quarter.String, FiscalYearNp: r.FiscalYearNp},
 		),
-		CloseDate: r.BusinessDate.String,
+		CloseDate:       r.BusinessDate.String,
+		RatingReason:    r.RatingReason.String,
+		RatingCapReason: r.CapReason.String,
+		RatingEvaluated: safeInt32(r.Evaluated.Int64),
+		RatingTotal:     safeInt32(r.Total.Int64),
+		PriceLabel:      r.PriceLabel.String,
+		PriceText:       r.PriceText.String,
 	}
-	row.RatingCoverage = coverage(r)
+	row.RatingCoverage = story.Rating{Evaluated: row.RatingEvaluated, Total: row.RatingTotal}.Coverage()
 	if r.NplPercent.Valid {
 		row.NplPercent = &r.NplPercent.Float64
 		row.CarPercent = &r.CarPercent.Float64
 		row.LenderMetricsPeriod = r.LenderQuarter.String + " " + r.LenderFiscalYear.String
-		row.RatingCapReason = story.CapReason(story.Rating{
-			Letter:    r.Rating.String,
-			Holds:     safeInt32(r.Holds.Int64),
-			Evaluated: safeInt32(r.Evaluated.Int64),
-			Total:     safeInt32(r.Total.Int64),
-		}, r.NplPercent.Float64, row.LenderMetricsPeriod)
 	}
 	// Trailing four-quarter EPS where it exists, else the annualized filing; the period says which.
 	earnings, priced := story.LatestEarnings(quarterly)

@@ -152,6 +152,11 @@ func (s *Service) load(ctx context.Context, symbol string) (Input, error) {
 	if in.LenderMetrics, err = s.queries.ListSectorLenderMetrics(ctx, c.Sector); err != nil {
 		return Input{}, fmt.Errorf("lender metrics: %w", err)
 	}
+	if c.Sector == hydroSector {
+		if in.Plants, err = s.queries.ListHydroPlantsBySymbol(ctx, c.Symbol); err != nil {
+			return Input{}, fmt.Errorf("hydro plants: %w", err)
+		}
+	}
 	earningsRows, err := s.queries.ListEarningsRows(ctx, c.Sector)
 	if err != nil {
 		return Input{}, fmt.Errorf("sector earnings: %w", err)
@@ -228,7 +233,7 @@ func toProto(st Story) *ntxv1.GetCompanyStoryResponse {
 	}
 	for _, c := range st.Checks {
 		res.Checks = append(res.Checks, &ntxv1.Check{
-			Name: c.Name, Rule: c.Rule, Verdict: c.Verdict, Axis: c.Axis, Finding: c.Finding,
+			Name: c.Name, Rule: c.Rule, Verdict: c.Verdict, Axis: c.Axis, Finding: c.Finding, Counts: c.Counts,
 		})
 	}
 	r := st.Rating
@@ -239,7 +244,10 @@ func toProto(st Story) *ntxv1.GetCompanyStoryResponse {
 		Total:     r.Total,
 		CapReason: r.CapReason,
 		Scale:     RatingScale(),
+		Reason:    r.Reason,
+		Coverage:  r.Coverage(),
 	}
+	res.Price = &ntxv1.PriceView{Label: st.Price.Label, Text: st.Price.Text}
 	return res
 }
 

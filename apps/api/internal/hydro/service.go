@@ -201,6 +201,7 @@ func toPlant(r sqlc.ListHydroPlantsRow, quarterly []sqlc.Fundamental) *ntxv1.Pla
 		Id: r.ID, Symbol: r.Symbol, CompanyName: r.CompanyName.String, Plant: r.Plant, River: r.River,
 		Basin: r.Basin, District: r.District, Mw: r.Mw, Lat: r.Lat, Lon: r.Lon, Status: r.Status,
 		SourceUrl: r.SourceUrl, Rating: r.Rating.String, CloseDate: r.CloseDate.String,
+		RatingReason: r.RatingReason.String, PriceLabel: r.PriceLabel.String,
 	}
 	earnings, priced := story.LatestEarnings(quarterly)
 	if priced {

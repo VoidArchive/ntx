@@ -9,6 +9,15 @@
 	import { basis, differs, usual, usualDates } from '#lib/as-of.js';
 	import Figure from '#lib/components/Figure.svelte';
 	import { compareHref, MOST } from '#lib/compare.js';
+	import {
+		LETTERS,
+		missingReasons,
+		NO_LETTER,
+		passes,
+		PRICE_LABELS,
+		qualityText,
+		readingOrder
+	} from '#lib/rating.js';
 	import { isLender, sectorNames, symbolList } from '#lib/utils.js';
 
 	let { data }: { data: PageData } = $props();
@@ -61,12 +70,14 @@
 		| 'marketCap'
 		| 'nplPercent'
 		| 'turnover';
-	type SortKey = 'symbol' | 'rating' | NumericKey;
+	type SortKey = 'symbol' | keyof typeof readingOrder | NumericKey;
 
 	// Column order; `param` is the URL spelling, `desc` the direction a first click sorts by.
 	const allColumns: { key: SortKey; param: string; label: string; desc: boolean }[] = [
 		{ key: 'symbol', param: 'symbol', label: 'Symbol', desc: false },
-		{ key: 'rating', param: 'rating', label: 'Rating', desc: false },
+		{ key: 'rating', param: 'rating', label: 'Quality', desc: false },
+		{ key: 'price', param: 'price', label: 'Price', desc: false },
+		{ key: 'checked', param: 'checked', label: 'Checked', desc: true },
 		{ key: 'nplPercent', param: 'npl', label: 'NPL', desc: false },
 		{ key: 'close', param: 'close', label: 'Close', desc: true },
 		{ key: 'changePercent', param: 'change', label: 'Today', desc: true },
@@ -91,6 +102,7 @@
 	// The Lenders chip picks four sectors but is one filter.
 	let sectorCount = $derived(sectorFilter.size - (allLenders ? lenders.length - 1 : 0));
 	let ratingFilter = $derived(params.get('rating') ?? '');
+	let priceFilter = $derived(params.get('price') ?? '');
 	let sortCol = $derived(
 		allColumns.find((c) => c.param === params.get('sort')) ??
 			allColumns.find((c) => c.key === 'marketCap')!
@@ -111,7 +123,9 @@
 		)
 	);
 	let sortDesc = $derived(params.has('dir') ? params.get('dir') === 'desc' : sortCol.desc);
-	let hasFilters = $derived(!!(q || sectorFilter.size || ratingFilter || activeRanges.length));
+	let hasFilters = $derived(
+		!!(q || sectorFilter.size || ratingFilter || priceFilter || activeRanges.length)
+	);
 	// A link that carries a range opens on it.
 	let showFilters = $state(untrack(() => activeRanges.length > 0));
 	let filtersButton = $state<HTMLButtonElement>();
@@ -179,17 +193,15 @@
 			if (sectorFilter.size && !sectorFilter.has(r.sector)) return false;
 			for (const f of ranges)
 				if (!inRange(f.value(r), bound(f, 'min'), bound(f, 'max'))) return false;
-			if (ratingFilter && r.rating !== ratingFilter) return false;
-			return true;
+			return passes(r, ratingFilter, priceFilter);
 		});
 		const key = sortCol.key;
 		const dir = sortDesc ? -1 : 1;
 		return out.sort((a, b) => {
 			if (key === 'symbol') return dir * a.symbol.localeCompare(b.symbol);
-			if (key === 'rating') return dir * rank(a.rating).localeCompare(rank(b.rating));
 			// Missing values sort last whichever way the column points.
-			const av = a[key];
-			const bv = b[key];
+			const av = sortValue(a, key);
+			const bv = sortValue(b, key);
 			if (av === undefined || bv === undefined)
 				return Number(av === undefined) - Number(bv === undefined);
 			return dir * (av - bv);
@@ -219,9 +231,8 @@
 			.filter(Boolean)
 			.join(' · ');
 	}
-	let hasExceptions = $derived(rows.some((r) => exception(r)));
 
-	// The filters in words: "Microfinance, rated B, PE at most 15x".
+	// The filters in words: "Microfinance, Quality B, PE at most 15x".
 	let filterText = $derived(
 		[
 			picked ? pickedText(picked) : q.trim() && `matching “${q.trim()}”`,
@@ -231,7 +242,9 @@
 					.filter((v) => !allLenders || !isLender(v))
 					.map((v) => sectorNames[v] ?? 'Others')
 			].join(' or '),
-			ratingFilter && `rated ${ratingFilter}`,
+			ratingFilter &&
+				(ratingFilter === NO_LETTER ? 'not enough data for Quality' : `Quality ${ratingFilter}`),
+			priceFilter && `price ${priceFilter}`,
 			...activeRanges.map(rangeText)
 		]
 			.filter(Boolean)
@@ -252,7 +265,7 @@
 
 	// A phone row always has these four; NPL and the sorted or filtered figure join when shown.
 	const phoneKeys: SortKey[] = ['pe', 'pb', 'roe', 'yield'];
-	const onFirstLine: SortKey[] = ['symbol', 'rating', 'close', 'changePercent'];
+	const onFirstLine: SortKey[] = ['symbol', 'rating', 'price', 'checked', 'close', 'changePercent'];
 	const rangeColumn: Record<string, SortKey> = { cap: 'marketCap', npl: 'nplPercent' };
 	let phoneColumns = $derived.by(() => {
 		const wanted = [
@@ -269,8 +282,10 @@
 		phoneColumns.find((c) => c.key === sortCol.key && !phoneKeys.includes(c.key))
 	);
 
-	function rank(rating: string): string {
-		return rating || (sortDesc ? '' : 'Z');
+	function sortValue(r: ScreenerRow, key: Exclude<SortKey, 'symbol'>): number | undefined {
+		return key in readingOrder
+			? readingOrder[key as keyof typeof readingOrder](r)
+			: r[key as NumericKey];
 	}
 
 	const MISSING = 'not recorded';
@@ -295,7 +310,9 @@
 
 	function cell(r: ScreenerRow, key: SortKey): string {
 		if (key === 'symbol') return r.symbol;
-		if (key === 'rating') return r.rating || 'unrated';
+		if (key === 'rating') return qualityText(r.rating, r.ratingReason);
+		if (key === 'price') return r.priceLabel || (r.priceText ? 'no label' : MISSING);
+		if (key === 'checked') return r.ratingCoverage || MISSING;
 		if (key === 'close') return num(r.close);
 		if (key === 'changePercent')
 			return r.changePercent === undefined
@@ -314,6 +331,8 @@
 		if (key === 'marketCap') return crore(r.marketCap);
 		return crore(r.turnover, 2);
 	}
+
+	const words: SortKey[] = ['rating', 'price', 'checked']; // centred, not lined up as figures
 
 	const inputClass =
 		'h-8 rounded-md border border-input bg-background px-2 text-sm tabular-nums placeholder:text-muted-foreground';
@@ -372,12 +391,24 @@
 				<select
 					value={ratingFilter}
 					onchange={(e) => setParams({ rating: e.currentTarget.value })}
-					aria-label="Rating"
+					aria-label="Quality"
+					class="{inputClass} max-sm:w-36 max-sm:px-1"
+				>
+					<option value="">Any quality</option>
+					{#each LETTERS as letter (letter)}
+						<option value={letter}>Quality {letter}</option>
+					{/each}
+					<option value={NO_LETTER}>Not enough data</option>
+				</select>
+				<select
+					value={priceFilter}
+					onchange={(e) => setParams({ price: e.currentTarget.value })}
+					aria-label="Price"
 					class="{inputClass} max-sm:w-28 max-sm:px-1"
 				>
-					<option value="">Any rating</option>
-					{#each ['A', 'B', 'C', 'D'] as letter (letter)}
-						<option value={letter}>Rated {letter}</option>
+					<option value="">Any price</option>
+					{#each PRICE_LABELS as label (label)}
+						<option value={label}>Price {label}</option>
 					{/each}
 				</select>
 				<!-- Below 1360px the list has no column heads to sort by. -->
@@ -507,8 +538,9 @@
 				<p class="mt-2 mb-1 max-w-3xl text-sm">
 					PE, EPS and ROE use the last four quarters when all four are filed, otherwise the latest
 					filing, annualized. Book value and yield use the latest filing. A row says so when its
-					period or close differs from the ones above. The rating is one letter for all the
-					published checks. Lenders have one more check, on non-performing loans. {data.ratingScale}
+					period or close differs from the ones above. {data.ratingScale}
+					Checked counts the checks behind the letter that could be judged. Price compares PE and PB with
+					the sector's medians and the company's own; each company's page gives the figures.
 				</p>
 			</details>
 		</div>
@@ -523,8 +555,9 @@
 					>
 						<span class="flex items-baseline gap-2">
 							<span class="font-medium">{r.symbol}</span>
-							<span class="text-muted-foreground"
-								><span class="sr-only">Rating </span>{r.rating || 'unrated'}</span
+							<span class="text-xs"
+								><span class={r.rating ? 'text-muted-foreground' : 'sr-only'}>Quality</span>
+								{cell(r, 'rating')}</span
 							>
 							<span class="ml-auto">{cell(r, 'close')}</span>
 							<span class="w-16 text-right {tone(r.changePercent)}">{cell(r, 'changePercent')}</span
@@ -535,11 +568,16 @@
 							{#if besideName}{@render figureOf(r, besideName)}{/if}
 						</span>
 						<span class="flex flex-wrap gap-x-3 text-xs">
+							<span><span class="text-muted-foreground">Price</span> {cell(r, 'price')}</span>
+							<span>{cell(r, 'checked')}</span>
 							{#each phoneColumns.filter((c) => c !== besideName) as col (col.key)}
 								{@render figureOf(r, col)}
 							{/each}
 							{#if own}<span class="text-muted-foreground">{own}</span>{/if}
 						</span>
+						{#if missingReasons(r)}
+							<span class="block text-xs text-muted-foreground">{missingReasons(r)}</span>
+						{/if}
 					</a>
 				</li>
 			{:else}
@@ -562,7 +600,7 @@
 									? 'min-w-18'
 									: ''} {col.key === 'symbol'
 									? 'text-left'
-									: col.key === 'rating'
+									: words.includes(col.key)
 										? 'text-center'
 										: 'text-right'}"
 								aria-sort={col.key === sortCol.key
@@ -589,31 +627,32 @@
 						{#if sectorFilter.size !== 1}
 							<th class="py-2 text-left align-bottom font-normal">Sector</th>
 						{/if}
-						{#if hasExceptions}
-							<th class="min-w-28 py-2 text-left align-bottom font-normal"
-								>Date or period if different</th
-							>
-						{/if}
 					</tr>
 				</thead>
 				<tbody>
 					{#each rows as r (r.symbol)}
-						<tr class="border-b border-border/50 hover:bg-accent/40">
+						{@const own = exception(r)}
+						{@const note = [missingReasons(r), own && `Period or date: ${own}.`]
+							.filter(Boolean)
+							.join(' ')}
+						<tr class="hover:bg-accent/40 {note ? '' : 'border-b border-border/50'}">
 							{#each columns as col (col.key)}
 								<td
 									class="py-1.5 {col.key === 'symbol'
 										? 'text-left'
-										: col.key === 'rating'
+										: words.includes(col.key)
 											? 'text-center'
 											: 'text-right'} {col.key === 'changePercent' ? tone(r.changePercent) : ''}"
-									title={col.key === 'rating'
-										? [r.ratingCapReason, r.ratingCoverage].filter(Boolean).join(' ') || undefined
-										: undefined}
+									title={(col.key === 'rating' && r.ratingCapReason) ||
+										(col.key === 'price' && r.priceText) ||
+										undefined}
 								>
 									{#if col.key === 'symbol'}
 										<a href="/company/{r.symbol}" class="font-medium hover:underline">{r.symbol}</a>
-									{:else if col.key === 'rating' && r.rating}
-										{r.rating}
+									{:else if (col.key === 'rating' && r.rating) || (col.key === 'price' && r.priceLabel)}
+										{cell(r, col.key)}
+									{:else if col.key === 'checked' && r.ratingTotal}
+										{r.ratingEvaluated} of {r.ratingTotal}
 									{:else}
 										<Figure text={cell(r, col.key)} />
 									{/if}
@@ -629,15 +668,17 @@
 							{#if sectorFilter.size !== 1}
 								<td class="py-1.5 text-muted-foreground">{sectorNames[r.sector] ?? 'Others'}</td>
 							{/if}
-							{#if hasExceptions}
-								<td class="py-1.5 text-xs whitespace-normal text-muted-foreground"
-									>{exception(r)}</td
-								>
-							{/if}
 						</tr>
+						{#if note}
+							<!-- The reason for a missing letter or price label, and a period or close unlike the rest. -->
+							<tr class="border-b border-border/50 text-xs text-muted-foreground">
+								<td></td>
+								<td colspan={columns.length + 1} class="pb-1.5 whitespace-normal">{note}</td>
+							</tr>
+						{/if}
 					{:else}
 						<tr
-							><td colspan={columns.length + 3} class="py-12 text-center text-muted-foreground"
+							><td colspan={columns.length + 2} class="py-12 text-center text-muted-foreground"
 								>No company matches. <button onclick={clear} class="underline">Clear filters</button
 								></td
 							></tr

@@ -5,9 +5,9 @@ import { SITE_URL, isLender } from '#lib/utils.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async () => {
-	let rows;
+	let rows, ratingScale;
 	try {
-		({ rows } = await createApiClient(apiBaseUrl()).company.listScreener({}));
+		({ rows, ratingScale } = await createApiClient(apiBaseUrl()).company.listScreener({}));
 	} catch (e) {
 		console.error(e);
 		return new Response(
@@ -31,9 +31,14 @@ export const GET: RequestHandler = async () => {
 			car_percent: 'Capital ratio: total capital fund over risk-weighted assets.',
 			change_percent:
 				'close_rs against the previous close. Null when close_date is older than most companies share, or on an ex-date.',
+			rating: `Quality, A to D. Null when there is not enough data, which is not a low letter; rating_reason says why. ${ratingScale} Not a recommendation.`,
+			rating_reason: 'Why there is no letter. Null with one.',
+			rating_coverage: 'How many of the checks that count towards Quality could be judged.',
 			rating_cap_reason:
-				'Why a lender at an NPL of 5% or more has a lower letter than its checks alone would give. Null otherwise.',
-			rating: 'A to D from the share of published checks that hold. Not a recommendation.',
+				'Why the letter is lower than the checks alone would give: a high NPL or a loss. Null otherwise.',
+			price_label:
+				"low, fair or high: PE and PB against the sector's medians and the company's own. Says nothing about Quality and is not a recommendation. Null when it cannot be given.",
+			price_text: 'The figures and periods behind price_label, or why there is none.',
 			company_url: 'Append .json or .md for the full record with filing URLs.',
 			null: 'Not recorded, or not defined, such as pe when EPS is not positive.'
 		},
@@ -57,7 +62,10 @@ export const GET: RequestHandler = async () => {
 			turnover_rs: r.turnover ?? null,
 			rating: r.rating || null,
 			rating_coverage: r.ratingCoverage || null,
+			rating_reason: r.ratingReason || null,
 			rating_cap_reason: r.ratingCapReason || null,
+			price_label: r.priceLabel || null,
+			price_text: r.priceText || null,
 			company_url: companyUrl(r.symbol)
 		}))
 	};

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by ADR 0008
 ---
 # Lenders carry an eleventh Check, on non-performing loans
 

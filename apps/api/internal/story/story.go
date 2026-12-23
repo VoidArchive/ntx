@@ -40,7 +40,8 @@ type Input struct {
 	Quarterly    map[int64][]sqlc.Fundamental // the sector's quarterly rows by company, for pricing peers
 	// The sector's NRB rows, newest first; the company's own is among them.
 	LenderMetrics []sqlc.ListSectorLenderMetricsRow
-	Today         string // "2026-11-03"; the time-based checks' reference date, now when ""
+	Plants        []sqlc.HydroPlant // hydro companies only
+	Today         string            // "2026-11-03"; the time-based checks' reference date, now when ""
 }
 
 func (in Input) today() time.Time {
@@ -67,6 +68,7 @@ type Story struct {
 	Ownership   []Observation // oldest first
 	Checks      []Check
 	Rating      Rating
+	Price       PriceView
 }
 
 // Claim is one sentence computed from the rows (GLOSSARY: Claim).
@@ -137,10 +139,8 @@ func Build(in Input) Story {
 	s.Claims = append(s.Claims, ownership(s.Ownership)...)
 	s.Claims = append(s.Claims, funds(in.Funds)...)
 	s.Checks = Checks(s, in)
-	s.Rating = rating(s.Checks)
-	if own := ownMetric(in.LenderMetrics, in.Company.ID); own != nil {
-		s.Rating.CapReason = CapReason(s.Rating, own.NplPercent, own.Quarter+" "+own.FiscalYear)
-	}
+	s.Rating = rating(s.Checks, in)
+	s.Price = priceView(s, in)
 	return s
 }
 

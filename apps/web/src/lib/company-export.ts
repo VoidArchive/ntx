@@ -6,6 +6,7 @@ import {
 } from '#lib/gen/ntx/v1/common_pb.js';
 import type { ScreenerRow } from '#lib/gen/ntx/v1/company_pb.js';
 import type { GetCompanyStoryResponse } from '#lib/gen/ntx/v1/story_pb.js';
+import { qualityText } from '#lib/rating.js';
 import { SITE_URL, isLender, sectorNames } from '#lib/utils.js';
 
 // ADR 0002: a period or source the API does not have is named as missing, never left out.
@@ -44,7 +45,7 @@ const RATIOS: Record<string, { name: string; unit: string; basis: string }> = {
 };
 
 const LENDER_BASIS =
-	"From Nepal Rastra Bank's table of provisional figures, which can trail the latest filing. NPL is non-performing loans over total loans. CAR, the capital ratio, is total capital fund over risk-weighted assets. The sector medians cover listed lenders at the same quarter. The published check on non-performing loans reads this NPL, and a lender at 5% or more is rated C at best. An NPL below 5% counts only while it is at most two quarters behind the latest filing. No check reads CAR.";
+	"From Nepal Rastra Bank's table of provisional figures, which can trail the latest filing. NPL is non-performing loans over total loans. CAR, the capital ratio, is total capital fund over risk-weighted assets. The sector medians cover listed lenders at the same quarter. Two published checks read these figures, and both count towards Quality; a lender with an NPL of 5% or more is rated C at best. A figure that meets its rule counts only while it is at most two quarters behind the latest filing.";
 
 export const sectorName = (sector: Sector) => sectorNames[sector] ?? 'Others';
 export const companyUrl = (symbol: string) => `${SITE_URL}/company/${encodeURIComponent(symbol)}`;
@@ -105,9 +106,14 @@ export function buildCompanyExport(
 					checks_holding: story.rating.holds,
 					checks_evaluated: story.rating.evaluated,
 					checks_total: story.rating.total,
-					cap_reason: story.rating.capReason || null
+					coverage: story.rating.coverage || null,
+					cap_reason: story.rating.capReason || null,
+					not_enough_data_reason: story.rating.reason || null,
+					scale: story.rating.scale || null
 				}
 			: null,
+		price_label: story.price?.label || null,
+		price_text: story.price?.text || null,
 		claims: story.claims.map((c) => ({
 			kind: c.kind,
 			text: c.text,
@@ -134,11 +140,12 @@ export function buildCompanyExport(
 		}),
 		// Undefined for a company that does not lend, which leaves the key out of the JSON.
 		lender_health: isLender(company.sector) ? lenderHealth(story.lenderHealth) : undefined,
-		checks: story.checks.map(({ name, rule, verdict, axis, finding }) => ({
+		checks: story.checks.map(({ name, rule, verdict, axis, finding, counts }) => ({
 			name,
 			rule,
 			verdict,
 			axis,
+			counts_towards_quality: counts,
 			finding: finding || null
 		})),
 		fiscal_years: story.fiscalYears.map((y) => {
@@ -272,7 +279,17 @@ ${h.basis}
 
 export function toMarkdown(d: CompanyExport): string {
 	const { close, rating, data_dates: dates } = d;
-	const verdicts = rating && `${rating.checks_holding} of ${rating.checks_total} checks hold`;
+	const quality =
+		rating &&
+		[
+			`${qualityText(rating.letter ?? '', rating.not_enough_data_reason ?? '')}${rating.coverage ? `, ${rating.coverage}` : ''}.`,
+			rating.cap_reason,
+			rating.not_enough_data_reason,
+			'A summary of the checks below that count towards Quality, not a recommendation.'
+		]
+			.filter(Boolean)
+			.join(' ');
+	const price = [d.price_label && `${d.price_label}.`, d.price_text].filter(Boolean).join(' ');
 	return `# ${d.name} (${d.symbol})
 
 ${d.notice}
@@ -286,7 +303,8 @@ ${d.notice}
 			? `Rs ${num(close.price_rs)} on ${close.date} (${close.date_bikram_sambat} BS), change ${withUnit(close.change_percent, '%')} on the previous close, source URL ${MISSING}`
 			: MISSING
 	}
-- Rating: ${rating ? `${rating.letter ?? 'unrated'}, ${verdicts}, ${rating.checks_evaluated} evaluated.${rating.cap_reason ? ` ${rating.cap_reason}` : ''} A summary of the checks below, not a recommendation.` : MISSING}
+- Quality: ${quality ?? MISSING}
+- Price against the sector and its own past: ${price || MISSING}
 
 ## What the filings say
 
@@ -321,9 +339,15 @@ ${d.ratios.map((r) => `- ${r.name}: ${r.basis}`).join('\n')}
 ${lenderSection(d.lender_health)}## Checks
 
 ${table(
-	['Check', 'Verdict', 'Finding', 'Rule'],
-	d.checks.map((c) => [c.name, c.verdict, c.finding ?? '—', c.rule])
-)}
+	['Check', 'Verdict', 'Counts towards Quality', 'Finding', 'Rule'],
+	d.checks.map((c) => [
+		c.name,
+		c.verdict,
+		c.counts_towards_quality ? 'yes' : 'no',
+		c.finding ?? '—',
+		c.rule
+	])
+)}${rating?.scale ? `\n\n${rating.scale}` : ''}
 
 ## Fiscal years
 

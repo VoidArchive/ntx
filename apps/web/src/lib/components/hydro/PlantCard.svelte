@@ -3,6 +3,7 @@
 	import Figure from '#lib/components/Figure.svelte';
 	import type { Plant, PlantState } from '#lib/gen/ntx/v1/hydro_pb.js';
 	import { STATUS_LABEL, discharge, num, peText, rain } from '#lib/hydro.js';
+	import { qualityText } from '#lib/rating.js';
 	import StateMark from './StateMark.svelte';
 
 	// The readings route serves plain JSON, not proto messages.
@@ -100,8 +101,12 @@
 	</div>
 
 	<p class="mt-2 border-t border-border pt-2 text-muted-foreground tabular-nums">
-		Close {num(p.close, 2)} · PE {peText(p)} · {p.rating ? `rating ${p.rating}` : 'not rated'}
+		Close {num(p.close, 2)} · PE {peText(p)}
 		{#if p.period}· {p.period}{/if}
+	</p>
+	<p class="mt-1 text-muted-foreground">
+		Quality: {qualityText(p.rating, p.ratingReason)} · Price: {p.priceLabel || 'no label'}
+		{#if p.ratingReason}<span class="block">{p.ratingReason}</span>{/if}
 	</p>
 	{#if onShowOnMap}
 		<button onclick={onShowOnMap} class="mt-1 py-1 text-sm underline underline-offset-2"
