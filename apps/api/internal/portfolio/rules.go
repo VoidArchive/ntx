@@ -213,7 +213,8 @@ func yearly(rows []sqlc.Fundamental) []point {
 
 // notices keeps the newest notice per fiscal year, as the story engine does. A notice
 // silent on the figure is Missing, not a zero, even with every part empty: the story
-// reads that as no payout, but most such notices only point at an attachment.
+// reads that as no payout, but most such notices only point at an attachment. Beside
+// a recorded part the silent one is a zero, which the sync stores as NULL.
 func notices(actions []sqlc.CorporateAction, metric string) []point {
 	byYear := map[fiscal.Year]point{}
 	for _, a := range actions {
@@ -227,6 +228,9 @@ func notices(actions []sqlc.CorporateAction, metric string) []point {
 		v := a.CashDividend
 		if metric == "bonus_percent" {
 			v = a.BonusPercentage
+		}
+		if a.CashDividend.Float64+a.BonusPercentage.Float64+a.RightPercentage.Float64 > 0 {
+			v.Valid = true
 		}
 		byYear[y] = pointOf(v, "FY "+y.String(), a.NoticeUrl.String)
 	}

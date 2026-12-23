@@ -130,9 +130,9 @@ func TestGatesReadTheNewestFiledPeriod(t *testing.T) {
 			NeedsData, "FY 2082/83",
 		},
 		{
-			"newest notice silent on cash", "cash_dividend_percent", 1,
+			"bonus-only notice pays no cash", "cash_dividend_percent", 1,
 			rows{actions: []sqlc.CorporateAction{notice("2082/83", none, n(10)), notice("2081/82", n(12), none)}},
-			NeedsData, "FY 2082/83",
+			Triggered, "FY 2082/83",
 		},
 	} {
 		got := evaluate("below", 5, tc.periods, series(tc.metric, nil, tc.rows))
