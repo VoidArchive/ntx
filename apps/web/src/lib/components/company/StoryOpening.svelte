@@ -3,6 +3,9 @@
 	import type { GetCompanyStoryResponse } from '#lib/gen/ntx/v1/story_pb.js';
 	import { sectorNames, yearChange } from '#lib/utils.js';
 	import { PriceChart } from '#lib/components/charts/index.js';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import { compareHref } from '#lib/compare.js';
+	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import AIResearchButton from './AIResearchButton.svelte';
 	import TimeRangeSelector from './TimeRangeSelector.svelte';
 
@@ -85,6 +88,13 @@
 			</div>
 			<div class="mt-6 flex flex-wrap items-center gap-2">
 				<AIResearchButton {company} {story} />
+				<a
+					href={compareHref([company.symbol])}
+					class={buttonVariants({ variant: 'outline', size: 'sm' })}
+				>
+					<Columns3 class="size-4" aria-hidden="true" />
+					Compare
+				</a>
 			</div>
 			<p class="mt-6 text-xs text-muted-foreground">
 				{#if quote}

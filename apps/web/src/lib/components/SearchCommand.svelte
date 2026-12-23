@@ -14,9 +14,19 @@
 		companies?: SearchEntry[];
 		variant?: 'hero' | 'compact';
 		placeholder?: string;
+		onSelect?: (symbol: string) => void; // instead of opening the company page
+		focus?: boolean; // take the cursor when the page opens
+		shortcut?: boolean; // answers Ctrl+K; one search per page does
 	}
 
-	let { companies = [], variant = 'compact', placeholder = 'Search stocks...' }: Props = $props();
+	let {
+		companies = [],
+		variant = 'compact',
+		placeholder = 'Search stocks...',
+		onSelect = (symbol) => goto(`/company/${symbol}`),
+		focus = false,
+		shortcut = true
+	}: Props = $props();
 
 	let query = $state('');
 	let isOpen = $state(false);
@@ -32,7 +42,7 @@
 	});
 
 	function handleSelect(symbol: string) {
-		goto(`/company/${symbol}`);
+		onSelect(symbol);
 		query = '';
 		isOpen = false;
 	}
@@ -66,6 +76,7 @@
 	}
 
 	$effect(() => {
+		if (!shortcut) return;
 		window.addEventListener('keydown', handleGlobalKeydown);
 		return () => window.removeEventListener('keydown', handleGlobalKeydown);
 	});
@@ -119,8 +130,10 @@
 			class="relative flex items-center rounded-lg border border-border bg-background focus-within:ring-2 focus-within:ring-ring"
 		>
 			<Search class="ml-3 size-4 text-muted-foreground" />
+			<!-- svelte-ignore a11y_autofocus -->
 			<input
 				bind:this={inputEl}
+				autofocus={focus}
 				type="text"
 				aria-label="Search companies by symbol or name"
 				{placeholder}
@@ -138,7 +151,7 @@
 				>
 					<X class="size-3" />
 				</button>
-			{:else}
+			{:else if shortcut}
 				<kbd
 					class="mr-2 hidden rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground lg:inline"
 				>
