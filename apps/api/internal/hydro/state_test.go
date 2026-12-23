@@ -72,3 +72,20 @@ func TestBasinStateIsWorstOf(t *testing.T) {
 		t.Fatal("an empty basin has no state")
 	}
 }
+
+func TestGridMisses(t *testing.T) {
+	for _, c := range []struct {
+		plant   string
+		p95, mw float64
+		want    bool
+	}{
+		{"Rasuwagadhi", 9, 111, true},
+		{"Upper Tamakoshi", 34.3, 456, true},
+		{"exactly enough over 1,000 m", 10, 98.1, false},
+		{"Chilime", 10, 22, false},
+	} {
+		if got := GridMisses(c.p95, c.mw); got != c.want {
+			t.Errorf("%s: %v, want %v", c.plant, got, c.want)
+		}
+	}
+}

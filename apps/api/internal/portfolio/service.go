@@ -221,7 +221,8 @@ func (s *Service) indexYear(ctx context.Context) ([]sqlc.ListIndexClosesRow, err
 	return s.queries.ListIndexCloses(ctx, day.AddDate(0, 0, -364).Format(time.DateOnly))
 }
 
-// opening is the lede: the value at its close, then what the owner's rules say.
+// opening is the lede: the value at its close, then what the owner's rules say. The order
+// sheet's own sentence heads its section.
 func opening(p *ntxv1.GetPortfolioResponse) string {
 	if len(p.GetHoldings()) == 0 {
 		return "No holdings recorded."
@@ -259,7 +260,6 @@ func opening(p *ntxv1.GetPortfolioResponse) string {
 	if len(over) > 0 {
 		parts = append(parts, "Over cap: "+strings.Join(over, ", ")+".")
 	}
-	parts = append(parts, p.GetOrderSheet().GetOpening())
 	return strings.Join(parts, " ")
 }
 

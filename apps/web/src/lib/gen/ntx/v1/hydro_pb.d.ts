@@ -141,7 +141,7 @@ export declare type Plant = Message<"ntx.v1.Plant"> & {
   latest?: Reading;
 
   /**
-   * The plant's own ten-year 95th percentile the discharge rule compares against.
+   * The plant's own ten-year 95th percentile the discharge rule compares against; absent when discharge is not usable.
    *
    * @generated from field: optional double discharge_p95 = 16;
    */
@@ -179,11 +179,18 @@ export declare type Plant = Message<"ntx.v1.Plant"> & {
   rating: string;
 
   /**
-   * "High discharge for this plant is above 123.4 m³/s, its ten-year 95th percentile."; '' without one
+   * "High discharge for this plant is above 123.4 m³/s modelled, its ten-year 95th percentile."; '' without one
    *
    * @generated from field: string threshold = 22;
    */
   threshold: string;
+
+  /**
+   * "not usable: the model grid misses this river"; then no reading carries a discharge. '' otherwise
+   *
+   * @generated from field: string discharge_note = 23;
+   */
+  dischargeNote: string;
 };
 
 /**

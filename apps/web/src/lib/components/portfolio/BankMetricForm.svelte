@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import ActionForm from './ActionForm.svelte';
 
 	// One quarter of a lender's figures, typed from the filing with its date and URL
 	// (ADR 0002). Shared by the company page and a needs-data candidate row.
@@ -9,7 +9,7 @@
 		quarter = 'Q1'
 	}: { symbol: string; fiscalYear?: string; quarter?: string } = $props();
 
-	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
+	const field = 'h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm';
 	const bankColumns = [
 		['nplPercent', 'NPL %'],
 		['carPercent', 'CAR %'],
@@ -18,12 +18,7 @@
 	] as const;
 </script>
 
-<form
-	method="POST"
-	action="?/bankMetric"
-	use:enhance
-	class="mt-3 flex flex-wrap items-end gap-2 text-sm"
->
+<ActionForm action="?/bankMetric" class="mt-3 flex flex-wrap items-end gap-2 text-sm">
 	<input type="hidden" name="symbol" value={symbol} />
 	<input
 		type="text"
@@ -44,7 +39,7 @@
 			name={key}
 			placeholder={label}
 			aria-label={label}
-			class="{field} w-36"
+			class="{field} w-36 max-sm:w-full"
 		/>
 	{/each}
 	<input type="date" name="published_date" required aria-label="Published date" class={field} />
@@ -61,4 +56,4 @@
 		class="h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent"
 		>Save quarter</button
 	>
-</form>
+</ActionForm>

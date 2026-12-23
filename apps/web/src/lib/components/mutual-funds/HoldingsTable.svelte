@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Holdings, Holding } from '#lib/types/fund.js';
+	import type { Fund, Holdings, Holding } from '#lib/types/fund.js';
 	import { SECTOR_LABELS } from '#lib/types/fund.js';
 	import { SvelteSet } from 'svelte/reactivity';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -8,39 +8,62 @@
 	interface Props {
 		holdings: Holdings;
 		netAssets: number;
+		disclosure: Fund['holdings_disclosure'];
 	}
 
-	let { holdings, netAssets }: Props = $props();
+	let { holdings, netAssets, disclosure }: Props = $props();
 
 	// Track expanded sectors
 	const expandedSectors = new SvelteSet<string>();
 
 	interface SectorGroup {
-		key: keyof Holdings;
+		key: string;
 		label: string;
 		items: Holding[];
 		total: number;
 		percent: number;
+		// One published total, so there is no list to open and no holding to count.
+		lump?: boolean;
 	}
+
+	// The name scripts/fetch_sipsathi.py gives the shares a fund does not itemise.
+	const REMAINDER = 'Other listed shares';
+	const LUMPS = ['fixed_deposits', 'corporate_debentures'];
 
 	// Group holdings by sector
 	let sectorGroups = $derived.by((): SectorGroup[] => {
 		const groups: SectorGroup[] = [];
 
 		for (const [key, items] of Object.entries(holdings)) {
-			if (!Array.isArray(items) || items.length === 0) continue;
+			const named = (items ?? []).filter((item: Holding) => item.name !== REMAINDER);
+			if (named.length === 0) continue;
 
-			const total = items.reduce((sum, item) => sum + item.value, 0);
+			const total = named.reduce((sum: number, item: Holding) => sum + item.value, 0);
 			groups.push({
-				key: key as keyof Holdings,
+				key,
 				label: SECTOR_LABELS[key as keyof Holdings] || key,
-				items: [...items].sort((a, b) => b.value - a.value),
+				items: [...named].sort((a, b) => b.value - a.value),
 				total,
-				percent: (total / netAssets) * 100
+				percent: (total / netAssets) * 100,
+				lump: LUMPS.includes(key) && named.length === 1
 			});
 		}
+		groups.sort((a, b) => b.total - a.total);
 
-		return groups.sort((a, b) => b.total - a.total);
+		const rest = holdings.others?.find((item) => item.name === REMAINDER);
+		if (rest)
+			groups.push({
+				key: 'remainder',
+				label:
+					disclosure === 'none'
+						? 'Listed shares, not itemised'
+						: 'Other listed shares, not itemised',
+				items: [],
+				total: rest.value,
+				percent: (rest.value / netAssets) * 100,
+				lump: true
+			});
+		return groups;
 	});
 
 	function toggleSector(key: string) {
@@ -72,18 +95,25 @@
 			{@const isExpanded = expandedSectors.has(group.key)}
 			<div class="border-b border-border/50 last:border-0">
 				<!-- Sector Header -->
-				<button
-					class="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-3 text-left transition-colors hover:bg-accent/40 sm:gap-3"
-					onclick={() => toggleSector(group.key)}
-					aria-expanded={isExpanded}
+				<svelte:element
+					this={group.lump ? 'div' : 'button'}
+					role={group.lump ? undefined : 'button'}
+					class="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-3 text-left transition-colors sm:gap-3 {group.lump
+						? ''
+						: 'hover:bg-accent/40'}"
+					onclick={group.lump ? undefined : () => toggleSector(group.key)}
+					aria-expanded={group.lump ? undefined : isExpanded}
 				>
-					{#if isExpanded}
+					{#if group.lump}
+						<span class="size-4 shrink-0"></span>
+					{:else if isExpanded}
 						<ChevronDown class="size-4 shrink-0 text-muted-foreground" />
 					{:else}
 						<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
 					{/if}
 
-					<span class="min-w-0 flex-1 truncate text-sm font-medium sm:text-base">{group.label}</span
+					<span class="min-w-0 flex-1 text-sm font-medium sm:truncate sm:text-base"
+						>{group.label}</span
 					>
 
 					<!-- The share as a bar, scaled to the largest sector so the small ones still show. -->
@@ -97,9 +127,13 @@
 						></span>
 					</span>
 
-					<span class="hidden text-sm text-muted-foreground tabular-nums sm:inline">
-						{group.items.length}
-						{group.items.length === 1 ? 'holding' : 'holdings'}
+					<span
+						class="hidden w-24 text-right text-sm text-muted-foreground tabular-nums sm:inline-block"
+					>
+						{#if !group.lump}
+							{group.items.length}
+							{group.items.length === 1 ? 'holding' : 'holdings'}
+						{/if}
 					</span>
 
 					<span class="w-14 text-right text-sm font-medium tabular-nums sm:w-20">
@@ -109,7 +143,7 @@
 					<span class="hidden w-24 text-right text-sm text-muted-foreground tabular-nums sm:inline">
 						{fmtValue(group.total)}
 					</span>
-				</button>
+				</svelte:element>
 
 				<!-- Holdings List -->
 				{#if isExpanded}

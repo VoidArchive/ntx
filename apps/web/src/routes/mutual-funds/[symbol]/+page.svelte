@@ -15,13 +15,17 @@
 	<FundHeader {fund} />
 
 	<section class="mt-6 card-report">
-		<HoldingsTable holdings={fund.holdings} netAssets={fund.net_assets} />
+		<HoldingsTable
+			holdings={fund.holdings}
+			netAssets={fund.net_assets}
+			disclosure={fund.holdings_disclosure}
+		/>
 		<p class="mt-6 text-xs text-muted-foreground">
 			{#if fund.holdings_disclosure === 'top10'}
-				Only the 10 largest holdings are published; the rest of the share portfolio is shown as
-				"Other listed shares".
+				This fund publishes only its 10 largest holdings. The last row is the value of all its other
+				shares together.
 			{:else if fund.holdings_disclosure === 'none'}
-				This fund does not publish itemised holdings.
+				This fund does not publish which shares it holds, only their total value.
 			{/if}
 			Allocation figures are gross of liabilities, so they can exceed net assets.
 		</p>

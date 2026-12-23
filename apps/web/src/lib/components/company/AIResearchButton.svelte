@@ -90,10 +90,8 @@ Cite the filing or page for every figure you use, and say "not found" where you 
 				check what the filings say.
 			</Dialog.Description>
 		</Dialog.Header>
-		<div class="relative">
-			<pre
-				class="max-h-[400px] overflow-auto rounded-lg bg-muted p-4 text-sm whitespace-pre-wrap">{prompt}</pre>
-			<Button variant="secondary" size="sm" class="absolute top-2 right-2" onclick={copyPrompt}>
+		<div class="flex min-w-0 flex-col gap-2">
+			<Button variant="secondary" size="sm" class="self-end" onclick={copyPrompt}>
 				{#if copied}
 					<Check class="size-4" />
 					Copied!
@@ -102,6 +100,8 @@ Cite the filing or page for every figure you use, and say "not found" where you 
 					Copy
 				{/if}
 			</Button>
+			<pre
+				class="max-h-[400px] overflow-auto rounded-lg bg-muted p-4 text-sm whitespace-pre-wrap">{prompt}</pre>
 		</div>
 		<Dialog.Footer>
 			<Button variant="outline" onclick={() => (dialogOpen = false)}>Close</Button>

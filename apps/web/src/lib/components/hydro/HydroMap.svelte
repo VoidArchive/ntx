@@ -10,6 +10,8 @@
 		plants: Plant[];
 		basins: Basin[];
 		basinFilter?: string;
+		// The plants the page's filters leave; the others recede.
+		shown?: Set<bigint>;
 		onBasin?: (name: string) => void;
 		onHover?: (plant: Plant | undefined) => void;
 		// The pinned plant: its dot is ringed, the others recede, and its card stays open.
@@ -18,18 +20,22 @@
 		// The card beside the active dot; the page owns its data.
 		card?: Snippet<[Plant, boolean]>;
 		hovered?: Plant;
+		// False while the list shows the pinned card in its own row (phone).
+		cardBelow?: boolean;
 	}
 
 	let {
 		plants,
 		basins,
 		basinFilter = '',
+		shown,
 		onBasin,
 		onHover,
 		selected,
 		onSelect,
 		card,
-		hovered
+		hovered,
+		cardBelow = true
 	}: Props = $props();
 
 	// Tailwind's lg: the sidebar's breakpoint, and the map's hover-or-tap one.
@@ -56,7 +62,11 @@
 	// A tap leaves a phone's emulated hover behind, so only a mouse's hover counts there.
 	let active = $derived(selected ?? (desktop.current ? hovered : undefined));
 	const dotOpacity = (p: Plant) =>
-		Math.min(dim(p.basin), selected && selected.id !== p.id ? 0.35 : 1);
+		Math.min(
+			dim(p.basin),
+			shown && !shown.has(p.id) ? 0.2 : 1,
+			selected && selected.id !== p.id ? 0.35 : 1
+		);
 	// The tap target: a finger needs more than a 5 MW dot, a mouse in a cluster needs less.
 	const hit = (mw: number) => Math.max(radius(mw), desktop.current ? 5 : 12);
 
@@ -137,6 +147,17 @@
 					vector-effect="non-scaling-stroke"
 					pointer-events="none"
 				/>
+				{#if p.state === PlantState.UNSPECIFIED && operating}
+					<!-- Unknown is a dot with a hole, since its grey is close to normal's. -->
+					<circle
+						cx={x}
+						cy={y}
+						r={radius(p.mw) * 0.45}
+						fill="var(--color-background)"
+						opacity={dotOpacity(p)}
+						pointer-events="none"
+					/>
+				{/if}
 			{/each}
 			<!-- The targets sit above every dot, smallest plant last so it wins its cluster. -->
 			{#each dots as p (p.id)}
@@ -185,7 +206,7 @@
 		{/if}
 	</div>
 	<!-- A phone has no hover, so only the pinned plant shows, as a block under the map. -->
-	{#if selected && card}
+	{#if selected && card && cardBelow}
 		<div class="mt-3 lg:hidden" aria-live="polite">
 			{@render card(selected, true)}
 		</div>
@@ -200,9 +221,9 @@
 				{STATE[s].label}</span
 			>
 		{/each}
-		<span>● operating</span>
-		<span>◌ under construction</span>
-		<span>dot area follows MW</span>
-		<span>rivers coloured by basin state</span>
+		<span>filled dot: operating</span>
+		<span>ring: under construction</span>
+		<span>bigger dot: more MW</span>
+		<span>river colour: basin state</span>
 	</figcaption>
 </figure>

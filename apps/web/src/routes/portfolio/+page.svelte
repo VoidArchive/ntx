@@ -7,6 +7,7 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import type { Candidate, Gate, Holding } from '#lib/gen/ntx/v1/portfolio_pb.js';
 	import { HoldingStatus, TransactionKind } from '#lib/gen/ntx/v1/portfolio_pb.js';
+	import ActionForm from '#lib/components/portfolio/ActionForm.svelte';
 	import GoalChart from '#lib/components/charts/GoalChart.svelte';
 	import BankMetricForm from '#lib/components/portfolio/BankMetricForm.svelte';
 	import CapBars from '#lib/components/portfolio/CapBars.svelte';
@@ -39,7 +40,7 @@
 	];
 	const kindLabel = new Map(kinds.map((k) => [k.value, k.label]));
 
-	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
+	const field = 'h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm';
 	const button = 'h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent';
 	const table = 'w-full text-sm whitespace-nowrap tabular-nums sm:[&_td+td]:pl-3 [&_th+th]:pl-3';
 	const th = 'py-2 font-normal';
@@ -75,8 +76,6 @@
 	let lookup = $state('');
 	let selected = $derived(data.portfolio?.holdings.find((h) => h.symbol === editing));
 	let detailHeading = $state<HTMLElement | undefined>();
-	// An error from before the card opened belongs to another form.
-	let formAtOpen = $state.raw<ActionData>();
 	function open(symbol: string) {
 		if (unsaved()) leaving = { to: symbol };
 		else show(symbol);
@@ -87,7 +86,6 @@
 	}
 	async function show(symbol: string) {
 		editing = symbol;
-		formAtOpen = form;
 		await tick();
 		detailHeading?.focus({ preventScroll: true });
 		detailHeading?.closest('section')?.scrollIntoView();
@@ -121,17 +119,15 @@
 	// A form that shows stored values keeps them after a save: a reset would empty it, and the next
 	// save would then write the blanks.
 	let saved = $state('');
-	const keep =
-		(name: string): SubmitFunction =>
-		({ formElement }) => {
-			saved = '';
-			return async ({ result, update }) => {
-				await update({ reset: false });
-				if (result.type !== 'success') return;
-				edited.delete(formElement);
-				saved = name;
-			};
-		};
+	const stored = (name: string) => (_: FormData, form: HTMLFormElement) => {
+		edited.delete(form);
+		saved = name;
+	};
+	let adding = $state(false);
+	function added(data: FormData) {
+		adding = false;
+		open(String(data.get('symbol')).trim().toUpperCase());
+	}
 
 	// Both steps below destroy rows, so each names them first.
 	let removing = $state(false);
@@ -140,8 +136,11 @@
 	const submitLoss: SubmitFunction = () => {
 		lossError = '';
 		return async ({ result, update }) => {
+			if (result.type === 'failure') {
+				lossError = String(result.data?.message ?? 'Not saved.');
+				return;
+			}
 			if (result.type === 'success') removing = importing = false;
-			if (result.type === 'failure') lossError = String(result.data?.message ?? 'Not saved.');
 			await update();
 		};
 	};
@@ -248,10 +247,10 @@
 {/snippet}
 
 {#snippet holdingForm(h: Holding | undefined)}
-	<form
-		method="POST"
+	<ActionForm
 		action="?/holding"
-		use:enhance={h ? keep('holding') : undefined}
+		reset={!h}
+		onSaved={h ? stored('holding') : added}
 		oninput={() => (saved = '')}
 		class="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4"
 	>
@@ -311,7 +310,7 @@
 			<textarea
 				name="thesis"
 				rows="2"
-				class="rounded-md border border-input bg-background px-2 py-1 text-sm"
+				class="rounded-md border border-input bg-background px-2 py-1 text-base sm:text-sm"
 				>{h?.thesis ?? ''}</textarea
 			>
 		</label>
@@ -330,7 +329,7 @@
 			<button type="submit" class={button}>{h ? 'Save' : 'Add'}</button>
 			{#if h}{@render savedNote('holding')}{/if}
 		</div>
-	</form>
+	</ActionForm>
 {/snippet}
 
 {#snippet lenderFigures(c: Candidate)}
@@ -467,7 +466,7 @@
 				The owner's holdings. Enter the owner token once; this browser keeps it as a cookie and
 				sends it only to NTX.
 			</p>
-			<form method="POST" action="?/token" use:enhance class="mt-6 flex gap-2">
+			<ActionForm action="?/token" class="mt-6 flex gap-2">
 				<input
 					type="password"
 					name="token"
@@ -477,7 +476,7 @@
 					class="{field} flex-1"
 				/>
 				<button type="submit" class={button}>Open</button>
-			</form>
+			</ActionForm>
 			{#if form?.message}<p class="mt-2 text-sm text-destructive">{form.message}</p>{/if}
 		</header>
 	{:else if data.portfolio}
@@ -506,10 +505,10 @@
 					{#if sheet}
 						<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">{sheet.opening}</p>
 						{@render closeLine()}
-						<form
-							method="POST"
+						<ActionForm
 							action="?/executed"
-							use:enhance={keep('executed')}
+							reset={false}
+							onSaved={stored('executed')}
 							oninput={() => (saved = '')}
 							class="mt-1"
 						>
@@ -602,7 +601,7 @@
 									{@render savedNote('executed')}
 								</div>
 							{/if}
-						</form>
+						</ActionForm>
 					{/if}
 				</div>
 				<dl class="grid gap-5 text-sm sm:grid-cols-3 xl:grid-cols-1">
@@ -679,7 +678,24 @@
 		{/if}
 
 		<section id="holdings" class="mt-6 card-report" aria-label="Holdings">
-			<h2 class="font-serif text-xl">Holdings</h2>
+			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<h2 class="font-serif text-xl">Holdings</h2>
+				<button
+					type="button"
+					class={button}
+					aria-expanded={adding}
+					aria-controls="add-holding"
+					onclick={() => (adding = !adding)}>{adding ? 'Cancel' : 'Add a holding'}</button
+				>
+			</div>
+			<div id="add-holding">
+				{#if adding}
+					<p class="mt-3 text-sm text-muted-foreground">
+						Without shares it is a company you watch. A fund takes its price from the NAV report.
+					</p>
+					{@render holdingForm(undefined)}
+				{/if}
+			</div>
 			{#if rules}
 				<div class="mt-4"><CapBars holdings={p.holdings} {rules} /></div>
 			{/if}
@@ -723,7 +739,7 @@
 						</p>
 					</li>
 				{:else}
-					<li class="py-12 text-center text-muted-foreground">No holdings yet. Add one below.</li>
+					<li class="py-12 text-center text-muted-foreground">No holdings yet.</li>
 				{/each}
 			</ul>
 			<div class="table-scroll mt-1 max-sm:hidden">
@@ -786,7 +802,7 @@
 						{:else}
 							<tr
 								><td colspan="10" class="py-12 text-center text-muted-foreground"
-									>No holdings yet. Add one below.</td
+									>No holdings yet.</td
 								></tr
 							>
 						{/each}
@@ -818,9 +834,6 @@
 						</h2>
 						<button type="button" class={button} onclick={close}>Close</button>
 					</div>
-					{#if form?.message && form !== formAtOpen}
-						<p class="mt-2 text-sm text-destructive" role="alert">{form.message}</p>
-					{/if}
 					{#if selected.thesis}<p class="mt-2 max-w-3xl font-serif leading-snug">
 							{selected.thesis}
 						</p>{/if}
@@ -846,10 +859,8 @@
 									{/each}
 								</tbody>
 							</table>
-							<form
-								method="POST"
+							<ActionForm
 								action="?/transaction"
-								use:enhance
 								class="mt-3 flex flex-wrap items-center gap-2 text-sm"
 							>
 								<input type="hidden" name="symbol" value={selected.symbol} />
@@ -878,7 +889,7 @@
 									class="{field} w-28"
 								/>
 								<button type="submit" class={button}>Record</button>
-							</form>
+							</ActionForm>
 						</div>
 
 						<div>
@@ -893,12 +904,7 @@
 									<li class="text-muted-foreground">No notes yet.</li>
 								{/each}
 							</ul>
-							<form
-								method="POST"
-								action="?/note"
-								use:enhance
-								class="mt-3 flex flex-wrap gap-2 text-sm"
-							>
+							<ActionForm action="?/note" class="mt-3 flex flex-wrap gap-2 text-sm">
 								<input type="hidden" name="symbol" value={selected.symbol} />
 								<input type="date" name="day" defaultValue={today} required class={field} />
 								<input
@@ -910,7 +916,7 @@
 									class="{field} min-w-64 flex-1"
 								/>
 								<button type="submit" class={button}>Add</button>
-							</form>
+							</ActionForm>
 						</div>
 					</div>
 
@@ -1137,14 +1143,6 @@
 		</section>
 
 		<!-- The forms sit below the monthly read, closed until needed. -->
-		<details class="mt-6 card-report">
-			<summary class={summary}>Add a holding</summary>
-			<p class="mt-1 text-sm text-muted-foreground">
-				A symbol with no shares is watched. A fund symbol is priced from the NAV snapshot.
-			</p>
-			{@render holdingForm(undefined)}
-		</details>
-
 		{#if rules}
 			<details class="mt-6 card-report">
 				<summary class={summary}>Rules</summary>
@@ -1153,10 +1151,10 @@
 					above read. One row, yours to edit. A ceiling, floor or multiple of zero switches that
 					rule off.
 				</p>
-				<form
-					method="POST"
+				<ActionForm
 					action="?/rules"
-					use:enhance={keep('rules')}
+					reset={false}
+					onSaved={stored('rules')}
 					oninput={() => (saved = '')}
 					class="mt-3 grid gap-6 text-sm sm:grid-cols-2 lg:grid-cols-4"
 				>
@@ -1216,7 +1214,7 @@
 						<button type="submit" class={button}>Save rules</button>
 						{@render savedNote('rules')}
 					</div>
-				</form>
+				</ActionForm>
 			</details>
 		{/if}
 
@@ -1259,7 +1257,6 @@
 					>
 				</form>
 			</div>
-			{#if form?.message}<p class="mt-2 text-sm text-destructive">{form.message}</p>{/if}
 		</details>
 
 		<Dialog.Root bind:open={() => !!leaving, (o) => !o && (leaving = undefined)}>

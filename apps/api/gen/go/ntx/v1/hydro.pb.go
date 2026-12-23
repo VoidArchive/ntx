@@ -176,7 +176,7 @@ type Plant struct {
 	// True when the latest reading is more than two days old; the state is still from that reading.
 	Stale  bool     `protobuf:"varint,14,opt,name=stale,proto3" json:"stale,omitempty"`
 	Latest *Reading `protobuf:"bytes,15,opt,name=latest,proto3,oneof" json:"latest,omitempty"`
-	// The plant's own ten-year 95th percentile the discharge rule compares against.
+	// The plant's own ten-year 95th percentile the discharge rule compares against; absent when discharge is not usable.
 	DischargeP95 *float64 `protobuf:"fixed64,16,opt,name=discharge_p95,json=dischargeP95,proto3,oneof" json:"discharge_p95,omitempty"`
 	// Company figures, the stored values the screener shows.
 	Close     *float64 `protobuf:"fixed64,17,opt,name=close,proto3,oneof" json:"close,omitempty"`
@@ -184,8 +184,10 @@ type Plant struct {
 	Pe        *float64 `protobuf:"fixed64,19,opt,name=pe,proto3,oneof" json:"pe,omitempty"`
 	Period    string   `protobuf:"bytes,20,opt,name=period,proto3" json:"period,omitempty"` // the EPS behind pe, as on the screener: "4Q to Q1 2083/84" when trailing, else "Q1 2083/84"
 	Rating    string   `protobuf:"bytes,21,opt,name=rating,proto3" json:"rating,omitempty"` // '' when unrated
-	// "High discharge for this plant is above 123.4 m³/s, its ten-year 95th percentile."; ” without one
-	Threshold     string `protobuf:"bytes,22,opt,name=threshold,proto3" json:"threshold,omitempty"`
+	// "High discharge for this plant is above 123.4 m³/s modelled, its ten-year 95th percentile."; ” without one
+	Threshold string `protobuf:"bytes,22,opt,name=threshold,proto3" json:"threshold,omitempty"`
+	// "not usable: the model grid misses this river"; then no reading carries a discharge. ” otherwise
+	DischargeNote string `protobuf:"bytes,23,opt,name=discharge_note,json=dischargeNote,proto3" json:"discharge_note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -370,6 +372,13 @@ func (x *Plant) GetRating() string {
 func (x *Plant) GetThreshold() string {
 	if x != nil {
 		return x.Threshold
+	}
+	return ""
+}
+
+func (x *Plant) GetDischargeNote() string {
+	if x != nil {
+		return x.DischargeNote
 	}
 	return ""
 }
@@ -798,7 +807,7 @@ const file_ntx_v1_hydro_proto_rawDesc = "" +
 	"\x05state\x18\x06 \x01(\x0e2\x12.ntx.v1.PlantStateR\x05stateB\n" +
 	"\n" +
 	"\b_rain_mmB\x10\n" +
-	"\x0e_discharge_m3s\"\xfe\x04\n" +
+	"\x0e_discharge_m3s\"\xa5\x05\n" +
 	"\x05Plant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x16\n" +
 	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12!\n" +
@@ -824,7 +833,8 @@ const file_ntx_v1_hydro_proto_rawDesc = "" +
 	"\x02pe\x18\x13 \x01(\x01H\x03R\x02pe\x88\x01\x01\x12\x16\n" +
 	"\x06period\x18\x14 \x01(\tR\x06period\x12\x16\n" +
 	"\x06rating\x18\x15 \x01(\tR\x06rating\x12\x1c\n" +
-	"\tthreshold\x18\x16 \x01(\tR\tthresholdB\t\n" +
+	"\tthreshold\x18\x16 \x01(\tR\tthreshold\x12%\n" +
+	"\x0edischarge_note\x18\x17 \x01(\tR\rdischargeNoteB\t\n" +
 	"\a_latestB\x10\n" +
 	"\x0e_discharge_p95B\b\n" +
 	"\x06_closeB\x05\n" +

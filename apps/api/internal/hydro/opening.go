@@ -95,8 +95,18 @@ func CompanyOpening(plants []*ntxv1.Plant) string {
 
 // Threshold names the figure the High discharge rule compares this plant against.
 func Threshold(p95 float64) string {
-	return fmt.Sprintf("High discharge for this plant is above %s m³/s, its ten-year 95th percentile.",
+	return fmt.Sprintf("High discharge for this plant is above %s m³/s modelled, its ten-year 95th percentile.",
 		strconv.FormatFloat(p95, 'f', 1, 64))
+}
+
+// GridMissNote stands where a discharge figure would, for a plant GridMisses turns down.
+const GridMissNote = "not usable: the model grid misses this river"
+
+// GridMissReason stands in Threshold's place and shows the test that failed.
+func GridMissReason(p95, mw float64) string {
+	return fmt.Sprintf("Modelled discharge here is %s. Its ten-year 95th percentile, %s m³/s, "+
+		"could not make %s MW even with a 1,000 m drop.",
+		GridMissNote, strconv.FormatFloat(p95, 'f', 1, 64), strconv.FormatFloat(mw, 'f', -1, 64))
 }
 
 func basinOf(plants []*ntxv1.Plant, river string) string {

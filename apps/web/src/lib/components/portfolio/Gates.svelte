@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	import { GateKind, type Gate } from '#lib/gen/ntx/v1/portfolio_pb.js';
+	import ActionForm from './ActionForm.svelte';
+	import { GateDirection, GateKind, type Gate } from '#lib/gen/ntx/v1/portfolio_pb.js';
 	import { byVerdict, directions, figure, isEvent, metrics, verdictOf } from './gates.js';
 
 	// One holding's gates with their verdicts, a remove per row and the entry form.
 	let { symbol, gates }: { symbol: string; gates: Gate[] } = $props();
 
-	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
+	const field = 'h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm';
 	const button = 'h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent';
 	const today = new Date().toISOString().slice(0, 10);
 
@@ -51,7 +51,7 @@
 				<td class="py-1 text-right whitespace-nowrap max-sm:ml-auto">
 					{#if isEvent(g)}
 						<!-- Ticking keeps the words and stamps today (spec: "ticked at each review"). -->
-						<form method="POST" action="?/gate" use:enhance class="inline">
+						<ActionForm action="?/gate" class="inline">
 							<input type="hidden" name="id" value={g.id} />
 							<input type="hidden" name="symbol" value={symbol} />
 							<input type="hidden" name="kind" value={GateKind.EVENT} />
@@ -62,16 +62,16 @@
 								class="mr-2 text-xs text-muted-foreground underline underline-offset-2 max-sm:py-1"
 								>Tick today</button
 							>
-						</form>
+						</ActionForm>
 					{/if}
-					<form method="POST" action="?/deleteGate" use:enhance class="inline">
+					<ActionForm action="?/deleteGate" class="inline">
 						<input type="hidden" name="id" value={g.id} />
 						<button
 							type="submit"
 							class="text-xs text-muted-foreground underline underline-offset-2 max-sm:py-1"
 							>Remove</button
 						>
-					</form>
+					</ActionForm>
 				</td>
 			</tr>
 		{:else}
@@ -79,41 +79,42 @@
 		{/each}
 	</tbody>
 </table>
-<form
-	method="POST"
-	action="?/gate"
-	use:enhance
-	class="mt-3 flex flex-wrap items-center gap-2 text-sm"
->
+<ActionForm action="?/gate" class="mt-3 flex flex-wrap items-center gap-2 text-sm">
 	<input type="hidden" name="symbol" value={symbol} />
 	<select name="kind" bind:value={kind} class={field} aria-label="Gate kind">
 		<option value={GateKind.METRIC}>Metric</option>
 		<option value={GateKind.EVENT}>Event</option>
 	</select>
 	{#if kind === GateKind.METRIC}
+		<span>Warn me when</span>
 		<select name="metric" class={field} aria-label="Metric">
 			{#each metrics as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
 		</select>
 		<select name="direction" class={field} aria-label="Direction">
-			{#each directions as d (d.value)}<option value={d.value}>{d.label}</option>{/each}
+			{#each directions as d (d.value)}<option
+					value={d.value}
+					selected={d.value === GateDirection.BELOW}>{d.label}</option
+				>{/each}
 		</select>
 		<input
 			type="number"
 			name="threshold"
 			step="any"
 			aria-label="Threshold"
-			placeholder="threshold"
+			placeholder="number"
 			class="{field} w-28"
 		/>
+		<span>for</span>
 		<input
 			type="number"
 			name="periods"
 			min="1"
 			step="1"
 			defaultValue="1"
-			aria-label="Consecutive periods"
-			class="{field} w-20"
+			aria-label="Periods in a row"
+			class="{field} w-16"
 		/>
+		<span>periods in a row</span>
 	{:else}
 		<input
 			type="text"
@@ -132,4 +133,4 @@
 		/>
 	{/if}
 	<button type="submit" class={button}>Write</button>
-</form>
+</ActionForm>

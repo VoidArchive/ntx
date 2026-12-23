@@ -4,12 +4,21 @@
 	import { PlantState } from '#lib/gen/ntx/v1/hydro_pb.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { tick } from 'svelte';
 	import { SvelteMap, SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	import HydroMap from '#lib/components/hydro/HydroMap.svelte';
 	import PlantCard from '#lib/components/hydro/PlantCard.svelte';
 	import StateMark from '#lib/components/hydro/StateMark.svelte';
 	import { basis, differs, usualDates } from '#lib/as-of.js';
-	import { STATE, STATES, STATUS_LABEL, num, stateFromKey } from '#lib/hydro.js';
+	import {
+		STATE,
+		STATES,
+		STATUS_LABEL,
+		dayText,
+		discharge,
+		num,
+		stateFromKey
+	} from '#lib/hydro.js';
 
 	let { data }: { data: PageData } = $props();
 
@@ -26,7 +35,7 @@
 	const columns: { key: SortKey; label: string; desc: boolean }[] = [
 		{ key: 'basin', label: 'Basin', desc: false },
 		{ key: 'mw', label: 'MW', desc: true },
-		{ key: 'state', label: 'State', desc: true },
+		{ key: 'state', label: 'River today', desc: true },
 		{ key: 'pe', label: 'PE', desc: false }
 	];
 
@@ -102,9 +111,38 @@
 		return () => clearTimeout(t);
 	});
 
+	// The list row the open card came from; closing the card goes back to it.
+	let fromRow = $state<bigint | undefined>();
+	// On a phone that row holds the card, until "Show on map" moves it under the map.
+	let inRow = $state(false);
+
 	function select(p: Plant | undefined) {
+		inRow = false;
+		fromRow = undefined;
 		setParams({ plant: p ? String(p.id) : '' });
-		if (p) document.getElementById('hydro-map')?.scrollIntoView({ block: 'nearest' });
+	}
+	function openRow(p: Plant, here: boolean) {
+		if (selected?.id === p.id && inRow === here) return closeCard();
+		select(p);
+		fromRow = p.id;
+		inRow = here;
+	}
+	async function showOnMap() {
+		inRow = false;
+		await tick();
+		document.getElementById('hydro-map')?.scrollIntoView({ block: 'start' });
+	}
+	async function closeCard() {
+		const row = fromRow;
+		select(undefined);
+		if (row === undefined) return;
+		await tick();
+		// The row is in the phone list and in the table; focus the one on screen.
+		const el = [...document.querySelectorAll<HTMLElement>(`[data-plant="${row}"]`)].find(
+			(e) => e.offsetParent
+		);
+		el?.focus({ preventScroll: true });
+		el?.scrollIntoView({ block: 'nearest' });
 	}
 
 	const open = new SvelteSet<bigint>();
@@ -122,6 +160,21 @@
 		const days = new Set(data.plants.map((p) => p.latest?.day).filter(Boolean));
 		return days.size === 1 ? [...days][0] : '';
 	});
+	// The filters answered in words. No match is an answer too, not a count of zero.
+	let answer = $derived.by(() => {
+		if (rows.length) return `${rows.length} of ${data.plants.length} plants.`;
+		const plant =
+			(statusFilter === 'operating' ? 'operating plant' : 'plant') +
+			(statusFilter === 'under_construction' ? ' under construction' : '') +
+			(basinFilter ? ` in ${basinFilter}` : '');
+		if (stateFilter === undefined) return `No ${plant} is on this list.`;
+		const day = readingDay ? `on ${dayText(readingDay)}` : 'in the latest reading';
+		if (stateFilter === PlantState.HEAVY_RAIN)
+			return `No ${plant} had 50 mm of rain or more ${day}.`;
+		if (stateFilter === PlantState.HIGH_DISCHARGE)
+			return `No ${plant} is above its high-discharge line ${day}.`;
+		return `No ${plant} is ${STATE[stateFilter].label} ${day}.`;
+	});
 	// Likewise the close and the filing behind PE: said once above the list, then only where a row differs.
 	let common = $derived(usualDates(data.plants));
 	const exception = (p: Plant) => differs(p, common, p.pe !== undefined);
@@ -135,7 +188,7 @@
 </svelte:head>
 
 {#snippet card(p: Plant, pinned: boolean)}
-	<PlantCard plant={p} readings={readings.get(p.id)} {pinned} onClose={() => select(undefined)} />
+	<PlantCard plant={p} readings={readings.get(p.id)} {pinned} onClose={closeCard} />
 {/snippet}
 
 <div class="mx-auto min-h-screen max-w-7xl px-4 py-6">
@@ -164,6 +217,41 @@
 				</li>
 			{/each}
 		</ul>
+		<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+			<label class="flex items-center gap-1">
+				Status
+				<select
+					value={statusFilter}
+					onchange={(e) => setParams({ status: e.currentTarget.value })}
+					class="h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm"
+				>
+					<option value="">any</option>
+					<option value="operating">operating</option>
+					<option value="under_construction">under construction</option>
+				</select>
+			</label>
+			<label class="flex items-center gap-1">
+				River today
+				<select
+					value={stateFilter === undefined ? '' : STATE[stateFilter].key}
+					onchange={(e) => setParams({ state: e.currentTarget.value })}
+					class="h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm"
+				>
+					<option value="">any</option>
+					{#each STATES as s (s)}
+						<option value={STATE[s].key}>{STATE[s].label}</option>
+					{/each}
+				</select>
+			</label>
+			{#if hasFilters}
+				<button
+					onclick={() => goto('?', { replace: true, shallow: true })}
+					class="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+					>Clear</button
+				>
+			{/if}
+		</div>
+		{#if hasFilters}<p class="mt-3 text-sm" aria-live="polite">{answer}</p>{/if}
 	</header>
 
 	<div class="mt-6 flex flex-col gap-6">
@@ -173,15 +261,17 @@
 				plants={data.plants}
 				basins={data.basins}
 				{basinFilter}
+				shown={hasFilters ? new Set(rows.map((p) => p.id)) : undefined}
 				{selected}
 				{hovered}
 				onBasin={(name) => setParams({ basin: name })}
 				onHover={(p) => (hovered = p)}
-				onSelect={select}
+				onSelect={(p) => (p ? select(p) : closeCard())}
+				cardBelow={!inRow}
 				{card}
 			/>
 			<p class="mt-2 hidden text-sm text-muted-foreground lg:block">
-				Hover a dot for the plant and its weather; click it, or a plant in the list, to keep the
+				Hover a dot for the plant and its weather. Click it, or a plant in the list, to keep the
 				card open. Click a river to filter the list by its basin.
 			</p>
 			<p class="mt-2 text-sm text-muted-foreground lg:hidden">
@@ -193,54 +283,24 @@
 		<!-- 3. Plant list: the keyboard surface. -->
 		<section class="card-report" aria-label="Plants">
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-				<label class="flex items-center gap-1">
-					Status
-					<select
-						value={statusFilter}
-						onchange={(e) => setParams({ status: e.currentTarget.value })}
-						class="h-8 rounded-md border border-input bg-background px-2 text-sm"
-					>
-						<option value="">any</option>
-						<option value="operating">operating</option>
-						<option value="under_construction">under construction</option>
-					</select>
-				</label>
-				<label class="flex items-center gap-1">
-					State
-					<select
-						value={stateFilter === undefined ? '' : STATE[stateFilter].key}
-						onchange={(e) => setParams({ state: e.currentTarget.value })}
-						class="h-8 rounded-md border border-input bg-background px-2 text-sm"
-					>
-						<option value="">any</option>
-						{#each STATES as s (s)}
-							<option value={STATE[s].key}>{STATE[s].label}</option>
-						{/each}
-					</select>
-				</label>
 				<label class="flex items-center gap-1 lg:hidden">
 					Sort
 					<select
 						value={sortCol.key}
 						onchange={(e) =>
 							sortBy(columns.find((c) => c.key === e.currentTarget.value) ?? columns[0])}
-						class="h-8 rounded-md border border-input bg-background px-2 text-sm"
+						class="h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm"
 					>
 						{#each columns as col (col.key)}
 							<option value={col.key}>{col.label}</option>
 						{/each}
 					</select>
 				</label>
-				{#if hasFilters}
-					<button
-						onclick={() => goto('?', { replace: true, shallow: true })}
-						class="text-muted-foreground underline underline-offset-2 hover:text-foreground"
-						>Clear</button
+				{#if rows.length}
+					<span class="text-xs text-muted-foreground tabular-nums"
+						>{rows.length} of {data.plants.length} plants</span
 					>
 				{/if}
-				<span class="text-xs text-muted-foreground tabular-nums"
-					>{rows.length} of {data.plants.length} plants</span
-				>
 			</div>
 
 			<p class="mt-3 text-xs text-muted-foreground tabular-nums">
@@ -264,8 +324,9 @@
 					{/if}
 					<li class="border-b border-border/50">
 						<button
-							onclick={() => select(selected?.id === p.id ? undefined : p)}
-							aria-pressed={selected?.id === p.id}
+							onclick={() => openRow(p, true)}
+							data-plant={p.id}
+							aria-expanded={selected?.id === p.id && inRow}
 							class="-mx-2 flex w-[calc(100%+1rem)] items-start justify-between gap-3 rounded px-2 py-2.5 text-left {selected?.id ===
 							p.id
 								? 'bg-muted/50'
@@ -273,7 +334,8 @@
 						>
 							<span class="min-w-0">
 								<span class="block font-medium">
-									{p.plant}{#if p.status !== 'operating'}
+									{p.plant}
+									{#if p.status !== 'operating'}
 										<span class="text-xs font-normal text-muted-foreground">
 											({STATUS_LABEL[p.status]})</span
 										>{/if}
@@ -286,7 +348,7 @@
 									<StateMark state={p.state} stale={p.stale} />
 									{#if p.latest}
 										<span class="text-muted-foreground">
-											· {num(p.latest.rainMm)} mm · {num(p.latest.dischargeM3s)} m³/s</span
+											· {num(p.latest.rainMm)} mm · {discharge(p, p.latest.dischargeM3s)}</span
 										>
 									{:else}
 										<span class="text-muted-foreground">· not recorded</span>
@@ -301,10 +363,21 @@
 								PE {p.pe === undefined ? '—' : `${num(p.pe)}x`} · {p.rating || '—'}
 							</span>
 						</button>
+						{#if inRow && selected?.id === p.id}
+							<div class="pb-3">
+								<PlantCard
+									plant={p}
+									readings={readings.get(p.id)}
+									pinned
+									onClose={closeCard}
+									onShowOnMap={showOnMap}
+								/>
+							</div>
+						{/if}
 					</li>
 				{:else}
 					<li class="py-12 text-center text-muted-foreground">
-						No plant matches.
+						{answer}
 						<button onclick={() => goto('?', { replace: true, shallow: true })} class="underline"
 							>Clear filters</button
 						>
@@ -337,7 +410,7 @@
 										class="hover:text-foreground {col.key === sortCol.key ? 'text-foreground' : ''}"
 									>
 										{col.key === 'state'
-											? `State${readingDay ? ` on ${readingDay}` : ''}`
+											? `River today${readingDay ? ` (${dayText(readingDay)})` : ''}`
 											: col.label}{#if col.key === sortCol.key}
 											<span aria-hidden="true">{sortDesc ? ' ▼' : ' ▲'}</span>{/if}
 									</button>
@@ -396,7 +469,11 @@
 									>
 									<!-- The name is the way to the map: it pins the plant and scrolls to it. -->
 									<button
-										onclick={() => select(selected?.id === p.id ? undefined : p)}
+										onclick={() => {
+											openRow(p, false);
+											document.getElementById('hydro-map')?.scrollIntoView({ block: 'nearest' });
+										}}
+										data-plant={p.id}
 										aria-pressed={selected?.id === p.id}
 										title={p.plant}
 										class="inline-block max-w-40 truncate align-bottom hover:underline"
@@ -419,11 +496,14 @@
 								<td class="py-1.5">{p.basin}</td>
 								<td class="py-1.5 text-right">{num(p.mw, 2)}</td>
 								<!-- State, then the day's figures; the day only when it is not the shared one. -->
-								<td class="py-1.5">
+								<td class="py-1.5 {p.dischargeNote ? 'whitespace-normal' : ''}">
 									<StateMark state={p.state} stale={p.stale} />
 									{#if p.latest}
 										<span class="text-xs text-muted-foreground">
-											· {num(p.latest.rainMm)} mm · {num(p.latest.dischargeM3s)} m³/s{#if p.latest.day !== readingDay}
+											· {num(p.latest.rainMm)} mm · {discharge(
+												p,
+												p.latest.dischargeM3s
+											)}{#if p.latest.day !== readingDay}
 												· {p.latest.day}{/if}
 										</span>
 									{:else}
@@ -460,9 +540,9 @@
 														<th class="text-left font-normal">Day</th>
 														<th class="text-right font-normal">Rain, mm</th>
 														<th class="text-left font-normal">Source</th>
-														<th class="text-right font-normal">Discharge, m³/s</th>
+														<th class="text-right font-normal">Modelled discharge, m³/s</th>
 														<th class="text-left font-normal">Source</th>
-														<th class="text-left font-normal">State</th>
+														<th class="text-left font-normal">River</th>
 													</tr>
 												</thead>
 												<tbody>
@@ -472,9 +552,12 @@
 															<td class="text-right">{num(r.rainMm)}</td>
 															<td class="text-muted-foreground">{r.rainSource || 'not recorded'}</td
 															>
-															<td class="text-right">{num(r.dischargeM3s)}</td>
+															<td class="text-right"
+																>{p.dischargeNote ? 'not usable' : num(r.dischargeM3s)}</td
+															>
 															<td class="text-muted-foreground"
-																>{r.dischargeSource || 'not recorded'}</td
+																>{r.dischargeSource ||
+																	(p.dischargeNote ? 'see below' : 'not recorded')}</td
 															>
 															<td><StateMark state={r.state} /></td>
 														</tr>
@@ -491,7 +574,7 @@
 						{:else}
 							<tr>
 								<td colspan="11" class="py-12 text-center text-muted-foreground">
-									No plant matches.
+									{answer}
 									<button
 										onclick={() => goto('?', { replace: true, shallow: true })}
 										class="underline">Clear filters</button

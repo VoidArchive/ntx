@@ -224,8 +224,7 @@ func TestOwnerReadsWeightsWithFundsInTheDenominator(t *testing.T) {
 		t.Errorf("close day %q, fund sector %q", men.GetCloseDay(), fund.GetSector())
 	}
 	if m.GetOpening() != "Rs 1.47 lakh across 1 position and 1 fund, at the 2026-10-16 close. "+
-		"Over cap: MEN 64.9% of the 25% hard cap, Hydropower 64.9% of the 40% sector cap."+
-		" Order sheet for Kartik: Rs 12,000; no index close recorded, so the budget stands." {
+		"Over cap: MEN 64.9% of the 25% hard cap, Hydropower 64.9% of the 40% sector cap." {
 		t.Errorf("opening = %q", m.GetOpening())
 	}
 }
@@ -241,8 +240,7 @@ func TestDeletingAHoldingDropsItsRows(t *testing.T) {
 	must(t, err)
 	if len(res.Msg.GetHoldings()) != 1 ||
 		res.Msg.GetOpening() != "Rs 95,731 across 1 position, at the 2026-10-16 close. "+
-			"Over cap: MEN 100.0% of the 25% hard cap, Hydropower 100.0% of the 40% sector cap."+
-			" Order sheet for Kartik: Rs 12,000; no index close recorded, so the budget stands." {
+			"Over cap: MEN 100.0% of the 25% hard cap, Hydropower 100.0% of the 40% sector cap." {
 		t.Errorf("after delete: %d holdings, opening %q", len(res.Msg.GetHoldings()), res.Msg.GetOpening())
 	}
 	// Re-adding the symbol starts from nothing: its transactions went with it.
@@ -401,8 +399,7 @@ func TestGatesAndCapsOnTheBook(t *testing.T) {
 	})
 	if m.GetOpening() != "Rs 1.54 lakh across 2 positions and 1 fund, at the 2026-10-16 close. "+
 		"1 gate triggered: MEN Weight above 20%. 1 gate needs data. "+
-		"Over cap: MEN 62.0% of the 25% hard cap, Hydropower 66.5% of the 40% sector cap, Gandaki basin: MEN and SAHAS."+
-		" Order sheet for Kartik: Rs 12,000; no index close recorded, so the budget stands." {
+		"Over cap: MEN 62.0% of the 25% hard cap, Hydropower 66.5% of the 40% sector cap, Gandaki basin: MEN and SAHAS." {
 		t.Errorf("opening = %q", m.GetOpening())
 	}
 	if m.GetRules().GetSoftCapPercent() != 20 || m.GetRules().GetMaxPositions() != 8 ||
@@ -440,8 +437,7 @@ func TestOverTheSoftCapReadsWatch(t *testing.T) {
 		"One hydro per basin: holds, no basin held twice",
 	})
 	if res.Msg.GetOpening() != "Rs 4.49 lakh across 1 position and 1 fund, at the 2026-10-16 close. "+
-		"Over cap: MEN 21.3% of the 20% soft cap, Mutual Fund 78.7% of the 40% sector cap."+
-		" Order sheet for Kartik: Rs 12,000; no index close recorded, so the budget stands." {
+		"Over cap: MEN 21.3% of the 20% soft cap, Mutual Fund 78.7% of the 40% sector cap." {
 		t.Errorf("opening = %q", res.Msg.GetOpening())
 	}
 }
@@ -574,7 +570,7 @@ func TestOrderSheetAndCalendarOnTheBook(t *testing.T) {
 	}
 	want := "Order sheet for Kartik: Rs 24,000, 2x the Rs 12,000 budget with the index at 2050.00 on 2026-11-01, " +
 		"in the bottom quarter of its 52-week closes, 2000.00 to 3000.00."
-	if sh.GetOpening() != want || !strings.HasSuffix(res.Msg.GetOpening(), want) {
+	if sh.GetOpening() != want || strings.Contains(res.Msg.GetOpening(), "Order sheet") {
 		t.Errorf("sheet opening %q\nlede %q", sh.GetOpening(), res.Msg.GetOpening())
 	}
 	var days []string
