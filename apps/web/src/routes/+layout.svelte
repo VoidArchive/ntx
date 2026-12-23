@@ -94,7 +94,7 @@
 					</a>
 				</div>
 
-				<p class="text-xs text-muted-foreground/60">
+				<p class="text-xs text-muted-foreground">
 					Built by <a
 						target="_blank"
 						href="https://anishshrestha.com"

@@ -47,6 +47,17 @@ func TestNabilOwnership(t *testing.T) {
 			},
 		},
 		{
+			"share count changed, share did not",
+			[]sqlc.OwnershipHistory{
+				observation("2026-11-04", 51, 49),
+				observation("2026-12-21", 51.001, 48.999),
+			},
+			[]string{
+				"Promoters hold 51.00% and the public 49.00%.",
+				"The promoter share was unchanged at 51.00% on 2026-12-21.",
+			},
+		},
+		{
 			"single",
 			[]sqlc.OwnershipHistory{observation("2026-11-01", 51, 49)},
 			[]string{

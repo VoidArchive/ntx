@@ -40,8 +40,8 @@
 				<thead>
 					<tr class="border-b border-border text-left text-xs text-muted-foreground">
 						<th class="pb-2 font-medium"> Period </th>
-						<th class="pb-2 text-right font-medium">EPS</th>
-						<th class="pb-2 text-right font-medium">P/E</th>
+						<th class="pb-2 text-right font-medium">EPS, as filed</th>
+						<th class="pb-2 text-right font-medium">P/E, as filed</th>
 						<th class="pb-2 text-right font-medium">Book Value</th>
 						<th class="pb-2 text-right font-medium">Net Profit</th>
 						{#if provenance}
@@ -57,7 +57,9 @@
 								{f.period}
 							</td>
 							<td class="py-2.5 text-right tabular-nums">{fmt(f.eps)}</td>
-							<td class="py-2.5 text-right tabular-nums">{fmt(f.peRatio)}</td>
+							<td class="py-2.5 text-right tabular-nums"
+								>{f.peRatio && f.peRatio > 0 ? fmt(f.peRatio) : '—'}</td
+							>
 							<td class="py-2.5 text-right tabular-nums">{fmt(f.bookValue)}</td>
 							<td class="py-2.5 text-right tabular-nums"
 								>{f.profitAmount ? formatLarge(f.profitAmount, 1) : '—'}</td

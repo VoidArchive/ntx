@@ -29,6 +29,10 @@ export const GET: RequestHandler = async () => {
 				"The quarter of npl_percent and car_percent, which can trail ratio_period. Both are Nepal Rastra Bank's provisional figures for banks, finance companies and microfinance; the published date and source are in the full record at company_url.",
 			npl_percent: 'Non-performing loans over total loans.',
 			car_percent: 'Capital ratio: total capital fund over risk-weighted assets.',
+			change_percent:
+				'close_rs against the previous close. Null when close_date is older than most companies share, or on an ex-date.',
+			rating_cap_reason:
+				'Why a lender at an NPL of 5% or more has a lower letter than its checks alone would give. Null otherwise.',
 			rating: 'A to D from the share of published checks that hold. Not a recommendation.',
 			company_url: 'Append .json or .md for the full record with filing URLs.',
 			null: 'Not recorded, or not defined, such as pe when EPS is not positive.'
@@ -53,6 +57,7 @@ export const GET: RequestHandler = async () => {
 			turnover_rs: r.turnover ?? null,
 			rating: r.rating || null,
 			rating_coverage: r.ratingCoverage || null,
+			rating_cap_reason: r.ratingCapReason || null,
 			company_url: companyUrl(r.symbol)
 		}))
 	};

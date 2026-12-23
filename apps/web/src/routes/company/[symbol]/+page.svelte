@@ -48,10 +48,6 @@
 		story?.filedAt ? Math.floor((Date.now() - Date.parse(story.filedAt)) / 86_400_000) : undefined
 	);
 	let allChecks = $derived(story?.checks ?? []);
-	// Listed shares when NEPSE publishes them, else paid-up capital over the Rs 100 par.
-	let shares = $derived(
-		Number(company?.listedShares ?? 0) || (fundamentalsHistory[0]?.paidUpCapital ?? 0) / 100
-	);
 	let holds = $derived(allChecks.filter((c) => c.verdict === 'holds'));
 	let watch = $derived(allChecks.filter((c) => c.verdict === 'watch'));
 	let pending = $derived(allChecks.filter((c) => c.verdict === 'needs more history'));
@@ -65,7 +61,12 @@
 	const strip = (ratio: string) => story?.strips.find((x) => x.ratio === ratio);
 	let peCheck = $derived(allChecks.find((c) => c.name === 'PE against its own history'));
 	let pbCheck = $derived(allChecks.find((c) => c.name === 'PB against the sector'));
-	const RATIO: Record<string, string> = { pe: 'PE', pb: 'PB', eps: 'EPS', yield: 'Dividend yield' };
+	const RATIO: Record<string, string> = {
+		pe: 'PE',
+		pb: 'PB',
+		eps: 'EPS, annualized',
+		yield: 'Dividend yield'
+	};
 	function ratioFmt(ratio: string, v: number): string {
 		const n = v.toLocaleString('en-NP', { maximumFractionDigits: 2 });
 		return ratio === 'eps' ? `Rs ${n}` : ratio === 'yield' ? `${n}%` : `${n}x`;
@@ -81,6 +82,9 @@
 	function axis(id: AxisId): Check[] {
 		return checksFor(allChecks, id);
 	}
+
+	// The API words a rule as the case that holds, so one on watch needs saying so.
+	const ruleText = (c: Check) => (c.verdict === 'watch' ? `Not met: ${c.rule}` : c.rule);
 
 	const VERDICT: Record<string, string> = {
 		holds: 'Holds',
@@ -151,7 +155,7 @@
 						<span class="font-medium">{check.name}</span>
 						<span class="text-muted-foreground"> · {VERDICT[check.verdict]}</span>
 						{#if check.verdict !== 'needs more history'}
-							<span class="block text-xs text-muted-foreground">{check.rule}</span>
+							<span class="block text-xs text-muted-foreground">{ruleText(check)}</span>
 						{/if}
 					</span>
 				</li>
@@ -178,7 +182,7 @@
 
 {#if company}
 	<div class="mx-auto max-w-7xl px-4 py-6">
-		<StoryOpening {company} {story} prices={priceHistory} {shares} />
+		<StoryOpening {company} {story} prices={priceHistory} />
 
 		<!-- Overview: the sentences, the lists, the snowflake -->
 		<section id="overview" class="mt-6 card-report">
@@ -196,7 +200,8 @@
 					<h3
 						class="mt-7 font-sans text-xs font-semibold tracking-wider text-muted-foreground uppercase"
 					>
-						Holds
+						Holds: {holds.length}
+						{holds.length === 1 ? 'rule' : 'rules'} met
 					</h3>
 					{#if holds.length > 0}
 						<ul class="mt-2 space-y-2">
@@ -214,14 +219,15 @@
 					<h3
 						class="mt-6 font-sans text-xs font-semibold tracking-wider text-muted-foreground uppercase"
 					>
-						Watch
+						Watch: {watch.length}
+						{watch.length === 1 ? 'rule' : 'rules'} not met
 					</h3>
 					{#if watch.length > 0}
 						<ul class="mt-2 space-y-2">
 							{#each watch as check (check.name)}
 								<li class="flex gap-2.5">
 									{@render icon(check.verdict)}
-									<span>{check.rule}</span>
+									<span>{ruleText(check)}</span>
 								</li>
 							{/each}
 						</ul>

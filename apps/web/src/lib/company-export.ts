@@ -104,7 +104,8 @@ export function buildCompanyExport(
 					letter: story.rating.letter || null,
 					checks_holding: story.rating.holds,
 					checks_evaluated: story.rating.evaluated,
-					checks_total: story.rating.total
+					checks_total: story.rating.total,
+					cap_reason: story.rating.capReason || null
 				}
 			: null,
 		claims: story.claims.map((c) => ({
@@ -279,7 +280,7 @@ ${d.notice}
 			? `Rs ${num(close.price_rs)} on ${close.date} (${close.date_bikram_sambat} BS), change ${withUnit(close.change_percent, '%')} on the previous close, source URL ${MISSING}`
 			: MISSING
 	}
-- Rating: ${rating ? `${rating.letter ?? 'unrated'}, ${verdicts}, ${rating.checks_evaluated} evaluated. A summary of the checks below, not a recommendation.` : MISSING}
+- Rating: ${rating ? `${rating.letter ?? 'unrated'}, ${verdicts}, ${rating.checks_evaluated} evaluated.${rating.cap_reason ? ` ${rating.cap_reason}` : ''} A summary of the checks below, not a recommendation.` : MISSING}
 
 ## What the filings say
 

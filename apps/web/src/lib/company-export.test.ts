@@ -71,6 +71,17 @@ describe('buildCompanyExport', () => {
 		expect(data.claims[1].source_url).toBe('not recorded');
 	});
 
+	it('carries the reason a letter was capped, and null without one', () => {
+		expect(data.rating?.cap_reason).toBeNull();
+		const capReason = 'Held at C: NPL 6.49%, Q4 2082/83, is at or above 5%.';
+		const capped = create(GetCompanyStoryResponseSchema, {
+			rating: { letter: 'C', holds: 9, evaluated: 11, total: 11, capReason }
+		});
+		const d = buildCompanyExport(company, history, capped, rows);
+		expect(d.rating?.cap_reason).toBe(capReason);
+		expect(toMarkdown(d)).toContain(`11 evaluated. ${capReason} A summary`);
+	});
+
 	it('falls back to "not recorded" for the PE period without the screener', () => {
 		expect(buildCompanyExport(company, history, story, []).ratios[0].period).toBe('not recorded');
 	});

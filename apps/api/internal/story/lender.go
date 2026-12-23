@@ -1,6 +1,7 @@
 package story
 
 import (
+	"fmt"
 	"strings"
 
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
@@ -63,6 +64,15 @@ func nonPerformingLoans(in Input) string {
 		return NeedsHistory
 	}
 	return Holds
+}
+
+// CapReason says why a lender's letter is lower than its checks alone would give; "" when
+// the NPL cap changed nothing, as for a letter that was C or D anyway (ADR 0007).
+func CapReason(r Rating, npl float64, period string) string {
+	if npl < nplCeiling || r.Letter == r.letter(false) {
+		return ""
+	}
+	return fmt.Sprintf("Held at %s: NPL %.2f%%, %s, is at or above %d%%.", r.Letter, npl, period, nplCeiling)
 }
 
 // lenderHealth is a company's newest NRB row against the listed lenders of its sector at

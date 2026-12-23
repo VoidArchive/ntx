@@ -92,6 +92,7 @@ func Checks(s Story, in Input) []Check {
 type Rating struct {
 	Letter                  string // "" when fewer than minEvaluated checks evaluate
 	Holds, Evaluated, Total int32
+	CapReason               string // "" unless the NPL cap lowered the letter
 }
 
 const minEvaluated = 4
@@ -114,8 +115,13 @@ func rating(checks []Check) Rating {
 			r.Holds++
 		}
 	}
+	r.Letter = r.letter(badLoans)
+	return r
+}
+
+func (r Rating) letter(badLoans bool) string {
 	if r.Evaluated < minEvaluated {
-		return r
+		return ""
 	}
 	for _, g := range letterFloors {
 		// No other strength makes up for bad loans (ADR 0007).
@@ -127,12 +133,10 @@ func rating(checks []Check) Rating {
 			continue
 		}
 		if int(r.Holds)*100 >= g.floor*int(r.Total) {
-			r.Letter = g.letter
-			return r
+			return g.letter
 		}
 	}
-	r.Letter = "D"
-	return r
+	return "D"
 }
 
 func verdictOf(ok bool) string {

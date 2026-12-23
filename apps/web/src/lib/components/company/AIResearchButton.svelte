@@ -34,7 +34,7 @@
 			)
 			.join('\n');
 		const checks = (story?.checks ?? [])
-			.map((c) => `- ${c.name}: ${c.verdict} (${c.rule})`)
+			.map((c) => `- ${c.name}: ${c.verdict} (rule: ${c.rule})`)
 			.join('\n');
 
 		return `You are helping research ${company.name} (${company.symbol}), listed on the Nepal Stock Exchange (NEPSE).

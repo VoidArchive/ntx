@@ -42,7 +42,7 @@ func ownership(obs []Observation) []Claim {
 	out := []Claim{
 		claim(fmt.Sprintf("Promoters hold %.2f%% and the public %.2f%%.", *cur.Promoter, *cur.Public), *cur.Promoter),
 	}
-	// Rows are changes, so the row before the newest is the split it moved from.
+	// Rows are changes, so the row before the newest is the holding it moved from.
 	if len(obs) == 1 {
 		return append(
 			out,
@@ -53,8 +53,15 @@ func ownership(obs []Observation) []Claim {
 	if prev.Promoter == nil {
 		return out
 	}
+	// A row is also stored when only the share counts moved, as after a bonus issue.
+	was, now := fmt.Sprintf("%.2f%%", *prev.Promoter), fmt.Sprintf("%.2f%%", *cur.Promoter)
+	if was == now {
+		return append(out, claim(
+			fmt.Sprintf("The promoter share was unchanged at %s on %s.", now, cur.AsOf), *cur.Promoter,
+		))
+	}
 	return append(out, claim(
-		fmt.Sprintf("The promoter share moved from %.2f%% to %.2f%% on %s.", *prev.Promoter, *cur.Promoter, cur.AsOf),
+		fmt.Sprintf("The promoter share moved from %s to %s on %s.", was, now, cur.AsOf),
 		*prev.Promoter,
 	))
 }

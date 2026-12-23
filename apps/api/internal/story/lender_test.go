@@ -76,19 +76,31 @@ func TestBadLoansCapTheLetter(t *testing.T) {
 		others int // of ten other checks, how many hold
 		npl    string
 		want   string
+		capped bool
 	}{
-		{10, Holds, "A"},
-		{10, Watch, "C"},
-		{7, Watch, "C"},
-		{3, Watch, "D"},
-		{10, NeedsHistory, "B"},
+		{10, Holds, "A", false},
+		{10, Watch, "C", true},
+		{7, Watch, "C", true},
+		{3, Watch, "D", false},
+		{5, Watch, "C", false},
+		{10, NeedsHistory, "B", false},
 	} {
 		checks := []Check{{Name: nplCheck, Verdict: tc.npl}}
 		for i := range 10 {
 			checks = append(checks, Check{Verdict: verdictOf(i < tc.others)})
 		}
-		if got := rating(checks).Letter; got != tc.want {
-			t.Errorf("%d others hold, npl %s: got %q, want %q", tc.others, tc.npl, got, tc.want)
+		r := rating(checks)
+		if r.Letter != tc.want {
+			t.Errorf("%d others hold, npl %s: got %q, want %q", tc.others, tc.npl, r.Letter, tc.want)
+		}
+		// 5 of 11 is a C and 3 of 11 a D with or without the cap, so neither has a reason.
+		reason := ""
+		if tc.capped {
+			reason = "Held at C: NPL 6.49%, Q4 2082/83, is at or above 5%."
+		}
+		npl := map[string]float64{Watch: 6.49}[tc.npl]
+		if got := CapReason(r, npl, "Q4 2082/83"); got != reason {
+			t.Errorf("%d others hold, npl %s: reason %q, want %q", tc.others, tc.npl, got, reason)
 		}
 	}
 }

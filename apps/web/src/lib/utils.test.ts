@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { at, pricesWithin, yearChange } from './utils.js';
+import { at, formatLarge, pricesWithin, yearChange } from './utils.js';
 
 describe('at', () => {
 	// A bank sector: PE from 11.65 to 111.48 with the median at 18.52.
@@ -67,5 +67,13 @@ describe('yearChange', () => {
 	it('gives nothing when the history starts well inside the year', () => {
 		expect(yearChange(closes(['2026-12-23', 555], ['2026-03-01', 500]))).toBeUndefined();
 		expect(yearChange([])).toBeUndefined();
+	});
+});
+
+describe('formatLarge', () => {
+	it('gives a loss the unit its size has', () => {
+		expect(formatLarge(-15_399_249, 1)).toBe('-1.5 Cr');
+		expect(formatLarge(15_399_249, 1)).toBe('1.5 Cr');
+		expect(formatLarge(-1_500_000_000)).toBe('-1.50 Arba');
 	});
 });

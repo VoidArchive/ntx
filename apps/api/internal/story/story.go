@@ -137,6 +137,9 @@ func Build(in Input) Story {
 	s.Claims = append(s.Claims, funds(in.Funds)...)
 	s.Checks = Checks(s, in)
 	s.Rating = rating(s.Checks)
+	if own := ownMetric(in.LenderMetrics, in.Company.ID); own != nil {
+		s.Rating.CapReason = CapReason(s.Rating, own.NplPercent, own.Quarter+" "+own.FiscalYear)
+	}
 	return s
 }
 

@@ -10,6 +10,8 @@
 	// Get max value for scaling bars
 	let maxValue = $derived(Math.max(...holdings.map((h) => h.value)));
 
+	let hasUnits = $derived(holdings.some((h) => (h.units ?? 0) > 0));
+
 	function fmtValue(value: number): string {
 		if (value >= 10_000_000) return `${(value / 10_000_000).toFixed(2)} Cr`;
 		if (value >= 100_000) return `${(value / 100_000).toFixed(2)} L`;
@@ -19,7 +21,9 @@
 
 {#if holdings.length > 0}
 	<div>
-		<p class="mb-4 text-sm text-muted-foreground">Open-ended funds, from the latest NAV reports</p>
+		<p class="mb-4 text-sm text-muted-foreground">
+			Open-ended funds, from the latest NAV reports{hasUnits ? '' : '; units not recorded'}
+		</p>
 
 		<!-- Horizontal Bar Chart -->
 		<div class="overflow-x-auto">
@@ -49,7 +53,7 @@
 						<span
 							class="hidden w-28 shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:block"
 						>
-							{holding.units !== undefined ? `${holding.units.toLocaleString('en-NP')} units` : ''}
+							{holding.units ? `${holding.units.toLocaleString('en-NP')} units` : ''}
 						</span>
 						<span
 							class="hidden w-24 shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:block"

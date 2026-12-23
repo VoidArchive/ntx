@@ -25,9 +25,14 @@ func (s *CompanyService) GetCompany(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
-	return connect.NewResponse(&ntxv1.GetCompanyResponse{
-		Company: companyToProto(company),
-	}), nil
+	// The page's market cap is this count times the close, as the screener's is.
+	ownership, err := s.queries.GetOwnership(ctx, company.ID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	out := companyToProto(company)
+	out.ListedShares = nullInt64Ptr(ownership.ListedShares)
+	return connect.NewResponse(&ntxv1.GetCompanyResponse{Company: out}), nil
 }
 
 func (s *CompanyService) ListCompanies(
@@ -297,10 +302,33 @@ func (s *CompanyService) ListScreener(
 	}
 	quarterly := story.ByCompany(earningsRows)
 	res := &ntxv1.ListScreenerResponse{Rows: make([]*ntxv1.ScreenerRow, 0, len(rows))}
+	usual := usualCloseDate(rows)
 	for _, r := range rows {
-		res.Rows = append(res.Rows, screenerRow(r, quarterly[r.ID]))
+		row := screenerRow(r, quarterly[r.ID])
+		// A close from an earlier session has no change today.
+		if row.CloseDate < usual {
+			row.ChangePercent = nil
+		}
+		res.Rows = append(res.Rows, row)
 	}
 	return connect.NewResponse(res), nil
+}
+
+// usualCloseDate is the close date most rows share, the later one on a tie.
+func usualCloseDate(rows []sqlc.ListScreenerRow) string {
+	count := map[string]int{}
+	usual := ""
+	for _, r := range rows {
+		if r.BusinessDate.Valid {
+			count[r.BusinessDate.String]++
+		}
+	}
+	for date, n := range count {
+		if n > count[usual] || n == count[usual] && date > usual {
+			usual = date
+		}
+	}
+	return usual
 }
 
 // coverage says how many checks the stored letter rests on; "" when unrated.
@@ -328,6 +356,12 @@ func screenerRow(r sqlc.ListScreenerRow, quarterly []sqlc.Fundamental) *ntxv1.Sc
 		row.NplPercent = &r.NplPercent.Float64
 		row.CarPercent = &r.CarPercent.Float64
 		row.LenderMetricsPeriod = r.LenderQuarter.String + " " + r.LenderFiscalYear.String
+		row.RatingCapReason = story.CapReason(story.Rating{
+			Letter:    r.Rating.String,
+			Holds:     safeInt32(r.Holds.Int64),
+			Evaluated: safeInt32(r.Evaluated.Int64),
+			Total:     safeInt32(r.Total.Int64),
+		}, r.NplPercent.Float64, row.LenderMetricsPeriod)
 	}
 	// Trailing four-quarter EPS where it exists, else the annualized filing; the period says which.
 	earnings, priced := story.LatestEarnings(quarterly)

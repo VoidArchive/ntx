@@ -75,6 +75,7 @@
 				<button
 					class="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-3 text-left transition-colors hover:bg-accent/40 sm:gap-3"
 					onclick={() => toggleSector(group.key)}
+					aria-expanded={isExpanded}
 				>
 					{#if isExpanded}
 						<ChevronDown class="size-4 shrink-0 text-muted-foreground" />

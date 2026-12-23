@@ -8,6 +8,7 @@
 	import HydroMap from '#lib/components/hydro/HydroMap.svelte';
 	import PlantCard from '#lib/components/hydro/PlantCard.svelte';
 	import StateMark from '#lib/components/hydro/StateMark.svelte';
+	import { basis, differs, usualDates } from '#lib/as-of.js';
 	import { STATE, STATES, STATUS_LABEL, num, stateFromKey } from '#lib/hydro.js';
 
 	let { data }: { data: PageData } = $props();
@@ -121,6 +122,10 @@
 		const days = new Set(data.plants.map((p) => p.latest?.day).filter(Boolean));
 		return days.size === 1 ? [...days][0] : '';
 	});
+	// Likewise the close and the filing behind PE: said once above the list, then only where a row differs.
+	let common = $derived(usualDates(data.plants));
+	const exception = (p: Plant) => differs(p, common, p.pe !== undefined);
+	let hasExceptions = $derived(rows.some((p) => exception(p)));
 	let lastRun = $derived(data.lastRun ? `${data.lastRun} UTC` : 'not yet');
 	const thClass = 'py-2 font-normal';
 </script>
@@ -238,6 +243,11 @@
 				>
 			</div>
 
+			<p class="mt-3 text-xs text-muted-foreground tabular-nums">
+				Close of {common.closeDate || 'not recorded'}. PE: {basis(common.period)}, unless the row
+				says otherwise.
+			</p>
+
 			<ul class="mt-3 text-sm lg:hidden" aria-label="Plants">
 				{#each rows as p, i (p.id)}
 					{#if sortCol.key === 'basin' && rows[i - 1]?.basin !== p.basin}
@@ -282,6 +292,9 @@
 										<span class="text-muted-foreground">· not recorded</span>
 									{/if}
 								</span>
+								{#if exception(p)}
+									<span class="block text-xs text-muted-foreground">{exception(p)}</span>
+								{/if}
 							</span>
 							<span class="shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 								<span class="block text-sm text-foreground">{num(p.close, 2)}</span>
@@ -334,7 +347,9 @@
 								{/if}
 								{#if col.key === 'pe'}
 									<th class="{thClass} text-left">Rating</th>
-									<th class="{thClass} text-left">As of</th>
+									{#if hasExceptions}
+										<th class="{thClass} text-left">Period if different</th>
+									{/if}
 								{/if}
 							{/each}
 						</tr>
@@ -418,10 +433,9 @@
 								<td class="py-1.5 text-right">{num(p.close, 2)}</td>
 								<td class="py-1.5 text-right">{p.pe === undefined ? '—' : `${num(p.pe)}x`}</td>
 								<td class="py-1.5">{p.rating || '—'}</td>
-								<!-- Close, PE and rating name their own filing and close (ADR 0002). -->
-								<td class="py-1.5 text-xs text-muted-foreground">
-									{p.period || 'not recorded'} · {p.closeDate || 'not recorded'}
-								</td>
+								{#if hasExceptions}
+									<td class="py-1.5 text-xs text-muted-foreground">{exception(p)}</td>
+								{/if}
 							</tr>
 							{#if days}
 								<tr class="border-b border-border/50 bg-muted/20">

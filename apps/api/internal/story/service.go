@@ -218,7 +218,9 @@ func toProto(st Story) *ntxv1.GetCompanyStoryResponse {
 		res.Checks = append(res.Checks, &ntxv1.Check{Name: c.Name, Rule: c.Rule, Verdict: c.Verdict, Axis: c.Axis})
 	}
 	r := st.Rating
-	res.Rating = &ntxv1.Rating{Letter: r.Letter, Holds: r.Holds, Evaluated: r.Evaluated, Total: r.Total}
+	res.Rating = &ntxv1.Rating{
+		Letter: r.Letter, Holds: r.Holds, Evaluated: r.Evaluated, Total: r.Total, CapReason: r.CapReason,
+	}
 	return res
 }
 

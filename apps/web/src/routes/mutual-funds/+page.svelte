@@ -21,6 +21,8 @@
 
 	// Every fund in the snapshot shares one report date, so the first fund speaks for all
 	let provenance = $derived(data.funds[0] ? fundProvenance(data.funds[0]) : '');
+	// The header names the report month; a column repeats it only when a fund's differs.
+	let monthsDiffer = $derived(new Set(data.funds.map((f) => f.report_date_nepali)).size > 1);
 </script>
 
 <svelte:head>
@@ -48,6 +50,8 @@
 			<div class="flex items-center gap-1 rounded-md bg-muted p-0.5">
 				<button
 					onclick={() => (viewMode = 'grid')}
+					aria-label="Grid"
+					aria-pressed={viewMode === 'grid'}
 					class="flex items-center gap-1.5 rounded px-3 py-1.5 text-sm transition-colors {viewMode ===
 					'grid'
 						? 'bg-foreground text-background'
@@ -58,6 +62,8 @@
 				</button>
 				<button
 					onclick={() => (viewMode = 'table')}
+					aria-label="Table"
+					aria-pressed={viewMode === 'table'}
 					class="flex items-center gap-1.5 rounded px-3 py-1.5 text-sm transition-colors {viewMode ===
 					'table'
 						? 'bg-foreground text-background'
@@ -89,7 +95,7 @@
 								<th class="py-2 text-right font-normal">From par</th>
 								<th class="py-2 text-right font-normal">Net assets</th>
 								<th class="py-2 text-left font-normal">Holdings</th>
-								<th class="py-2 text-left font-normal">Report</th>
+								{#if monthsDiffer}<th class="py-2 text-left font-normal">Report</th>{/if}
 							</tr>
 						</thead>
 						<tbody>
@@ -126,7 +132,9 @@
 											not published
 										{/if}
 									</td>
-									<td class="py-1.5 text-xs text-muted-foreground">{fund.report_date_nepali}</td>
+									{#if monthsDiffer}
+										<td class="py-1.5 text-xs text-muted-foreground">{fund.report_date_nepali}</td>
+									{/if}
 								</tr>
 							{/each}
 						</tbody>

@@ -499,11 +499,13 @@ func (x *Peer) GetPb() float64 {
 // A to D from the share of Holds among every published check; a check without
 // history counts as not holding (ADR 0005). Not a recommendation.
 type Rating struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Letter        string                 `protobuf:"bytes,1,opt,name=letter,proto3" json:"letter,omitempty"` // "A".."D", "" when unrated
-	Holds         int32                  `protobuf:"varint,2,opt,name=holds,proto3" json:"holds,omitempty"`
-	Evaluated     int32                  `protobuf:"varint,3,opt,name=evaluated,proto3" json:"evaluated,omitempty"` // checks whose verdict is not "needs more history"
-	Total         int32                  `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`         // every published check
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Letter    string                 `protobuf:"bytes,1,opt,name=letter,proto3" json:"letter,omitempty"` // "A".."D", "" when unrated
+	Holds     int32                  `protobuf:"varint,2,opt,name=holds,proto3" json:"holds,omitempty"`
+	Evaluated int32                  `protobuf:"varint,3,opt,name=evaluated,proto3" json:"evaluated,omitempty"` // checks whose verdict is not "needs more history"
+	Total     int32                  `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`         // every published check
+	// Why the letter is lower than the checks alone would give, "Held at C: NPL 6.49%, …"; "" when nothing lowered it.
+	CapReason     string `protobuf:"bytes,5,opt,name=cap_reason,json=capReason,proto3" json:"cap_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -564,6 +566,13 @@ func (x *Rating) GetTotal() int32 {
 		return x.Total
 	}
 	return 0
+}
+
+func (x *Rating) GetCapReason() string {
+	if x != nil {
+		return x.CapReason
+	}
+	return ""
 }
 
 // One published rule and its verdict; a verdict is not a recommendation.
@@ -1498,12 +1507,14 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"\x02pe\x18\x03 \x01(\x01H\x00R\x02pe\x88\x01\x01\x12\x13\n" +
 	"\x02pb\x18\x04 \x01(\x01H\x01R\x02pb\x88\x01\x01B\x05\n" +
 	"\x03_peB\x05\n" +
-	"\x03_pb\"j\n" +
+	"\x03_pb\"\x89\x01\n" +
 	"\x06Rating\x12\x16\n" +
 	"\x06letter\x18\x01 \x01(\tR\x06letter\x12\x14\n" +
 	"\x05holds\x18\x02 \x01(\x05R\x05holds\x12\x1c\n" +
 	"\tevaluated\x18\x03 \x01(\x05R\tevaluated\x12\x14\n" +
-	"\x05total\x18\x04 \x01(\x05R\x05total\"]\n" +
+	"\x05total\x18\x04 \x01(\x05R\x05total\x12\x1d\n" +
+	"\n" +
+	"cap_reason\x18\x05 \x01(\tR\tcapReason\"]\n" +
 	"\x05Check\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04rule\x18\x02 \x01(\tR\x04rule\x12\x18\n" +
