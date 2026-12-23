@@ -65,10 +65,15 @@
 			.map((e) => ({ e, date: new Date(e.date) }))
 			.filter(({ date }) => date.getTime() >= first && date.getTime() <= last)
 			.map(({ e, date }) => ({ e, date, mark: MARK[e.kind] ?? NOTICE }))
-			.map(({ e, date, mark }) => ({
+			.map(({ e, date, mark }, i, all) => ({
 				type: 'line' as const,
 				x: date,
-				label: e.label,
+				// Filings seen within days of each other keep their lines; only the newest is labelled.
+				label: all
+					.slice(i + 1)
+					.some((o) => o.mark === mark && +o.date - +date < (last - first) * 0.07)
+					? ''
+					: e.label,
 				labelPlacement: 'top' as const,
 				labelYOffset: mark.y,
 				props: {
