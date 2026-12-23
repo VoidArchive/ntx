@@ -88,7 +88,7 @@ message FiscalYear {
   optional double cash = 7;   // % of par
   optional double rights = 8; // % of par; shown, excluded from the return
   string payout = 9;          // paid | none | not recorded
-  optional double return = 10; // bonus-adjusted, %; rights excluded
+  optional double return = 10; // %, with the previous year's bonus and cash, which went ex this year; rights excluded
   string source = 11;         // notice URL, empty when not recorded
 }
 
@@ -147,7 +147,7 @@ message Quarter {
   string fiscal_year = 2; // "2083/84"
   double profit = 3;      // quarter-only, Rs
   optional double eps = 4;            // quarter-only; unset without paid-up capital
-  optional double annualized_eps = 5; // as filed
+  optional double annualized_eps = 5; // as filed; unset when the filed figure is not scaled to a year
   string label = 6;        // "Best Q1 in five years", "3rd rise in a row", or ""
   string published_at = 7; // empty when not recorded
   string source_url = 8;   // empty when not recorded

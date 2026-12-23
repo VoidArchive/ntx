@@ -79,6 +79,11 @@ func overview(t *testing.T) *ntxv1.GetSectorOverviewResponse {
 			{"2025-2026", 8, 200, 5e8}, {"2026-2027", 10, 200, 6e8},
 		}, map[string]float64{"2026-11-02": 300, "2026-11-03": 300}},
 		{bank(3, "LOSS"), "", []quarter{{"2026-2027", -5, 100, -1e8}}, map[string]float64{"2026-11-03": 100}},
+		{ // An ex-bonus open: past the daily limit, so not a loser and not in the sector's change.
+			sqlc.Company{ID: 5, Name: "Bonus Hydro", Symbol: "EXB", Sector: "Hydro Power"},
+			daysAgo(40), nil,
+			map[string]float64{"2026-11-02": 526.2, "2026-11-03": 344.4},
+		},
 		{
 			sqlc.Company{ID: 4, Name: "River Hydro", Symbol: "HYD", Sector: "Hydro Power"},
 			daysAgo(5),
@@ -123,6 +128,9 @@ func TestSectorMedians(t *testing.T) {
 	// AAA +5.263%, BBB 0%; LOSS has no previous close.
 	if !near(banks.DayChange, 50.0/19) {
 		t.Errorf("day change = %v", banks.DayChange)
+	}
+	if !near(hydro.DayChange, -100.0/21) {
+		t.Errorf("hydro day change = %v", hydro.DayChange)
 	}
 	if hydro.GetSector() != ntxv1.Sector_SECTOR_HYDROPOWER || hydro.ProfitChangeYoy != nil {
 		t.Errorf("hydro = %v", hydro)

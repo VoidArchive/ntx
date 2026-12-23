@@ -32,7 +32,7 @@ type GetSectorProfitYoYRow struct {
 	PreviousProfit float64 `json:"previous_profit"`
 }
 
-// Stored profit is year-to-date, so a quarter's YTD is comparable with the same quarter's YTD a year earlier.
+// Stored profit is year-to-date (quarter-only for a few companies), so a quarter's figure is comparable with the same quarter's a year earlier.
 func (q *Queries) GetSectorProfitYoY(ctx context.Context, sector string) (GetSectorProfitYoYRow, error) {
 	row := q.db.QueryRowContext(ctx, getSectorProfitYoY, sector)
 	var i GetSectorProfitYoYRow
@@ -44,6 +44,7 @@ const listDayChanges = `-- name: ListDayChanges :many
 SELECT
   c.sector, c.symbol, c.name,
   CAST(p.close_price AS REAL) AS close,
+  CAST(prev.close_price AS REAL) AS previous_close,
   CAST((p.close_price - prev.close_price) * 100.0 / prev.close_price AS REAL) AS change_percent
 FROM companies c
 JOIN prices p ON p.company_id = c.id AND p.business_date = (SELECT MAX(business_date) FROM prices)
@@ -61,6 +62,7 @@ type ListDayChangesRow struct {
 	Symbol        string  `json:"symbol"`
 	Name          string  `json:"name"`
 	Close         float64 `json:"close"`
+	PreviousClose float64 `json:"previous_close"`
 	ChangePercent float64 `json:"change_percent"`
 }
 
@@ -79,6 +81,7 @@ func (q *Queries) ListDayChanges(ctx context.Context) ([]ListDayChangesRow, erro
 			&i.Symbol,
 			&i.Name,
 			&i.Close,
+			&i.PreviousClose,
 			&i.ChangePercent,
 		); err != nil {
 			return nil, err

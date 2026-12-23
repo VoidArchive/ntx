@@ -289,7 +289,7 @@ func (s *CompanyService) ListScreener(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	// Every company's quarterly rows, so EPS and PE are priced as the story engine prices them.
+	// Every company's filings, so EPS and PE are priced as the story engine prices them.
 	// shortcut: a few thousand rows parsed per request; store the trailing figure beside the rating when the screener feels slow.
 	earningsRows, err := s.queries.ListEarningsRows(ctx, nil)
 	if err != nil {
@@ -338,10 +338,9 @@ func screenerRow(r sqlc.ListScreenerRow, quarterly []sqlc.Fundamental) *ntxv1.Sc
 	}
 	close := r.ClosePrice.Float64
 	row.Close = &close
-	// Against the previous recorded close, as the home page's movers are; unset without one.
+	// Against the previous recorded close, as the home page's movers are; unset without one or on an ex-date.
 	if r.PrevClose.Valid && r.PrevClose.Float64 != 0 {
-		change := (close - r.PrevClose.Float64) * 100 / r.PrevClose.Float64
-		row.ChangePercent = &change
+		row.ChangePercent = story.DayChange(close, r.PrevClose.Float64)
 	}
 	if priced && earnings.EPS > 0 {
 		pe := close / earnings.EPS
@@ -352,8 +351,8 @@ func screenerRow(r sqlc.ListScreenerRow, quarterly []sqlc.Fundamental) *ntxv1.Sc
 		row.Pb = &pb
 	}
 	// Both per share, so the division is return on the equity behind each share.
-	if r.BookValue.Float64 > 0 && r.Eps.Valid {
-		roe := r.Eps.Float64 * 100 / r.BookValue.Float64
+	if r.BookValue.Float64 > 0 && priced {
+		roe := earnings.EPS * 100 / r.BookValue.Float64
 		row.Roe = &roe
 	}
 	// Cash dividend is a percentage of the Rs 100 par, as in ListSectorYield.

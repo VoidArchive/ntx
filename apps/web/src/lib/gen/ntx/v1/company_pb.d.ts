@@ -129,14 +129,14 @@ export declare type ScreenerRow = Message<"ntx.v1.ScreenerRow"> & {
   closeDate: string;
 
   /**
-   * %, on the previous close; unset without one
+   * %, on the previous close; unset without one or on an ex-date
    *
    * @generated from field: optional double change_percent = 14;
    */
   changePercent?: number;
 
   /**
-   * %, annualized EPS over book value per share; unset without both
+   * %, `eps` over book value per share; unset without both
    *
    * @generated from field: optional double roe = 15;
    */

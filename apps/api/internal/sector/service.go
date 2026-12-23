@@ -43,6 +43,10 @@ func (s *Service) GetSectorOverview(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	// An ex-date adjustment is not a move, so it is neither a mover nor in a sector's change.
+	changes = slices.DeleteFunc(changes, func(c sqlc.ListDayChangesRow) bool {
+		return story.DayChange(c.Close, c.PreviousClose) == nil
+	})
 	daily := map[string][]float64{}
 	for _, c := range changes {
 		daily[c.Sector] = append(daily[c.Sector], c.ChangePercent)

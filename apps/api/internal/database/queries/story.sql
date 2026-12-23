@@ -3,13 +3,14 @@
 -- zero are filtered so every value is a number.
 -- shortcut: the "latest quarterly row" subquery repeats here and in sector.sql; replace it with a latest_quarterly_fundamentals view when the quarter ordering next changes.
 
--- Every quarterly row of every listed company with the company's latest close,
--- for the story engine to price earnings on a trailing four-quarter basis; one
+-- Every filing of every listed company with the company's latest close,
+-- for the story engine to price earnings on a trailing four-quarter basis; the
+-- annual rows tell it which companies file quarter-only profit. One
 -- sector or, with a NULL sector, all of them.
 -- name: ListEarningsRows :many
 SELECT sqlc.embed(f), p.close_price AS close
 FROM companies c
-JOIN fundamentals f ON f.company_id = c.id AND f.quarter != ''
+JOIN fundamentals f ON f.company_id = c.id
 LEFT JOIN prices p ON p.id = (
   SELECT p2.id FROM prices p2
   WHERE p2.company_id = c.id AND p2.close_price IS NOT NULL

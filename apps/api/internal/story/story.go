@@ -2,9 +2,9 @@
 // strips its page opens with (ADR 0001). Build is pure: the handler loads
 // rows and sector distributions, Build only computes.
 //
-// Stored quarterly profit is year-to-date and stored EPS is annualized
-// (docs/data.md); every quarter comparison here uses derived quarter-only
-// figures and leaves the rows untouched.
+// Stored quarterly profit is year-to-date for most companies and quarter-only
+// for a few, and stored EPS is mostly annualized (docs/data.md); every quarter
+// comparison here uses derived quarter-only figures and leaves the rows untouched.
 package story
 
 import (
@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/voidarchive/ntx/internal/database/sqlc"
@@ -119,7 +118,8 @@ func (p period) rank() int {
 type filing struct {
 	period
 	row    sqlc.Fundamental
-	profit *float64 // quarter-only; nil when the previous quarter is missing
+	basis  basis
+	profit *float64 // quarter-only; nil when it cannot be derived
 	eps    *float64 // quarter-only
 }
 
@@ -172,22 +172,31 @@ func parse(rows []sqlc.Fundamental) ([]filing, map[fiscal.Year]sqlc.Fundamental)
 		quarters = append(quarters, filing{period: period{y, q}, row: r})
 	}
 	slices.SortFunc(quarters, func(a, b filing) int { return cmp.Compare(a.rank(), b.rank()) })
+	deriveQuarterOnly(quarters, annual)
+	return quarters, annual
+}
 
-	ytd := map[period]float64{}
+// deriveQuarterOnly fills each filing's own-quarter profit and EPS from the
+// profits as filed.
+func deriveQuarterOnly(quarters []filing, annual map[fiscal.Year]sqlc.Fundamental) {
+	byYear := bases(quarters, annual)
+	filed := map[period]float64{}
 	for _, f := range quarters {
 		if f.row.ProfitAmount.Valid {
-			ytd[f.period] = f.row.ProfitAmount.Float64
+			filed[f.period] = f.row.ProfitAmount.Float64
 		}
 	}
 	for i := range quarters {
 		f := &quarters[i]
-		this, ok := ytd[f.period]
-		if !ok {
+		f.basis = byYear[f.year]
+		this, ok := filed[f.period]
+		// A first quarter is its own year-to-date, so it reads the same on any basis.
+		if !ok || f.basis == unclear && f.quarter != fiscal.Q1 {
 			continue
 		}
 		profit := this
-		if f.quarter != fiscal.Q1 {
-			prev, ok := ytd[period{f.year, f.quarter - 1}]
+		if f.basis == yearToDate && f.quarter != fiscal.Q1 {
+			prev, ok := filed[period{f.year, f.quarter - 1}]
 			if !ok {
 				continue
 			}
@@ -199,7 +208,6 @@ func parse(rows []sqlc.Fundamental) ([]filing, map[fiscal.Year]sqlc.Fundamental)
 			f.eps = &eps
 		}
 	}
-	return quarters, annual
 }
 
 func lastFiling(quarters []filing, annual map[fiscal.Year]sqlc.Fundamental) string {
@@ -217,6 +225,25 @@ func lastFiling(quarters []filing, annual map[fiscal.Year]sqlc.Fundamental) stri
 		return ""
 	}
 	return latest.String()
+}
+
+// maxDayFall is the largest one-session fall, in %, read as a price move. The
+// exchange stops trading 15% below the last close, however old that close is,
+// and closes from 2025-11 to 2026-11 bear it out: many falls end at 15.0% and
+// the next is 15.5%. The six beyond (BNHC 34.5%, NRN 21.7%, HPPL, MEN twice,
+// SAHAS) are read as bonus or rights ex-dates, which the feed does not date.
+// The 0.1 is price rounding. CountBreadth repeats the figure in SQL.
+// shortcut: a bonus that takes off less than 15% still reads as a fall; use book-close dates when the feed carries them.
+const maxDayFall = 15.1
+
+// DayChange is the percentage change on the previous close, nil when the fall
+// is an ex-date adjustment.
+func DayChange(close, previous float64) *float64 {
+	pct := (close - previous) * 100 / previous
+	if pct < -maxDayFall {
+		return nil
+	}
+	return &pct
 }
 
 func quote(prices []sqlc.Price) *Quote {
@@ -237,8 +264,10 @@ func quote(prices []sqlc.Price) *Quote {
 		q.Change = &change
 	}
 	if q.Change != nil && q.Close != *q.Change {
-		pct := *q.Change / (q.Close - *q.Change) * 100
-		q.ChangePercent = &pct
+		q.ChangePercent = DayChange(q.Close, q.Close-*q.Change)
+		if q.ChangePercent == nil {
+			q.Change = nil
+		}
 	}
 	return q
 }
@@ -292,12 +321,12 @@ func earnings(c sqlc.Company, quarters []filing, annual map[fiscal.Year]sqlc.Fun
 	}
 
 	if cur.eps != nil && cur.row.Eps.Valid {
-		annualized := cur.row.Eps.Float64
+		annualized := cur.annualized()
 		// The exchange's annualized figure first, then the full year for hydro, then
 		// the trailing four quarters, which is what every PE here is priced on.
-		parts := []string{
-			fmt.Sprintf("Rs %.2f for the quarter", *cur.eps),
-			fmt.Sprintf("Rs %.2f annualized", annualized),
+		parts := []string{fmt.Sprintf("Rs %.2f for the quarter", *cur.eps)}
+		if annualized != nil {
+			parts = append(parts, fmt.Sprintf("Rs %.2f annualized", *annualized))
 		}
 		fy, fyEPS, ok := lastFullYear(cur.year, quarters, annual)
 		if c.Sector == hydroSector && ok {
@@ -306,15 +335,15 @@ func earnings(c sqlc.Company, quarters []filing, annual map[fiscal.Year]sqlc.Fun
 		if t := trailingAt(len(quarters)-1, quarters); t != nil {
 			parts = append(parts, fmt.Sprintf("Rs %.2f over the last four quarters", *t))
 		}
-		text := "EPS was " + strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1] + "."
+		text := "EPS was " + sentenceList(parts) + "."
 		out = append(out, claim("earnings", text, *cur.eps, "Rs"))
-		if c.Sector == hydroSector && cur.quarter == fiscal.Q1 {
+		if c.Sector == hydroSector && cur.quarter == fiscal.Q1 && annualized != nil {
 			out = append(
 				out,
 				claim(
 					"earnings",
 					"Q1 is the monsoon quarter, so the annualized EPS overstates the year.",
-					annualized,
+					*annualized,
 					"Rs",
 				),
 			)
@@ -418,9 +447,12 @@ func lastFullYear(
 	annual map[fiscal.Year]sqlc.Fundamental,
 ) (fiscal.Year, float64, bool) {
 	q4 := map[fiscal.Year]float64{}
-	for _, f := range quarters {
-		if f.quarter == fiscal.Q4 && f.row.Eps.Valid {
-			q4[f.year] = f.row.Eps.Float64
+	for i, f := range quarters {
+		if f.quarter != fiscal.Q4 {
+			continue
+		}
+		if eps, _ := fullYear(i, quarters); eps != nil {
+			q4[f.year] = *eps
 		}
 	}
 	for y := upTo; y >= upTo-10; y-- {
@@ -437,6 +469,9 @@ func lastFullYear(
 func strips(in Input, q *Quote, quarters []filing) []Strip {
 	pe, pb, eps, yield := current(in, q, quarters)
 	ownPE, ownPB, ownEPS := ownRanges(quarters, ownQuarters)
+	if !pricesRecoverable(in.Prices, quarters) {
+		ownPE, ownPB = nil, nil
+	}
 	return []Strip{
 		{Ratio: "pe", Value: pe, Sector: Median(Profitable(in.Sector.PE)), Own: Median(ownPE)},
 		{Ratio: "pb", Value: pb, Sector: Median(in.Sector.PB), Own: Median(ownPB)},
@@ -453,9 +488,7 @@ func current(in Input, q *Quote, quarters []filing) (pe, pb, eps, yield *float64
 		return nil, nil, nil, nil
 	}
 	cur := quarters[len(quarters)-1].row
-	if cur.Eps.Valid {
-		eps = &cur.Eps.Float64
-	}
+	eps = quarters[len(quarters)-1].annualized()
 	if q == nil || q.Close == 0 {
 		return nil, nil, eps, nil
 	}
@@ -480,8 +513,9 @@ func ownRanges(quarters []filing, window int) (pe, pb, eps []float64) {
 	trailing := trailingAt(len(quarters)-1, quarters) != nil
 	for i := max(0, len(quarters)-window); i < len(quarters); i++ {
 		r := quarters[i].row
-		if r.Eps.Valid {
-			eps = append(eps, r.Eps.Float64)
+		annualized := quarters[i].annualized()
+		if annualized != nil {
+			eps = append(eps, *annualized)
 		}
 		if !r.PeRatio.Valid || !r.Eps.Valid {
 			continue
@@ -491,7 +525,7 @@ func ownRanges(quarters []filing, window int) (pe, pb, eps []float64) {
 			pb = append(pb, price/r.BookValue.Float64)
 		}
 		// The same basis as the current PE: trailing when the latest quarter has it, else as filed.
-		if !trailing && r.PeRatio.Float64 > 0 {
+		if !trailing && annualized != nil && r.PeRatio.Float64 > 0 {
 			pe = append(pe, r.PeRatio.Float64)
 		}
 		if t := trailingAt(i, quarters); trailing && t != nil && *t > 0 && price > 0 {
@@ -501,16 +535,36 @@ func ownRanges(quarters []filing, window int) (pe, pb, eps []float64) {
 	return pe, pb, eps
 }
 
+// pricesRecoverable says whether stored PE x stored EPS gives back the price at
+// filing. UNL files the quarter's EPS beside a PE on the year's, which reads as
+// a quarter of its price: when none of the last four filings comes within half
+// to double the latest close, the product is not a price.
+func pricesRecoverable(prices []sqlc.Price, quarters []filing) bool {
+	if len(prices) == 0 || prices[0].ClosePrice.Float64 <= 0 {
+		return true
+	}
+	seen := false
+	for _, f := range quarters[max(0, len(quarters)-trailingQuarters):] {
+		price := f.row.PeRatio.Float64 * f.row.Eps.Float64
+		if price <= 0 {
+			continue
+		}
+		seen = true
+		if ratio := price / prices[0].ClosePrice.Float64; ratio >= 0.5 && ratio <= 2 {
+			return true
+		}
+	}
+	return !seen
+}
+
 // pricedEPS is the EPS every PE here is priced on: trailing four-quarter when
-// four consecutive quarters exist (GLOSSARY: Trailing EPS), else as filed.
+// four consecutive quarters exist (GLOSSARY: Trailing EPS), else as filed. Nil
+// when the filed figure covers less than a year.
 func pricedEPS(quarters []filing) *float64 {
 	if t := trailingAt(len(quarters)-1, quarters); t != nil {
 		return t
 	}
-	if r := quarters[len(quarters)-1].row; r.Eps.Valid {
-		return &r.Eps.Float64
-	}
-	return nil
+	return quarters[len(quarters)-1].annualized()
 }
 
 func valuation(cur filing, q *Quote, strips []Strip) []Claim {

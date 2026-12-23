@@ -126,7 +126,8 @@ func TestBonusAdjustedReturn(t *testing.T) {
 		Company:      nabil,
 		Fundamentals: fundamentals(131, nabilRows),
 		Prices:       prices,
-		Actions:      []sqlc.CorporateAction{notice("2025-2026", 10, 5, 20, "")},
+		// The payout that went ex during the year is the previous year's.
+		Actions: []sqlc.CorporateAction{notice("2025-2026", 50, 50, 0, ""), notice("2024-2025", 10, 5, 20, "")},
 	})
 	row := s.FiscalYears[0]
 	if row.Year.String() != "2082/83" || row.Return == nil {
@@ -136,7 +137,7 @@ func TestBonusAdjustedReturn(t *testing.T) {
 	if math.Abs(*row.Return-22) > 1e-9 {
 		t.Errorf("return = %v, want 22", *row.Return)
 	}
-	if row.Rights == nil || *row.Rights != 20 {
+	if row := s.FiscalYears[1]; row.Rights == nil || *row.Rights != 20 {
 		t.Errorf("rights shown = %v", row.Rights)
 	}
 	for _, fy := range s.FiscalYears[1:] {
@@ -150,10 +151,31 @@ func TestBonusAdjustedReturn(t *testing.T) {
 	}
 }
 
+// A 20% bonus for 2081/82 goes ex in 2082/83, so neither year made or lost money.
+func TestBonusBelongsToTheYearItGoesEx(t *testing.T) {
+	prices := []sqlc.Price{
+		price("2026-07-16", 416.67), price("2025-07-17", 500), price("2025-07-16", 500), price("2024-07-16", 500),
+	}
+	in := Input{Company: nabil, Fundamentals: fundamentals(131, nabilRows), Prices: prices}
+	in.Actions = []sqlc.CorporateAction{notice("2024-2025", 20, 0, 0, ""), notice("2023-2024", 0, 0, 0, "")}
+	for i, fy := range Build(in).FiscalYears[:2] {
+		if fy.Return == nil || math.Abs(*fy.Return) > 0.01 {
+			t.Errorf("row %d FY %s return = %v, want 0", i, fy.Year, fy.Return)
+		}
+	}
+	// Without any notice the payout that went ex is unknown, and so is the return.
+	in.Actions = nil
+	if r := Build(in).FiscalYears[0].Return; r != nil {
+		t.Errorf("return without a recorded payout = %v", *r)
+	}
+}
+
 // A close far from the boundary would make a part-year return, so it is not used.
 func TestReturnNeedsClosesNearBoundaries(t *testing.T) {
 	prices := []sqlc.Price{price("2026-07-16", 550), price("2025-11-04", 500)}
-	s := Build(Input{Company: nabil, Fundamentals: fundamentals(131, nabilRows), Prices: prices})
+	s := Build(
+		Input{Company: nabil, Fundamentals: fundamentals(131, nabilRows), Prices: prices, Actions: nabilNotices},
+	)
 	if r := s.FiscalYears[0].Return; r != nil {
 		t.Errorf("return from a November start = %v", *r)
 	}

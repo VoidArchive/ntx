@@ -117,8 +117,8 @@ type ScreenerRow struct {
 	Rating         string                 `protobuf:"bytes,11,opt,name=rating,proto3" json:"rating,omitempty"`                                            // "A".."D", "" when unrated or not yet computed
 	Period         string                 `protobuf:"bytes,12,opt,name=period,proto3" json:"period,omitempty"`                                            // the filing the ratios come from, "Q1 2083/84"; "" without one
 	CloseDate      string                 `protobuf:"bytes,13,opt,name=close_date,json=closeDate,proto3" json:"close_date,omitempty"`                     // business date of the close, "2026-11-03"; "" without one
-	ChangePercent  *float64               `protobuf:"fixed64,14,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"` // %, on the previous close; unset without one
-	Roe            *float64               `protobuf:"fixed64,15,opt,name=roe,proto3,oneof" json:"roe,omitempty"`                                          // %, annualized EPS over book value per share; unset without both
+	ChangePercent  *float64               `protobuf:"fixed64,14,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"` // %, on the previous close; unset without one or on an ex-date
+	Roe            *float64               `protobuf:"fixed64,15,opt,name=roe,proto3,oneof" json:"roe,omitempty"`                                          // %, `eps` over book value per share; unset without both
 	RatingCoverage string                 `protobuf:"bytes,16,opt,name=rating_coverage,json=ratingCoverage,proto3" json:"rating_coverage,omitempty"`      // "5 of 10 hold, 9 evaluated"; "" when unrated
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

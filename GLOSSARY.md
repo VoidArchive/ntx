@@ -91,13 +91,13 @@ One of Q1 to Q4 of a fiscal year. Q1 is Shrawan to Ashwin, the monsoon quarter.
 _Avoid_: First Quarter (display form)
 
 **Year-to-date**:
-The cumulative figure the exchange publishes for a quarter, from Shrawan 1 to that quarter's end. The exchange's quarterly profit and EPS are year-to-date and annualized respectively, never quarter-only.
+The cumulative figure the exchange publishes for a quarter, from Shrawan 1 to that quarter's end. The exchange's quarterly profit is year-to-date for most companies; a few file each quarter on its own (`docs/data.md`).
 
 **Quarter-only**:
-A figure for a single quarter, derived as this quarter's year-to-date minus the previous quarter's in the same fiscal year.
+A figure for a single quarter, derived as this quarter's year-to-date minus the previous quarter's in the same fiscal year, or as filed for a company that files each quarter on its own. Not recorded for a year whose basis is unclear.
 
 **Annualized EPS**:
-The exchange's published quarterly EPS, scaled to a full year. For hydropower this overstates after the monsoon quarter.
+The exchange's published quarterly EPS, scaled to a full year. A filed EPS that was never scaled is not called annualized. For hydropower this overstates after the monsoon quarter.
 
 ### Market
 
@@ -106,13 +106,13 @@ A fiscal year's distribution to shareholders: bonus shares, cash dividend and ri
 _Avoid_: dividend (when bonus is included)
 
 **Bonus-adjusted return**:
-A fiscal year's return counting bonus shares and cash, excluding rights.
+A fiscal year's return counting the bonus shares and cash that went ex during it, which are the previous fiscal year's payout, excluding rights. Not recorded when that payout is not.
 
 **Sector median**:
 The median of a ratio across a sector's listed companies. For PE, companies with non-positive earnings are excluded and the count is stated.
 
 **ROE**:
-Annualized EPS over book value per share, as a percentage; both from the same quarterly filing. Unset without book value.
+Trailing EPS over the latest filing's book value per share, as a percentage; annualized EPS stands in where trailing does not exist. Unset without book value.
 _Avoid_: return on equity from the income statement (the filings do not carry total equity)
 
 **Market day**:

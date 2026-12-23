@@ -5,7 +5,7 @@ WHERE status = 'A'
 GROUP BY sector
 ORDER BY company_count DESC, sector;
 
--- Stored profit is year-to-date, so a quarter's YTD is comparable with the same quarter's YTD a year earlier.
+-- Stored profit is year-to-date (quarter-only for a few companies), so a quarter's figure is comparable with the same quarter's a year earlier.
 -- name: GetSectorProfitYoY :one
 SELECT
   CAST(COALESCE(SUM(f.profit_amount), 0) AS REAL) AS current_profit,
@@ -28,6 +28,7 @@ WHERE c.status = 'A' AND c.sector = ? AND f.profit_amount IS NOT NULL AND prev.p
 SELECT
   c.sector, c.symbol, c.name,
   CAST(p.close_price AS REAL) AS close,
+  CAST(prev.close_price AS REAL) AS previous_close,
   CAST((p.close_price - prev.close_price) * 100.0 / prev.close_price AS REAL) AS change_percent
 FROM companies c
 JOIN prices p ON p.company_id = c.id AND p.business_date = (SELECT MAX(business_date) FROM prices)

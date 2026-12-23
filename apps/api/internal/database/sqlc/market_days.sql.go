@@ -13,7 +13,7 @@ const countBreadth = `-- name: CountBreadth :one
 SELECT
     CAST(COUNT(*) AS INTEGER) AS priced,
     CAST(COALESCE(SUM(t.close_price > p.close_price), 0) AS INTEGER) AS advances,
-    CAST(COALESCE(SUM(t.close_price < p.close_price), 0) AS INTEGER) AS declines,
+    CAST(COALESCE(SUM(t.close_price < p.close_price AND t.close_price >= p.close_price * 0.849), 0) AS INTEGER) AS declines,
     CAST(COALESCE(SUM(t.close_price = p.close_price), 0) AS INTEGER) AS unchanged
 FROM prices t
 LEFT JOIN prices p ON p.company_id = t.company_id
@@ -33,6 +33,8 @@ type CountBreadthRow struct {
 
 // Compares each company's close with its own previous priced day, because
 // backfilled rows carry no change fields and illiquid stocks skip sessions.
+// A fall past 15.1% is a bonus or rights ex-date, not a decline: the exchange's
+// limit is 15%. Evidence and the Go twin: maxDayFall in internal/story/story.go.
 func (q *Queries) CountBreadth(ctx context.Context, businessDate string) (CountBreadthRow, error) {
 	row := q.db.QueryRowContext(ctx, countBreadth, businessDate)
 	var i CountBreadthRow

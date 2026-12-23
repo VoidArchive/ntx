@@ -11,6 +11,8 @@ import (
 type Querier interface {
 	// Compares each company's close with its own previous priced day, because
 	// backfilled rows carry no change fields and illiquid stocks skip sessions.
+	// A fall past 15.1% is a bonus or rights ex-date, not a decline: the exchange's
+	// limit is 15%. Evidence and the Go twin: maxDayFall in internal/story/story.go.
 	CountBreadth(ctx context.Context, businessDate string) (CountBreadthRow, error)
 	CountDischargeReadings(ctx context.Context, plantID int64) (int64, error)
 	// Listed companies without a rating from the current rule set: every one after a
@@ -39,7 +41,7 @@ type Querier interface {
 	GetOwnership(ctx context.Context, companyID int64) (Ownership, error)
 	GetOwnershipBySymbol(ctx context.Context, symbol string) (Ownership, error)
 	GetRules(ctx context.Context) (Rule, error)
-	// Stored profit is year-to-date, so a quarter's YTD is comparable with the same quarter's YTD a year earlier.
+	// Stored profit is year-to-date (quarter-only for a few companies), so a quarter's figure is comparable with the same quarter's a year earlier.
 	GetSectorProfitYoY(ctx context.Context, sector string) (GetSectorProfitYoYRow, error)
 	GetSectorStats(ctx context.Context, sector string) (GetSectorStatsRow, error)
 	ImportBankMetric(ctx context.Context, arg ImportBankMetricParams) error
@@ -66,8 +68,9 @@ type Querier interface {
 	// sector, from its latest quarterly row and its latest close. Divisions by
 	// zero are filtered so every value is a number.
 	// shortcut: the "latest quarterly row" subquery repeats here and in sector.sql; replace it with a latest_quarterly_fundamentals view when the quarter ordering next changes.
-	// Every quarterly row of every listed company with the company's latest close,
-	// for the story engine to price earnings on a trailing four-quarter basis; one
+	// Every filing of every listed company with the company's latest close,
+	// for the story engine to price earnings on a trailing four-quarter basis; the
+	// annual rows tell it which companies file quarter-only profit. One
 	// sector or, with a NULL sector, all of them.
 	ListEarningsRows(ctx context.Context, sector interface{}) ([]ListEarningsRowsRow, error)
 	// The first backfill set every created_at to one day, so every unpublished row reads "seen" on that day.

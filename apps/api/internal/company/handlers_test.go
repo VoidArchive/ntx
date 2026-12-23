@@ -151,6 +151,10 @@ func TestListScreener(t *testing.T) {
 			ProfitAmount:  sql.NullFloat64{Float64: f.ytd, Valid: true},
 		}))
 	}
+	// A 20% fall is past the daily limit, so the row shows no change.
+	must(q.UpsertPrice(ctx, sqlc.UpsertPriceParams{
+		CompanyID: 300, BusinessDate: "2026-11-02", ClosePrice: sql.NullFloat64{Float64: 350, Valid: true},
+	}))
 	must(q.UpsertPrice(ctx, sqlc.UpsertPriceParams{
 		CompanyID: 300, BusinessDate: "2026-11-03", ClosePrice: sql.NullFloat64{Float64: 280, Valid: true},
 	}))
@@ -180,7 +184,7 @@ func TestListScreener(t *testing.T) {
 		{
 			Symbol: "FQB", Name: "Four Quarters Bank", Sector: ntxv1.Sector_SECTOR_COMMERCIAL_BANK,
 			Close: proto.Float64(280), Pe: proto.Float64(20), Pb: proto.Float64(2.8), Eps: proto.Float64(14),
-			Roe:    proto.Float64(16),
+			Roe:    proto.Float64(14),
 			Period: "4Q to Q1 2083/84", CloseDate: "2026-11-03",
 		},
 		{

@@ -18,7 +18,7 @@ type Quarter struct {
 	FiscalYear    string // "2083/84"
 	Profit        *float64
 	EPS           *float64 // quarter-only
-	AnnualizedEPS *float64 // as filed
+	AnnualizedEPS *float64 // as filed, nil when the company filed the quarter's own
 	Label         string   // "Best Q1 in five years", "3rd rise in a row", or ""
 	PublishedAt   string
 	SourceURL     string
@@ -44,26 +44,25 @@ type EventMark struct {
 func Quarters(in Input) ([]Quarter, *HydroEPS) {
 	filings, annual := parse(in.Fundamentals)
 	hydro := in.Company.Sector == hydroSector
+	recoverable := pricesRecoverable(in.Prices, filings)
 	var out []Quarter
 	for i, f := range filings {
 		if f.profit == nil {
 			continue
 		}
 		q := Quarter{
-			Period:      f.String(),
-			FiscalYear:  f.year.String(),
-			Profit:      f.profit,
-			EPS:         f.eps,
-			Label:       label(f, filings),
-			PublishedAt: f.row.PublishedAt.String,
-			SourceURL:   f.row.SourceUrl.String,
-			Monsoon:     hydro && f.quarter == fiscal.Q1,
-		}
-		if f.row.Eps.Valid {
-			q.AnnualizedEPS = &f.row.Eps.Float64
+			Period:        f.String(),
+			FiscalYear:    f.year.String(),
+			Profit:        f.profit,
+			EPS:           f.eps,
+			AnnualizedEPS: f.annualized(),
+			Label:         label(f, filings),
+			PublishedAt:   f.row.PublishedAt.String,
+			SourceURL:     f.row.SourceUrl.String,
+			Monsoon:       hydro && f.quarter == fiscal.Q1,
 		}
 		// The stored PE (price at filing / annualized EPS) gives back the price, as ownRanges does.
-		if t := trailingAt(i, filings); t != nil && *t > 0 && f.row.PeRatio.Valid && f.row.Eps.Valid {
+		if t := trailingAt(i, filings); recoverable && t != nil && *t > 0 && f.row.PeRatio.Valid && f.row.Eps.Valid {
 			if price := f.row.PeRatio.Float64 * f.row.Eps.Float64; price > 0 {
 				q.TrailingPE = ptr(price / *t)
 			}
@@ -75,12 +74,13 @@ func Quarters(in Input) ([]Quarter, *HydroEPS) {
 	}
 	cur := filings[len(filings)-1]
 	fy, fyEPS, ok := lastFullYear(cur.year, filings, annual)
-	if cur.eps == nil || !cur.row.Eps.Valid || !ok {
+	annualized := cur.annualized()
+	if cur.eps == nil || annualized == nil || !ok {
 		return out, nil
 	}
 	return out, &HydroEPS{
 		Quarter:        *cur.eps,
-		Annualized:     cur.row.Eps.Float64,
+		Annualized:     *annualized,
 		FullYear:       fyEPS,
 		FullYearPeriod: period{fy, fiscal.Annual}.String(),
 	}

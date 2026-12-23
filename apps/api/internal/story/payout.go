@@ -99,6 +99,11 @@ func paid(row FiscalYear) string {
 			parts = append(parts, percent(*p.v)+" "+p.what)
 		}
 	}
+	return sentenceList(parts)
+}
+
+// sentenceList joins parts as prose: "a", "a and b", "a, b and c".
+func sentenceList(parts []string) string {
 	n := len(parts)
 	if n < 2 {
 		return strings.Join(parts, "")

@@ -22,7 +22,7 @@ type FiscalYear struct {
 	Shares                 *float64 // paid-up capital / par
 	Bonus, Cash, Rights    *float64 // % of par, nil when no notice
 	Payout                 string   // paid | none | not recorded
-	Return                 *float64 // bonus-adjusted, %; rights excluded
+	Return                 *float64 // bonus-adjusted, %; rights excluded, nil without the previous year's payout
 	Source                 string   // notice URL
 }
 
@@ -36,13 +36,16 @@ type Growth struct {
 func fiscalYears(in Input) []FiscalYear {
 	quarters, annual := parse(in.Fundamentals)
 	full := map[fiscal.Year]sqlc.Fundamental{}
-	for _, f := range quarters {
+	eps, profit := map[fiscal.Year]*float64{}, map[fiscal.Year]*float64{}
+	for i, f := range quarters {
 		if f.quarter == fiscal.Q4 {
 			full[f.year] = f.row
+			eps[f.year], profit[f.year] = fullYear(i, quarters)
 		}
 	}
 	for y, r := range annual {
 		full[y] = r
+		eps[y], profit[y] = val(r.Eps), val(r.ProfitAmount)
 	}
 	notices := noticesByYear(in.Actions)
 
@@ -57,7 +60,7 @@ func fiscalYears(in Input) []FiscalYear {
 	for _, y := range slices.Sorted(maps.Keys(years)) {
 		row := FiscalYear{Year: y, Payout: payoutStatus(y, notices, annual)}
 		if r, ok := full[y]; ok {
-			row.EPS, row.Profit, row.BookValue = val(r.Eps), val(r.ProfitAmount), val(r.BookValue)
+			row.EPS, row.Profit, row.BookValue = eps[y], profit[y], val(r.BookValue)
 			if r.PaidUpCapital.Valid {
 				row.Shares = ptr(r.PaidUpCapital.Float64 / parValue)
 			}
@@ -66,7 +69,13 @@ func fiscalYears(in Input) []FiscalYear {
 			row.Bonus, row.Cash, row.Rights = val(n.BonusPercentage), val(n.CashDividend), val(n.RightPercentage)
 			row.Source = n.NoticeUrl.String
 		}
-		row.Return = bonusAdjustedReturn(y, in.Prices, row.Bonus, row.Cash)
+		// A year's payout is declared and goes ex after the year ends, so the one
+		// that fell in year y is the previous year's. When that is not recorded the
+		// return is not either (ADR 0002): this row's payout status cannot say so.
+		if payoutStatus(y-1, notices, annual) != "not recorded" {
+			paid := notices[y-1]
+			row.Return = bonusAdjustedReturn(y, in.Prices, paid.BonusPercentage.Float64, paid.CashDividend.Float64)
+		}
 		out = append(out, row)
 	}
 	slices.Reverse(out)
@@ -88,9 +97,9 @@ func noticesByYear(actions []sqlc.CorporateAction) map[fiscal.Year]sqlc.Corporat
 	return out
 }
 
-// bonusAdjustedReturn is (close_end x (1 + bonus) + cash per share) / close_start - 1, in %.
-// Missing bonus or cash counts as none; the row's payout status says whether that is known.
-func bonusAdjustedReturn(y fiscal.Year, prices []sqlc.Price, bonus, cash *float64) *float64 {
+// bonusAdjustedReturn is (close_end x (1 + bonus) + cash per share) / close_start - 1, in %,
+// with the payout that went ex during the year.
+func bonusAdjustedReturn(y fiscal.Year, prices []sqlc.Price, bonus, cash float64) *float64 {
 	start, err := y.Start()
 	if err != nil {
 		return nil
@@ -118,7 +127,7 @@ func bonusAdjustedReturn(y fiscal.Year, prices []sqlc.Price, bonus, cash *float6
 	if open == nil || close == nil || *open == 0 {
 		return nil
 	}
-	r := (*close*(1+deref(bonus)/100)+deref(cash)/100*parValue) / *open - 1
+	r := (*close*(1+bonus/100)+cash/100*parValue) / *open - 1
 	return ptr(r * 100)
 }
 
