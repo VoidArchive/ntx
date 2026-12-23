@@ -140,5 +140,5 @@ One day's rain and river discharge at a plant's coordinates, carrying its date a
 _Avoid_: forecast, observation, data point
 
 **Plant state / Basin state**:
-A plant's state is Normal, Heavy rain or High discharge, from two published rules: the day's rain on the DHM 24-hour scale (heavy from 50 mm), and the day's discharge against the plant's own record (high above its 95th percentile). Discharge is modelled, not gauged. A basin's state is the worst state among its plants. Neither is an alert or a prediction.
+A plant's state is Normal, Heavy rain or High discharge, from two published rules: the day's rain on the DHM 24-hour scale (heavy from 50 mm), and the day's discharge against the plant's own record (high above its 95th percentile); it is Unknown when either figure is missing and the other is not over its line. Discharge is modelled, not gauged. A basin's state is the worst known state among its plants. Neither is an alert or a prediction.
 _Avoid_: alert, warning, risk level, flood

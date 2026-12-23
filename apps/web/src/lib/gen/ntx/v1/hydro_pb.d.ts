@@ -165,7 +165,7 @@ export declare type Plant = Message<"ntx.v1.Plant"> & {
   pe?: number;
 
   /**
-   * fiscal year and quarter of the EPS behind pe
+   * the EPS behind pe, as on the screener: "4Q to Q1 2083/84" when trailing, else "Q1 2083/84"
    *
    * @generated from field: string period = 20;
    */
@@ -202,7 +202,7 @@ export declare type Basin = Message<"ntx.v1.Basin"> & {
   name: string;
 
   /**
-   * the worst of its plants
+   * the worst known state of its plants
    *
    * @generated from field: ntx.v1.PlantState state = 2;
    */
@@ -373,6 +373,8 @@ export declare const GetCompanyPlantsResponseSchema: GenMessage<GetCompanyPlants
  */
 export enum PlantState {
   /**
+   * no reading, or a figure missing that Normal would need
+   *
    * @generated from enum value: PLANT_STATE_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,

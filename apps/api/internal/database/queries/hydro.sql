@@ -11,12 +11,11 @@ ON CONFLICT(symbol, plant) DO UPDATE SET
   status = excluded.status,
   source_url = excluded.source_url;
 
--- Every plant with its company's latest close, latest quarterly EPS (for PE, divided
--- in Go as the screener does) and stored rating. LEFT joins: a plant lists without them.
+-- Every plant with its company's latest close and stored rating. LEFT joins: a plant
+-- lists without them.
 -- name: ListHydroPlants :many
-SELECT hp.*, c.name AS company_name,
+SELECT hp.*, c.id AS company_id, c.name AS company_name,
   p.close_price, p.business_date AS close_date,
-  f.eps, f.fiscal_year, f.quarter,
   r.letter AS rating
 FROM hydro_plants hp
 LEFT JOIN companies c ON c.symbol = hp.symbol
@@ -24,13 +23,6 @@ LEFT JOIN prices p ON p.id = (
   SELECT p2.id FROM prices p2
   WHERE p2.company_id = c.id AND p2.close_price IS NOT NULL
   ORDER BY p2.business_date DESC LIMIT 1
-)
-LEFT JOIN fundamentals f ON f.id = (
-  SELECT f2.id FROM fundamentals f2
-  WHERE f2.company_id = c.id AND f2.quarter != ''
-  ORDER BY f2.fiscal_year DESC,
-    CASE f2.quarter WHEN 'Fourth Quarter' THEN 4 WHEN 'Third Quarter' THEN 3 WHEN 'Second Quarter' THEN 2 ELSE 1 END DESC
-  LIMIT 1
 )
 LEFT JOIN company_ratings r ON r.company_id = c.id AND r.version = sqlc.arg('version')
 ORDER BY hp.basin, hp.symbol, hp.plant;
@@ -54,8 +46,9 @@ ON CONFLICT(plant_id, day) DO UPDATE SET
   discharge_source = excluded.discharge_source,
   fetched_at = CURRENT_TIMESTAMP;
 
--- name: CountDischargeReadings :one
-SELECT COUNT(*) FROM hydro_readings WHERE plant_id = ? AND discharge_m3s IS NOT NULL;
+-- name: GetDischargeSpan :one
+SELECT COUNT(*) AS days, CAST(COALESCE(MIN(day), '') AS TEXT) AS oldest
+FROM hydro_readings WHERE plant_id = ? AND discharge_m3s IS NOT NULL;
 
 -- Newest day per plant, the reading the state is computed from. The GROUP BY
 -- walks the (plant_id, day) index once; a correlated MAX scanned every row.

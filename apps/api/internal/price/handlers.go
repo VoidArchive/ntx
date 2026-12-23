@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -50,15 +51,14 @@ func (s *PriceService) GetPriceHistory(
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("company not found"))
 	}
 
-	days := int32(365)
+	days := 365
 	if req.Msg.Days != nil && *req.Msg.Days > 0 {
-		days = *req.Msg.Days
+		days = int(*req.Msg.Days)
 	}
 
-	prices, err := s.queries.ListPricesByCompany(ctx, sqlc.ListPricesByCompanyParams{
-		CompanyID: company.ID,
-		Limit:     int64(days),
-		Offset:    0,
+	prices, err := s.queries.ListPricesSince(ctx, sqlc.ListPricesSinceParams{
+		CompanyID:    company.ID,
+		BusinessDate: time.Now().In(nepalTime).AddDate(0, 0, -days).Format(time.DateOnly),
 	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)

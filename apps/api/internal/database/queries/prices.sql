@@ -60,3 +60,8 @@ WHERE p.company_id = ? AND p.business_date >= ? AND p.close_price IS NOT NULL
       AND substr(p2.business_date, 1, 7) = substr(p.business_date, 1, 7)
   )
 ORDER BY month;
+
+-- name: ListPricesSince :many
+SELECT * FROM prices
+WHERE company_id = ? AND business_date >= ?
+ORDER BY business_date DESC;

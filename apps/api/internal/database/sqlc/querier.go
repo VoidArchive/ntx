@@ -14,7 +14,6 @@ type Querier interface {
 	// A fall past 15.1% is a bonus or rights ex-date, not a decline: the exchange's
 	// limit is 15%. Evidence and the Go twin: maxDayFall in internal/story/story.go.
 	CountBreadth(ctx context.Context, businessDate string) (CountBreadthRow, error)
-	CountDischargeReadings(ctx context.Context, plantID int64) (int64, error)
 	// Listed companies without a rating from the current rule set: every one after a
 	// deploy that changed the rules, the remainder after a sync that stopped part-way.
 	CountUnratedCompanies(ctx context.Context, version int64) (int64, error)
@@ -29,6 +28,7 @@ type Querier interface {
 	ExportHoldings(ctx context.Context) ([]Holding, error)
 	GetCompany(ctx context.Context, symbol string) (Company, error)
 	GetCorporateActionsBySymbol(ctx context.Context, symbol string) ([]CorporateAction, error)
+	GetDischargeSpan(ctx context.Context, plantID int64) (GetDischargeSpanRow, error)
 	GetHolding(ctx context.Context, symbol string) (Holding, error)
 	GetLastWeatherRun(ctx context.Context) (string, error)
 	GetLatestCorporateAction(ctx context.Context, symbol string) (CorporateAction, error)
@@ -79,8 +79,8 @@ type Querier interface {
 	ListGates(ctx context.Context) ([]Gate, error)
 	// A holding without a company row is a mutual fund, priced by the caller.
 	ListHoldings(ctx context.Context) ([]ListHoldingsRow, error)
-	// Every plant with its company's latest close, latest quarterly EPS (for PE, divided
-	// in Go as the screener does) and stored rating. LEFT joins: a plant lists without them.
+	// Every plant with its company's latest close and stored rating. LEFT joins: a plant
+	// lists without them.
 	ListHydroPlants(ctx context.Context, version int64) ([]ListHydroPlantsRow, error)
 	ListHydroPlantsBySymbol(ctx context.Context, symbol string) ([]HydroPlant, error)
 	// A symbol DoED spells differently from NEPSE would list a plant with no company.
@@ -97,6 +97,7 @@ type Querier interface {
 	ListNotes(ctx context.Context) ([]HoldingNote, error)
 	ListOwnershipHistory(ctx context.Context, companyID int64) ([]OwnershipHistory, error)
 	ListPricesByCompany(ctx context.Context, arg ListPricesByCompanyParams) ([]Price, error)
+	ListPricesSince(ctx context.Context, arg ListPricesSinceParams) ([]Price, error)
 	ListRecentReadings(ctx context.Context, arg ListRecentReadingsParams) ([]HydroReading, error)
 	// One row per listed company with the inputs of the screener columns; ratios
 	// are divided in Go so a zero never reaches SQL. Every join is LEFT so a

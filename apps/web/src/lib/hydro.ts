@@ -7,7 +7,7 @@ export const STATE: Record<
 > = {
 	[PlantState.UNSPECIFIED]: {
 		key: '',
-		label: 'no readings',
+		label: 'unknown',
 		glyph: '',
 		color: 'var(--color-border)'
 	},
@@ -31,7 +31,7 @@ export const STATE: Record<
 	}
 };
 
-// The three states a plant can be in, in order of severity; UNSPECIFIED means no readings.
+// The three states a plant can be in, in order of severity; UNSPECIFIED means a figure is missing.
 export const STATES = [PlantState.NORMAL, PlantState.HEAVY_RAIN, PlantState.HIGH_DISCHARGE];
 
 export function stateFromKey(key: string): PlantState | undefined {

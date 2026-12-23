@@ -159,7 +159,7 @@ func TestListPlantsAppliesRulesAndBasins(t *testing.T) {
 		p.Threshold != "High discharge for this plant is above 20.0 m³/s, its ten-year 95th percentile." {
 		t.Fatalf("SJCL p95 %v, threshold %q", *p.DischargeP95, p.Threshold)
 	}
-	if len(res.Msg.Rules) != 4 || res.Msg.LastRun == "" {
+	if len(res.Msg.Rules) != 5 || res.Msg.LastRun == "" {
 		t.Fatalf("rules %d, last run %q", len(res.Msg.Rules), res.Msg.LastRun)
 	}
 	wantOpening := "3 plants of 3 listed companies on 3 rivers. Basins on " + day(
@@ -194,6 +194,64 @@ func TestListPlantsJoinsCompanyFiguresAndBasins(t *testing.T) {
 		"West Rapti=PLANT_STATE_UNSPECIFIED/0 Babai=PLANT_STATE_UNSPECIFIED/0 Kankai=PLANT_STATE_NORMAL/1"
 	if strings.Join(basins, " ") != wantBasins {
 		t.Fatalf("basins %s", strings.Join(basins, " "))
+	}
+}
+
+func TestPlantPEUsesTrailingEarningsAsTheScreenerDoes(t *testing.T) {
+	ctx := context.Background()
+	svc := fixture(t)
+	file := func(year, yearNp, quarter string, eps, profit float64) {
+		t.Helper()
+		if err := svc.queries.UpsertFundamental(ctx, sqlc.UpsertFundamentalParams{
+			CompanyID: 1, FiscalYear: year, Quarter: quarter, FiscalYearNp: nullString(yearNp),
+			Eps: nullFloat(eps), ProfitAmount: nullFloat(profit), PaidUpCapital: nullFloat(100_000_000),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	chcl := func() string {
+		t.Helper()
+		res, err := svc.GetCompanyPlants(ctx, connect.NewRequest(&ntxv1.GetCompanyPlantsRequest{Symbol: "CHCL"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := res.Msg.Plants[0]
+		return fmt.Sprintf("%.1f %v %s", p.GetPe(), p.Pe != nil, p.Period)
+	}
+	// Year-to-date profits on a million shares: quarters of 4, 3, 2 and 1 m, so Rs 10 a share
+	// over the four, while the last filing alone annualizes to 4.
+	file("2026-2027", "2083/84", "First Quarter", 16, 4_000_000)
+	file("2026-2027", "2083/84", "Second Quarter", 14, 7_000_000)
+	file("2026-2027", "2083/84", "Third Quarter", 12, 9_000_000)
+	file("2026-2027", "2083/84", "Fourth Quarter", 4, 10_000_000)
+	if got := chcl(); got != "50.0 true 4Q to Q4 2083/84" {
+		t.Fatalf("got %q", got)
+	}
+	// A loss over the four quarters keeps its period and has no PE.
+	file("2026-2027", "2083/84", "Fourth Quarter", -1, -5_000_000)
+	if got := chcl(); got != "0.0 false 4Q to Q4 2083/84" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestAMissingDischargeIsNotNormal(t *testing.T) {
+	ctx := context.Background()
+	svc := fixture(t)
+	// The rain call landed today, the discharge call did not.
+	if err := svc.queries.UpsertRainReading(ctx, sqlc.UpsertRainReadingParams{
+		PlantID: 3, Day: day(0), RainMm: nullFloat(3), RainSource: nullString(RainSource),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.ListPlants(ctx, connect.NewRequest(&ntxv1.ListPlantsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := res.Msg.Plants[2]; p.State != ntxv1.PlantState_PLANT_STATE_UNSPECIFIED || p.Stale {
+		t.Fatalf("state %v stale %v", p.State, p.Stale)
+	}
+	if !strings.HasSuffix(res.Msg.Opening, "Gandaki high discharge, Kankai unknown.") {
+		t.Fatalf("opening %q", res.Msg.Opening)
 	}
 }
 

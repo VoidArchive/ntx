@@ -126,8 +126,51 @@ func TestSyncReadingsSkipsAFailedPlant(t *testing.T) {
 	if err := SyncReadings(ctx, q, w, today); err != nil {
 		t.Fatalf("one failed plant must not fail the run: %v", err)
 	}
-	n, err := q.CountDischargeReadings(ctx, 1)
-	if err != nil || n != 0 {
-		t.Fatalf("stored %d rows (err %v)", n, err)
+	span, err := q.GetDischargeSpan(ctx, 1)
+	if err != nil || span.Days != 0 {
+		t.Fatalf("stored %d rows (err %v)", span.Days, err)
+	}
+}
+
+func TestHistoryComplete(t *testing.T) {
+	windowStart := today.AddDate(-dischargeYears, 0, 0)
+	whole := int64(today.Sub(windowStart).Hours()/24) + 1
+	cases := []struct {
+		name   string
+		days   int64
+		oldest string
+		want   bool
+	}{
+		{"no rows", 0, "", false},
+		{"whole window", whole, windowStart.Format(time.DateOnly), true},
+		{"a few missed mornings", whole - maxMissingDays, windowStart.Format(time.DateOnly), true},
+		{"interrupted after two years, then a week of runs", 737, windowStart.Format(time.DateOnly), false},
+		{"model record starts late", 101, day(-100), true},
+	}
+	for _, c := range cases {
+		if got := historyComplete(sqlc.GetDischargeSpanRow{Days: c.days, Oldest: c.oldest}, today); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestSyncReadingsReloadsAnInterruptedHistory(t *testing.T) {
+	ctx := context.Background()
+	q := database.OpenTestDB(t)
+	seedPlant(t, q)
+	windowStart := today.AddDate(-dischargeYears, 0, 0).Format(time.DateOnly)
+	for _, d := range []string{windowStart, day(-1)} {
+		if err := q.UpsertDischargeReading(ctx, sqlc.UpsertDischargeReadingParams{
+			PlantID: 1, Day: d, DischargeM3s: nullFloat(5), DischargeSource: nullString(DischargeSource),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var starts []string
+	if err := SyncReadings(ctx, q, fakeOpenMeteo(t, &starts), today); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(starts, ","), "/forecast "+day(-92)+",/flood "+windowStart; got != want {
+		t.Fatalf("calls %q, want %q", got, want)
 	}
 }

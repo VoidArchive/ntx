@@ -78,7 +78,11 @@ func runBackfillCmd() {
 	defer db.Close()
 	defer func() { _ = client.Close() }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	limit := 30 * time.Minute
+	if opts.weather {
+		limit += 3 * time.Hour // the scheduler's allowance: a fresh table loads ten years per plant
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 
 	if err := runBackfill(ctx, worker.New(client, queries), opts); err != nil {

@@ -24,7 +24,7 @@ const (
 type PlantState int32
 
 const (
-	PlantState_PLANT_STATE_UNSPECIFIED    PlantState = 0
+	PlantState_PLANT_STATE_UNSPECIFIED    PlantState = 0 // no reading, or a figure missing that Normal would need
 	PlantState_PLANT_STATE_NORMAL         PlantState = 1
 	PlantState_PLANT_STATE_HEAVY_RAIN     PlantState = 2
 	PlantState_PLANT_STATE_HIGH_DISCHARGE PlantState = 3
@@ -182,7 +182,7 @@ type Plant struct {
 	Close     *float64 `protobuf:"fixed64,17,opt,name=close,proto3,oneof" json:"close,omitempty"`
 	CloseDate string   `protobuf:"bytes,18,opt,name=close_date,json=closeDate,proto3" json:"close_date,omitempty"`
 	Pe        *float64 `protobuf:"fixed64,19,opt,name=pe,proto3,oneof" json:"pe,omitempty"`
-	Period    string   `protobuf:"bytes,20,opt,name=period,proto3" json:"period,omitempty"` // fiscal year and quarter of the EPS behind pe
+	Period    string   `protobuf:"bytes,20,opt,name=period,proto3" json:"period,omitempty"` // the EPS behind pe, as on the screener: "4Q to Q1 2083/84" when trailing, else "Q1 2083/84"
 	Rating    string   `protobuf:"bytes,21,opt,name=rating,proto3" json:"rating,omitempty"` // '' when unrated
 	// "High discharge for this plant is above 123.4 m³/s, its ten-year 95th percentile."; ” without one
 	Threshold     string `protobuf:"bytes,22,opt,name=threshold,proto3" json:"threshold,omitempty"`
@@ -377,7 +377,7 @@ func (x *Plant) GetThreshold() string {
 type Basin struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	State         PlantState             `protobuf:"varint,2,opt,name=state,proto3,enum=ntx.v1.PlantState" json:"state,omitempty"` // the worst of its plants
+	State         PlantState             `protobuf:"varint,2,opt,name=state,proto3,enum=ntx.v1.PlantState" json:"state,omitempty"` // the worst known state of its plants
 	PlantCount    int32                  `protobuf:"varint,3,opt,name=plant_count,json=plantCount,proto3" json:"plant_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
