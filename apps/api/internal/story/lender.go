@@ -12,6 +12,9 @@ import (
 // line, the same for every lender (ADR 0007).
 const nplCeiling = 5
 
+// nplCheck names the one check that also caps the letter.
+const nplCheck = "Non-performing loans"
+
 // nplMaxLag is how many quarters NRB's figure may trail the latest filing and still count.
 const nplMaxLag = 2
 
@@ -32,12 +35,19 @@ func ownMetric(rows []sqlc.ListSectorLenderMetricsRow, companyID int64) *sqlc.Li
 	return nil
 }
 
-// nonPerformingLoans reads NRB's figure only while it is recent: the table is updated by
-// hand, and an old NPL must not keep holding up a letter.
+// nonPerformingLoans trusts a low figure only while it is recent: the table is updated by
+// hand, and an old NPL must not keep holding up a letter. A high one stands until a newer
+// figure clears it, or going stale would lift the cap on the letter.
 func nonPerformingLoans(in Input) string {
 	own := ownMetric(in.LenderMetrics, in.Company.ID)
+	if own == nil {
+		return NeedsHistory
+	}
+	if own.NplPercent >= nplCeiling {
+		return Watch
+	}
 	quarters, _ := parse(in.Fundamentals)
-	if own == nil || len(quarters) == 0 {
+	if len(quarters) == 0 {
 		return NeedsHistory
 	}
 	year, err := fiscal.ParseYear(own.FiscalYear)
@@ -52,7 +62,7 @@ func nonPerformingLoans(in Input) string {
 	if 4*int(filed.year-year)+int(filed.quarter-quarter) > nplMaxLag {
 		return NeedsHistory
 	}
-	return verdictOf(own.NplPercent < nplCeiling)
+	return Holds
 }
 
 // lenderHealth is a company's newest NRB row against the listed lenders of its sector at

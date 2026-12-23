@@ -494,9 +494,10 @@
 						published {lender.publishedDate}; medians cover {lender.nplSector?.count ?? 0} listed lenders
 						at that quarter.
 					{/if}
-					NPL is the share of loans that borrowers have stopped repaying. The capital ratio is the lender's
-					own capital against its loans and other assets, weighted by risk; no check reads it. Nepal Rastra
-					Bank's figures are provisional and can trail the latest filing.
+					NPL is the share of loans that borrowers have stopped repaying; at 5% or more a lender is rated
+					C at best. The capital ratio is the lender's own capital against its loans and other assets,
+					weighted by risk; no check reads it. Nepal Rastra Bank's figures are provisional and can trail
+					the latest filing.
 				</p>
 			{/if}
 		</section>

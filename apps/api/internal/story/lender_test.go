@@ -50,6 +50,7 @@ func TestNonPerformingLoans(t *testing.T) {
 		{"on the line", "2083/84", "Q1", nabil.ID, 5, Watch},
 		{"two quarters behind", "2082/83", "Q3", nabil.ID, 4, Holds},
 		{"three quarters behind", "2082/83", "Q2", nabil.ID, 4, NeedsHistory},
+		{"high and three quarters behind", "2082/83", "Q2", nabil.ID, 6, Watch},
 		{"ahead of the filings", "2083/84", "Q2", nabil.ID, 4, Holds},
 		{"another lender's row", "2083/84", "Q1", 1, 4, NeedsHistory},
 	} {
@@ -67,5 +68,27 @@ func TestNonPerformingLoans(t *testing.T) {
 	}}
 	if got := verdict(Build(in), "Non-performing loans"); got != NeedsHistory {
 		t.Errorf("no filings: got %q", got)
+	}
+}
+
+func TestBadLoansCapTheLetter(t *testing.T) {
+	for _, tc := range []struct {
+		others int // of ten other checks, how many hold
+		npl    string
+		want   string
+	}{
+		{10, Holds, "A"},
+		{10, Watch, "C"},
+		{7, Watch, "C"},
+		{3, Watch, "D"},
+		{10, NeedsHistory, "B"},
+	} {
+		checks := []Check{{Name: nplCheck, Verdict: tc.npl}}
+		for i := range 10 {
+			checks = append(checks, Check{Verdict: verdictOf(i < tc.others)})
+		}
+		if got := rating(checks).Letter; got != tc.want {
+			t.Errorf("%d others hold, npl %s: got %q, want %q", tc.others, tc.npl, got, tc.want)
+		}
 	}
 }

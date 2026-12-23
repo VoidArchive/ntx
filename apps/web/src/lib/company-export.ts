@@ -44,7 +44,7 @@ const RATIOS: Record<string, { name: string; unit: string; basis: string }> = {
 };
 
 const LENDER_BASIS =
-	"From Nepal Rastra Bank's table of provisional figures, which can trail the latest filing. NPL is non-performing loans over total loans. CAR, the capital ratio, is total capital fund over risk-weighted assets. The sector medians cover listed lenders at the same quarter. The published check on non-performing loans reads this NPL and needs it to be at most two quarters behind the latest filing; no check reads CAR.";
+	"From Nepal Rastra Bank's table of provisional figures, which can trail the latest filing. NPL is non-performing loans over total loans. CAR, the capital ratio, is total capital fund over risk-weighted assets. The sector medians cover listed lenders at the same quarter. The published check on non-performing loans reads this NPL, and a lender at 5% or more is rated C at best. An NPL below 5% counts only while it is at most two quarters behind the latest filing. No check reads CAR.";
 
 export const sectorName = (sector: Sector) => sectorNames[sector] ?? 'Others';
 export const companyUrl = (symbol: string) => `${SITE_URL}/company/${encodeURIComponent(symbol)}`;
