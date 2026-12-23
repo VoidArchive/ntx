@@ -19,7 +19,8 @@ const parValue = 100
 // first. Paid-up is anchored on capitalAnchor; profit on EPS x shares, times
 // quarter/4 unless the company does not annualize. A decade shift is a
 // unit error, a 2-3x gap is NEPSE's loose annualization, and the gap between is
-// unresolvable, so that profit is dropped rather than guessed. listedCapital is
+// unresolvable, so that profit is dropped rather than guessed. One figure ten
+// times off the rest of the company's filings: slips.go. listedCapital is
 // the company's listed shares at par, 0 when unknown.
 func normalizeFundamentals(rows []nepse.Fundamental, listedCapital float64) []nepse.Fundamental {
 	out := onePerPeriod(rows)
@@ -29,12 +30,21 @@ func normalizeFundamentals(rows []nepse.Fundamental, listedCapital float64) []ne
 			r.PaidUpCapital = rescale(r.PaidUpCapital, anchor, 10)
 		}
 	}
+	ordered := byPeriod(out)
+	fixPaidUpSlips(ordered, listedCapital)
 	bookValuesPerShare(out)
+	fixBookValueSlips(ordered)
 
 	plainEPS := unannualizedEPS(out)
+	var slips []*nepse.Fundamental
 	for i := range out {
-		out[i].ProfitAmount = profitInRupees(out[i], plainEPS)
+		if r := &out[i]; tenfoldProfit(*r, plainEPS) != 0 {
+			slips = append(slips, r)
+		} else {
+			r.ProfitAmount = profitInRupees(*r, plainEPS)
+		}
 	}
+	fixProfitSlips(ordered, slips, plainEPS)
 	return out
 }
 
@@ -60,9 +70,12 @@ func profitInRupees(r nepse.Fundamental, plainEPS bool) float64 {
 		// A plausible profit decades above its EPS: the EPS is the odd figure
 		// (ANLB filed it as a fraction of par), so the profit stays as filed.
 		return r.ProfitAmount
-	default:
-		return rescale(r.ProfitAmount, expect, 1)
 	}
+	fixed := rescale(r.ProfitAmount, expect, 1)
+	if math.Abs(fixed) > 5*r.PaidUpCapital {
+		return r.ProfitAmount // the EPS is the odd figure here too (GUFL filed -13.99 as -1399)
+	}
+	return fixed
 }
 
 // maxBookValue is far above any real book value per share (the highest filed is
