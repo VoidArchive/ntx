@@ -10,21 +10,6 @@ import (
 	"database/sql"
 )
 
-const countUnratedCompanies = `-- name: CountUnratedCompanies :one
-SELECT COUNT(*) FROM companies c
-WHERE c.status = 'A'
-  AND NOT EXISTS (SELECT 1 FROM company_ratings r WHERE r.company_id = c.id AND r.version = ?)
-`
-
-// Listed companies without a rating from the current rule set: every one after a
-// deploy that changed the rules, the remainder after a sync that stopped part-way.
-func (q *Queries) CountUnratedCompanies(ctx context.Context, version int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUnratedCompanies, version)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const listScreener = `-- name: ListScreener :many
 SELECT c.id, c.symbol, c.name, c.sector,
   o.listed_shares,

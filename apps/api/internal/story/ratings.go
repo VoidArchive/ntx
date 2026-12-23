@@ -9,8 +9,8 @@ import (
 )
 
 // RatingVersion names the rule set; bump it when a check or the letter rule
-// changes so the startup fill recomputes every stored letter.
-const RatingVersion = 4
+// changes so no letter from the old rules is served.
+const RatingVersion = 5
 
 // SyncRatings stores every listed company's Rating for the screener, which
 // must not build 281 stories per request. The company page still computes live.

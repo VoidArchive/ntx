@@ -57,10 +57,3 @@ LEFT JOIN lender_metrics lm ON lm.id = (
 )
 WHERE c.status = 'A'
 ORDER BY c.symbol;
-
--- Listed companies without a rating from the current rule set: every one after a
--- deploy that changed the rules, the remainder after a sync that stopped part-way.
--- name: CountUnratedCompanies :one
-SELECT COUNT(*) FROM companies c
-WHERE c.status = 'A'
-  AND NOT EXISTS (SELECT 1 FROM company_ratings r WHERE r.company_id = c.id AND r.version = ?);

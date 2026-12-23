@@ -169,7 +169,7 @@ type GetCompanyStoryResponse struct {
 	Growth      []*Growth     `protobuf:"bytes,11,rep,name=growth,proto3" json:"growth,omitempty"`
 	// Oldest first.
 	Ownership []*OwnershipObservation `protobuf:"bytes,12,rep,name=ownership,proto3" json:"ownership,omitempty"`
-	// The ten published rules, in a fixed order (GLOSSARY: Check).
+	// The published rules that apply to the company, in a fixed order; lenders have one more (GLOSSARY: Check).
 	Checks []*Check `protobuf:"bytes,30,rep,name=checks,proto3" json:"checks,omitempty"`
 	// The checks summarised (GLOSSARY: Rating); the letter is empty when fewer than four evaluate.
 	Rating *Rating `protobuf:"bytes,31,opt,name=rating,proto3" json:"rating,omitempty"`
@@ -179,7 +179,7 @@ type GetCompanyStoryResponse struct {
 	SyncedAt    string `protobuf:"bytes,41,opt,name=synced_at,json=syncedAt,proto3" json:"synced_at,omitempty"`             // when NTX stored the newest price row, UTC, "2026-11-04 09:28"
 	FiledAt     string `protobuf:"bytes,42,opt,name=filed_at,json=filedAt,proto3" json:"filed_at,omitempty"`                // newest filing's published date, else the day NTX first stored it
 	FiledAtSeen bool   `protobuf:"varint,43,opt,name=filed_at_seen,json=filedAtSeen,proto3" json:"filed_at_seen,omitempty"` // filed_at is NTX's first-seen day, not the exchange's
-	// Lenders only, and only with a row from Nepal Rastra Bank. No check or rating reads it.
+	// Lenders only, and only with a row from Nepal Rastra Bank. The non-performing loans check reads its NPL; no check reads its CAR.
 	LenderHealth  *LenderHealth `protobuf:"bytes,50,opt,name=lender_health,json=lenderHealth,proto3" json:"lender_health,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -37,3 +37,35 @@ func TestLenderHealth(t *testing.T) {
 		t.Errorf("no row should be unset, got %v", h)
 	}
 }
+
+func TestNonPerformingLoans(t *testing.T) {
+	// NABIL's latest filed quarter is Q1 2083/84.
+	for _, tc := range []struct {
+		name, year, quarter string
+		id                  int64
+		npl                 float64
+		want                string
+	}{
+		{"below the line", "2083/84", "Q1", nabil.ID, 4.99, Holds},
+		{"on the line", "2083/84", "Q1", nabil.ID, 5, Watch},
+		{"two quarters behind", "2082/83", "Q3", nabil.ID, 4, Holds},
+		{"three quarters behind", "2082/83", "Q2", nabil.ID, 4, NeedsHistory},
+		{"ahead of the filings", "2083/84", "Q2", nabil.ID, 4, Holds},
+		{"another lender's row", "2083/84", "Q1", 1, 4, NeedsHistory},
+	} {
+		in := nabilFull()
+		in.LenderMetrics = []sqlc.ListSectorLenderMetricsRow{
+			{CompanyID: tc.id, FiscalYear: tc.year, Quarter: tc.quarter, NplPercent: tc.npl},
+		}
+		if got := verdict(Build(in), "Non-performing loans"); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	// No filed quarter to measure the lag against.
+	in := Input{Company: nabil, LenderMetrics: []sqlc.ListSectorLenderMetricsRow{
+		{CompanyID: nabil.ID, FiscalYear: "2083/84", Quarter: "Q1", NplPercent: 1},
+	}}
+	if got := verdict(Build(in), "Non-performing loans"); got != NeedsHistory {
+		t.Errorf("no filings: got %q", got)
+	}
+}

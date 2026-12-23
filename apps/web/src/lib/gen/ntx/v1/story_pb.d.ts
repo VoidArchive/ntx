@@ -144,7 +144,7 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
   ownership: OwnershipObservation[];
 
   /**
-   * The ten published rules, in a fixed order (GLOSSARY: Check).
+   * The published rules that apply to the company, in a fixed order; lenders have one more (GLOSSARY: Check).
    *
    * @generated from field: repeated ntx.v1.Check checks = 30;
    */
@@ -188,7 +188,7 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
   filedAtSeen: boolean;
 
   /**
-   * Lenders only, and only with a row from Nepal Rastra Bank. No check or rating reads it.
+   * Lenders only, and only with a row from Nepal Rastra Bank. The non-performing loans check reads its NPL; no check reads its CAR.
    *
    * @generated from field: ntx.v1.LenderHealth lender_health = 50;
    */

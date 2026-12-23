@@ -113,7 +113,7 @@
 					: 'border-border text-foreground'}"
 		title={verdicts.length
 			? verdicts.map((c) => `${c.name}: ${VERDICT[c.verdict]}`).join('; ')
-			: 'None of the ten published checks reads this section'}
+			: 'None of the published checks reads this section'}
 	>
 		{#if s.total === 0}
 			<CircleDashed class="size-3.5" aria-hidden="true" /> no checks
@@ -248,9 +248,9 @@
 						{:else}
 							Too few checks have history to rate.
 						{/if}
-						Each axis is the share of all its checks that hold, from the ten published rules, drawn out
-						from a small core. A check on watch or without history scores zero, and no company is rated
-						A while a check lacks history. Not a recommendation.
+						Each axis is the share of all its checks that hold, from the published rules, drawn out from
+						a small core. A check on watch or without history scores zero, and no company is rated A while
+						a check lacks history. Not a recommendation.
 					</p>
 				</div>
 			</div>
@@ -462,7 +462,7 @@
 				[],
 				axis('health'),
 				story?.fiscalYears.length
-					? 'Book value, profit and shares per fiscal year, from full-year filings.'
+					? `Book value, profit and shares per fiscal year, from full-year filings${isLender(company.sector) ? '; NPL and capital ratio, from Nepal Rastra Bank' : ''}.`
 					: `No full-year filings. ${lastFiling}`
 			)}
 			{#if story?.fiscalYears.length}
@@ -495,8 +495,8 @@
 						at that quarter.
 					{/if}
 					NPL is the share of loans that borrowers have stopped repaying. The capital ratio is the lender's
-					own capital against its loans and other assets, weighted by risk. Nepal Rastra Bank's figures
-					are provisional and can trail the latest filing.
+					own capital against its loans and other assets, weighted by risk; no check reads it. Nepal Rastra
+					Bank's figures are provisional and can trail the latest filing.
 				</p>
 			{/if}
 		</section>

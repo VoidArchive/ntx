@@ -14,9 +14,6 @@ type Querier interface {
 	// A fall past 15.1% is read as a bonus or rights ex-date, not a decline.
 	// Evidence and the Go twin: maxDayFall in internal/story/story.go.
 	CountBreadth(ctx context.Context, businessDate string) (CountBreadthRow, error)
-	// Listed companies without a rating from the current rule set: every one after a
-	// deploy that changed the rules, the remainder after a sync that stopped part-way.
-	CountUnratedCompanies(ctx context.Context, version int64) (int64, error)
 	DeleteAllBankMetrics(ctx context.Context) error
 	DeleteAllHoldings(ctx context.Context) error
 	// Rows stored before notice ids existed; the sync replaces them with the fetched ones.

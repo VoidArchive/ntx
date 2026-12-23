@@ -204,7 +204,7 @@
 			{data.rows.length} listed on NEPSE. Set a range on any ratio to narrow the list. PE, EPS and ROE
 			are over the last four quarters where four consecutive quarters exist, else from the latest filing,
 			and the As-of column says which; book value and yield use the latest filing; the rating is one letter
-			for its ten checks.
+			for its published checks, with one more for lenders, on non-performing loans.
 		</p>
 
 		<!-- Filters: every control writes the URL -->

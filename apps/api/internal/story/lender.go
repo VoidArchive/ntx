@@ -1,20 +1,64 @@
 package story
 
 import (
+	"strings"
+
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
 	"github.com/voidarchive/ntx/internal/database/sqlc"
+	"github.com/voidarchive/ntx/internal/fiscal"
 )
 
-// lenderHealth is a company's newest NRB row against the listed lenders of its sector at
-// that same quarter; nil without a row. rows is one sector's, newest first. No Check reads it.
-func lenderHealth(rows []sqlc.ListSectorLenderMetricsRow, companyID int64) *ntxv1.LenderHealth {
-	var own *sqlc.ListSectorLenderMetricsRow
+// nplCeiling is the non-performing loans rule's threshold, % of total loans. NTX's own
+// line, the same for every lender (ADR 0007).
+const nplCeiling = 5
+
+// nplMaxLag is how many quarters NRB's figure may trail the latest filing and still count.
+const nplMaxLag = 2
+
+// IsLender is the four NEPSE classes the lender rules apply to: commercial and
+// development banks, finance and microfinance (GLOSSARY: Lender).
+func IsLender(sector string) bool {
+	s := strings.ToLower(sector)
+	return strings.Contains(s, "bank") || strings.Contains(s, "finance")
+}
+
+// ownMetric is the company's newest NRB row, nil without one. rows is one sector's, newest first.
+func ownMetric(rows []sqlc.ListSectorLenderMetricsRow, companyID int64) *sqlc.ListSectorLenderMetricsRow {
 	for i := range rows {
 		if rows[i].CompanyID == companyID {
-			own = &rows[i]
-			break
+			return &rows[i]
 		}
 	}
+	return nil
+}
+
+// nonPerformingLoans reads NRB's figure only while it is recent: the table is updated by
+// hand, and an old NPL must not keep holding up a letter.
+func nonPerformingLoans(in Input) string {
+	own := ownMetric(in.LenderMetrics, in.Company.ID)
+	quarters, _ := parse(in.Fundamentals)
+	if own == nil || len(quarters) == 0 {
+		return NeedsHistory
+	}
+	year, err := fiscal.ParseYear(own.FiscalYear)
+	if err != nil {
+		return NeedsHistory
+	}
+	quarter, err := fiscal.ParseQuarter(own.Quarter)
+	if err != nil {
+		return NeedsHistory
+	}
+	filed := quarters[len(quarters)-1]
+	if 4*int(filed.year-year)+int(filed.quarter-quarter) > nplMaxLag {
+		return NeedsHistory
+	}
+	return verdictOf(own.NplPercent < nplCeiling)
+}
+
+// lenderHealth is a company's newest NRB row against the listed lenders of its sector at
+// that same quarter; nil without a row. The non-performing loans check reads the same row.
+func lenderHealth(rows []sqlc.ListSectorLenderMetricsRow, companyID int64) *ntxv1.LenderHealth {
+	own := ownMetric(rows, companyID)
 	if own == nil {
 		return nil
 	}

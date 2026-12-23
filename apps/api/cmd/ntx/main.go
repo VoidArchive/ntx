@@ -15,7 +15,6 @@ import (
 	"github.com/voidarchive/ntx/internal/lender"
 	"github.com/voidarchive/ntx/internal/nepse"
 	"github.com/voidarchive/ntx/internal/server"
-	"github.com/voidarchive/ntx/internal/story"
 	"github.com/voidarchive/ntx/internal/worker"
 )
 
@@ -122,20 +121,10 @@ func runServer() {
 	go func() {
 		_ = sched.Start(context.Background())
 	}()
-	// A fresh deploy has no ratings until the post-close job runs, a deploy that
-	// changed the rules has only stale ones, and a sync that stopped part-way
-	// left some; fill them now so the screener is not blank or mixed for a day.
+	// The CSV loaded above, the rules, or a sync that stopped part-way may have left stored
+	// letters behind what the company page computes live, so every start rates again (seconds).
 	go func() {
-		ctx := context.Background()
-		n, err := queries.CountUnratedCompanies(ctx, story.RatingVersion)
-		if err != nil {
-			slog.Error("count ratings", "error", err)
-			return
-		}
-		if n == 0 {
-			return
-		}
-		if err := w.SyncRatings(ctx); err != nil {
+		if err := w.SyncRatings(context.Background()); err != nil {
 			slog.Error("initial ratings failed", "error", err)
 		}
 	}()

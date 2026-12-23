@@ -36,4 +36,4 @@ Give the figure with its period and its source URL, which is the filing on nepal
 - The exchange annualizes quarterly EPS. For hydropower the first quarter is the monsoon, so its annualized EPS overstates the year. Quarter-only and trailing four-quarter figures are named as such.
 - Fiscal years are Nepali: 2082/83 runs from mid-July 2025 to mid-July 2026. Q1 starts in mid-July.
 - Price changes are not adjusted for bonus or rights shares.
-- The rating and the checks summarise published rules. Nothing here is investment advice.
+- The rating and the checks summarise published rules: the same ones for every company, plus one for banks, finance companies and microfinance, that NPL is below 5%. The 5% is NTX's own line. Nothing here is investment advice.

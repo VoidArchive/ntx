@@ -25,13 +25,6 @@ var verdictRank = map[string]int{Passes: 0, NeedsData: 1, TurnedAway: 2}
 // isHydro reads the sector string loosely: the exchange writes "Hydro Power", fixtures "Hydropower".
 func isHydro(sector string) bool { return strings.Contains(strings.ToLower(sector), "hydro") }
 
-// isLender is the four NEPSE classes the lender rules apply to: commercial and
-// development banks, finance and microfinance (GLOSSARY: Lender).
-func isLender(sector string) bool {
-	s := strings.ToLower(sector)
-	return strings.Contains(s, "bank") || strings.Contains(s, "finance")
-}
-
 // priced is a company's PE with the period its EPS names, as the screener prices it.
 type priced struct {
 	PE     float64
@@ -214,7 +207,7 @@ func (b rulebook) admit(row sqlc.ListScreenerRow) *ntxv1.Candidate {
 			return turn(reason)
 		}
 	}
-	if isLender(row.Sector) {
+	if story.IsLender(row.Sector) {
 		b.lender(row, c)
 	}
 	return c

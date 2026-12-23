@@ -83,11 +83,11 @@ func TestGetCompanyStoryChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No notices are stored, so the dividend rule cannot be judged; every check names its axis.
-	if cs := res.Msg.GetChecks(); len(cs) != 10 || cs[1].GetName() != "Quarterly profit" ||
+	if cs := res.Msg.GetChecks(); len(cs) != 11 || cs[1].GetName() != "Quarterly profit" ||
 		cs[1].GetVerdict() != Holds || cs[4].GetVerdict() != NeedsHistory || cs[8].GetAxis() != AxisValue {
 		t.Errorf("checks = %v", cs)
 	}
-	if r := res.Msg.GetRating(); r.GetTotal() != 10 || r.GetEvaluated() != 7 {
+	if r := res.Msg.GetRating(); r.GetTotal() != 11 || r.GetEvaluated() != 7 {
 		t.Errorf("rating coverage = %v", r)
 	}
 }
@@ -215,6 +215,11 @@ func TestSyncRatings(t *testing.T) {
 	ctx := context.Background()
 	q := database.OpenTestDB(t)
 	seed(t, q)
+	if err := q.InsertLenderMetric(ctx, sqlc.InsertLenderMetricParams{
+		CompanyID: nabil.ID, FiscalYear: "2083/84", Quarter: "Q1", NplPercent: 4.06, CarPercent: 11.66,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := SyncRatings(ctx, q); err != nil {
 		t.Fatal(err)
 	}
@@ -222,24 +227,23 @@ func TestSyncRatings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var nabil sqlc.ListScreenerRow
+	var row sqlc.ListScreenerRow
 	for _, r := range rows {
 		if r.Symbol == "NABIL" {
-			nabil = r
+			row = r
 		}
 	}
-	// The same letter the company page computes live for this fixture.
-	want := Build(mustLoad(t, q, "NABIL")).Rating.Letter
-	if nabil.Rating.String != want || !nabil.Rating.Valid {
-		t.Errorf("stored rating = %q, want %q", nabil.Rating.String, want)
-	}
-}
-
-func mustLoad(t *testing.T, q *sqlc.Queries, symbol string) Input {
-	t.Helper()
-	in, err := NewService(q).load(context.Background(), symbol)
+	// The letter and counts the company page serves, NPL check included.
+	res, err := NewService(q).GetCompanyStory(ctx, connect.NewRequest(&ntxv1.GetCompanyStoryRequest{Symbol: "NABIL"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return in
+	page := res.Msg.GetRating()
+	if !row.Rating.Valid || row.Rating.String != page.GetLetter() || row.Holds.Int64 != int64(page.GetHolds()) ||
+		row.Evaluated.Int64 != int64(page.GetEvaluated()) || row.Total.Int64 != int64(page.GetTotal()) {
+		t.Errorf("stored rating = %+v, the page says %v", row, page)
+	}
+	if c := res.Msg.GetChecks()[10]; c.GetName() != "Non-performing loans" || c.GetVerdict() != Holds {
+		t.Errorf("npl check = %v", c)
+	}
 }
