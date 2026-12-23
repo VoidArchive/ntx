@@ -41,7 +41,7 @@
 
 	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
 	const button = 'h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent';
-	const table = 'w-full text-sm whitespace-nowrap tabular-nums [&_td+td]:pl-3 [&_th+th]:pl-3';
+	const table = 'w-full text-sm whitespace-nowrap tabular-nums sm:[&_td+td]:pl-3 [&_th+th]:pl-3';
 	const th = 'py-2 font-normal';
 	const summary =
 		'cursor-pointer font-serif text-xl marker:text-muted-foreground [&::-webkit-details-marker]:hidden';
@@ -231,6 +231,10 @@
 	<span role="status" class="text-sm text-muted-foreground">{saved === name ? 'Saved' : ''}</span>
 {/snippet}
 
+<!-- Below sm the order sheet has no head, so each figure carries its column's name. -->
+{#snippet phoneLabel(text: string)}<span class="text-muted-foreground sm:hidden">{text}&nbsp;</span
+	>{/snippet}
+
 {#snippet openButton(symbol: string)}
 	<button
 		type="button"
@@ -329,20 +333,102 @@
 	</form>
 {/snippet}
 
+{#snippet lenderFigures(c: Candidate)}
+	{#if c.metricsPeriod}
+		<span class="text-foreground sm:text-sm"
+			>NPL {figure(c.nplPercent, '%')} · CAR {figure(c.carPercent, '%')} · {crore(
+				c.distributableProfit
+			)}</span
+		>
+		<a href={c.metricsSource} rel="noreferrer" class="block underline max-sm:py-1"
+			>{c.metricsPeriod}</a
+		>
+		{#if c.reason}<span class="block">{c.reason}</span>{/if}
+	{:else}
+		{#if !c.reason && c.basin}{@render phoneLabel('Basin')}{/if}{c.reason || c.basin || c.note}
+	{/if}
+{/snippet}
+
+{#snippet enterFigures(c: Candidate)}
+	<button
+		type="button"
+		class="text-xs text-muted-foreground underline underline-offset-2 max-sm:py-1"
+		onclick={() => (entering = entering === c.symbol ? undefined : c.symbol)}
+		>{entering === c.symbol
+			? 'Close'
+			: `Enter ${wanted(c).quarter ?? ''} ${wanted(c).fiscalYear ?? ''} for ${c.symbol}`}</button
+	>
+	{#if entering === c.symbol}
+		<BankMetricForm symbol={c.symbol} {...wanted(c)} />
+	{/if}
+{/snippet}
+
+{#snippet gateValue(g: Gate)}
+	{#if !isEvent(g)}
+		{figure(g.value, g.unit)}{#if g.prior !== undefined}
+			<span class="text-xs text-muted-foreground"> vs {figure(g.prior, g.unit)}</span>{/if}
+	{/if}
+{/snippet}
+
+{#snippet gatePeriod(g: Gate)}
+	{#if isEvent(g)}
+		checked {g.checkedOn || 'never'}
+	{:else if g.source}<a
+			href={g.source}
+			class="underline max-sm:inline-block max-sm:py-1"
+			rel="noreferrer">{g.period}</a
+		>{:else}{g.period || 'no period'}{/if}
+{/snippet}
+
+<!-- A candidate on a phone: the entry first, then every other column with its label. -->
+{#snippet candidateItem(c: Candidate)}
+	<div class="flex flex-wrap items-center gap-x-3">
+		<a href="/company/{c.symbol}" class="py-1 font-medium hover:underline">{c.symbol}</a>
+		<span class="ml-auto"><span class="text-muted-foreground">Entry</span> {n(c.shares)}</span>
+		<span><span class="text-muted-foreground">Cost</span> {rs(c.costRs, 0)}</span>
+	</div>
+	<p class="truncate text-xs text-muted-foreground">{c.name}</p>
+	<p class="mt-1 flex flex-wrap gap-x-3 text-xs">
+		<span><span class="text-muted-foreground">Rating</span> {c.rating}</span>
+		<span
+			><span class="text-muted-foreground">Close</span>
+			{rs(c.close)}{#if c.closeDay !== closeDay}<span class="text-muted-foreground"
+					>, {c.closeDay || 'date not recorded'}</span
+				>{/if}</span
+		>
+		<span><span class="text-muted-foreground">Months</span> {rs(c.months, 1)}</span>
+		<span class="text-muted-foreground">{c.sector}</span>
+		<span
+			><span class="text-muted-foreground">PE</span>
+			{#if c.pe === undefined}not recorded{:else}{rs(c.pe, 1)}x
+				<span class="text-muted-foreground">{c.pePeriod}</span>{/if}</span
+		>
+		{#if c.annualizedPe !== undefined}
+			<span
+				><span class="text-muted-foreground">Latest PE</span>
+				{rs(c.annualizedPe, 1)}x
+				<span class="text-muted-foreground">on {c.annualizedPeriod}</span></span
+			>
+		{/if}
+		<span
+			><span class="text-muted-foreground">Sector median</span>
+			{c.sectorPeMedian === undefined ? 'not recorded' : `${rs(c.sectorPeMedian, 1)}x`}</span
+		>
+		{#if c.behind}<span class="text-muted-foreground">{c.behind}</span>{/if}
+	</p>
+	<div class="text-xs text-muted-foreground">{@render lenderFigures(c)}</div>
+{/snippet}
+
 {#snippet candidateRows(list: Candidate[])}
 	{#each list as c (c.symbol)}
 		<tr class="border-b border-border/50 hover:bg-accent/40">
 			<td class="py-1.5">
 				<a href="/company/{c.symbol}" class="font-medium hover:underline">{c.symbol}</a>
-				<!-- The pinned first column must stay narrow on a phone, or it covers the row it names -->
 				<span
-					class="ml-2 inline-block max-w-32 truncate align-bottom text-muted-foreground max-sm:hidden"
+					class="ml-2 inline-block max-w-32 truncate align-bottom text-muted-foreground"
 					title={c.name}>{c.name}</span
 				>
-				{#if c.behind}<span
-						class="block text-xs text-muted-foreground max-sm:w-28 max-sm:whitespace-normal"
-						>{c.behind}</span
-					>{/if}
+				{#if c.behind}<span class="block text-xs text-muted-foreground">{c.behind}</span>{/if}
 			</td>
 			<td class="py-1.5 text-muted-foreground">{c.sector}</td>
 			<td class="py-1.5">{c.rating}</td>
@@ -363,18 +449,8 @@
 			<td class="py-1.5 text-right text-muted-foreground"
 				>{c.sectorPeMedian === undefined ? 'not recorded' : `${rs(c.sectorPeMedian, 1)}x`}</td
 			>
-			<td class="max-w-xs py-1.5 text-xs whitespace-normal text-muted-foreground max-sm:min-w-48">
-				{#if c.metricsPeriod}
-					<span class="text-sm text-foreground"
-						>NPL {figure(c.nplPercent, '%')} · CAR {figure(c.carPercent, '%')} · {crore(
-							c.distributableProfit
-						)}</span
-					>
-					<a href={c.metricsSource} rel="noreferrer" class="block underline">{c.metricsPeriod}</a>
-					{#if c.reason}<span class="block">{c.reason}</span>{/if}
-				{:else}
-					{c.reason || c.basin || c.note}
-				{/if}
+			<td class="max-w-xs py-1.5 text-xs whitespace-normal text-muted-foreground">
+				{@render lenderFigures(c)}
 			</td>
 			<td class="py-1.5 text-right">{n(c.shares)}</td>
 			<td class="py-1.5 text-right">{rs(c.costRs, 0)}</td>
@@ -437,9 +513,10 @@
 							oninput={() => (saved = '')}
 							class="mt-1"
 						>
-							<div class="@container table-scroll">
-								<table class={table}>
-									<thead class="text-xs text-muted-foreground">
+							<!-- One table at every width: a hidden second copy would submit its carry fields too. -->
+							<div class="@container sm:table-scroll">
+								<table class="{table} max-sm:block">
+									<thead class="text-xs text-muted-foreground max-sm:hidden">
 										<tr class="border-b border-border">
 											<th class="{th} text-left">Symbol</th>
 											<th class="{th} text-right">Available</th>
@@ -451,22 +528,35 @@
 									</thead>
 									{#each sheet.lines as l (l.symbol)}
 										{@const date = ownDate(p.holdings.find((h) => h.symbol === l.symbol))}
-										<tbody class="border-b border-border/50">
-											<tr>
-												<td class="py-1.5 font-medium">{l.symbol}</td>
-												<td class="py-1.5 text-right"
-													>{l.availableRs ? rs(l.availableRs, 0) : '—'}</td
+										<tbody class="border-b border-border/50 max-sm:block max-sm:py-2">
+											<tr class="max-sm:grid max-sm:grid-cols-[1fr_auto_auto] max-sm:gap-x-3">
+												<td class="font-medium sm:py-1.5">{l.symbol}</td>
+												<td
+													class="max-sm:col-start-1 max-sm:row-start-2 max-sm:text-xs sm:py-1.5 sm:text-right"
+													>{@render phoneLabel('Available')}{l.availableRs
+														? rs(l.availableRs, 0)
+														: '—'}</td
 												>
-												<td class="py-1.5 text-right">
-													{l.close === undefined ? 'not recorded' : rs(l.close)}
+												<td
+													class="max-sm:col-start-1 max-sm:row-start-3 max-sm:text-xs max-sm:whitespace-normal sm:py-1.5 sm:text-right"
+												>
+													{@render phoneLabel('Close')}{l.close === undefined
+														? 'not recorded'
+														: rs(l.close)}
 													{#if date}
-														<span class="block text-xs text-muted-foreground">{date}</span>
+														<span class="text-xs text-muted-foreground sm:block">{date}</span>
 													{/if}
 												</td>
-												<td class="py-1.5 text-right">{l.shares ? n(l.shares) : '—'}</td>
-												<td class="py-1.5 text-right">{l.costRs ? rs(l.costRs, 0) : '—'}</td>
-												<td class="py-1.5 text-right">
-													<input
+												<td class="text-right sm:py-1.5"
+													>{@render phoneLabel('Shares')}{l.shares ? n(l.shares) : '—'}</td
+												>
+												<td class="text-right sm:py-1.5"
+													>{@render phoneLabel('Cost')}{l.costRs ? rs(l.costRs, 0) : '—'}</td
+												>
+												<td
+													class="text-right max-sm:col-span-2 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-2 max-sm:text-xs sm:py-1.5"
+												>
+													{@render phoneLabel('Carry out')}<input
 														type="number"
 														name="carry:{l.symbol}"
 														min="0"
@@ -478,13 +568,13 @@
 												</td>
 											</tr>
 											{#if l.note}
-												<tr>
+												<tr class="max-sm:block">
 													<td
 														colspan="6"
-														class="pb-1.5 text-xs whitespace-normal text-muted-foreground"
+														class="text-xs whitespace-normal text-muted-foreground max-sm:block max-sm:pt-1 sm:pb-1.5"
 													>
 														<!-- Pinned to the scroll box and capped at its width, so the note reads whole while the figures scroll -->
-														<p class="sticky left-0 max-w-[calc(100cqw-3rem)] max-sm:left-6">
+														<p class="sm:sticky sm:left-0 sm:max-w-[calc(100cqw-3rem)]">
 															{l.note}
 														</p>
 													</td>
@@ -850,7 +940,26 @@
 			<p class="mt-1 text-sm text-muted-foreground">
 				Your written conditions against the latest filings. Each verdict names the period it read.
 			</p>
-			<div class="table-scroll mt-3">
+			<ul class="mt-2 text-sm tabular-nums sm:hidden" aria-label="Gates">
+				{#each gates as g (g.id)}
+					<li class="border-b border-border/50 py-2">
+						<div class="flex flex-wrap items-baseline gap-x-3">
+							<span class="font-medium">{g.symbol}</span>
+							<span class="font-medium">{verdictOf(g)}</span>
+							<span class="ml-auto">{@render gateValue(g)}</span>
+						</div>
+						<div class="flex flex-wrap items-baseline gap-x-3 text-xs">
+							<span>{g.label}</span>
+							<span class="text-muted-foreground">{@render gatePeriod(g)}</span>
+						</div>
+					</li>
+				{:else}
+					<li class="py-3 text-muted-foreground">
+						No gates written. Open a holding above to write one.
+					</li>
+				{/each}
+			</ul>
+			<div class="table-scroll mt-3 max-sm:hidden">
 				<table class={table}>
 					<thead class="text-xs text-muted-foreground">
 						<tr class="border-b border-border">
@@ -867,19 +976,10 @@
 								<td class="py-1.5 font-medium">{g.symbol}</td>
 								<td class="py-1.5">{g.label}</td>
 								<td class="py-1.5 text-right">
-									{#if !isEvent(g)}
-										{figure(g.value, g.unit)}{#if g.prior !== undefined}
-											<span class="text-xs text-muted-foreground">
-												vs {figure(g.prior, g.unit)}</span
-											>{/if}
-									{/if}
+									{@render gateValue(g)}
 								</td>
 								<td class="py-1.5 text-xs text-muted-foreground">
-									{#if isEvent(g)}
-										checked {g.checkedOn || 'never'}
-									{:else if g.source}<a href={g.source} class="underline" rel="noreferrer"
-											>{g.period}</a
-										>{:else}{g.period || 'no period'}{/if}
+									{@render gatePeriod(g)}
 								</td>
 								<td class="py-1.5 font-medium">{verdictOf(g)}</td>
 							</tr>
@@ -906,7 +1006,16 @@
 				that reaches the minimum.
 			</p>
 			{@render closeLine()}
-			<div class="table-scroll mt-1">
+			<ul class="mt-1 text-sm tabular-nums sm:hidden" aria-label="Candidates">
+				{#each passes as c (c.symbol)}
+					<li class="border-b border-border/50 py-2">{@render candidateItem(c)}</li>
+				{:else}
+					<li class="py-3 text-muted-foreground">
+						No company passes the rules at the latest close.
+					</li>
+				{/each}
+			</ul>
+			<div class="table-scroll mt-1 max-sm:hidden">
 				<table class={table}>
 					<thead class="text-xs text-muted-foreground">
 						<tr class="border-b border-border">
@@ -942,7 +1051,15 @@
 					passes until its quarter is typed with the filing's date and URL.
 				</p>
 				{@render closeLine()}
-				<div class="table-scroll mt-1">
+				<ul class="mt-1 text-sm tabular-nums sm:hidden" aria-label="Candidates that need data">
+					{#each needing as c (c.symbol)}
+						<li class="border-b border-border/50 py-2">
+							{@render candidateItem(c)}
+							{@render enterFigures(c)}
+						</li>
+					{/each}
+				</ul>
+				<div class="table-scroll mt-1 max-sm:hidden">
 					<table class={table}>
 						<thead class="text-xs text-muted-foreground">
 							<tr class="border-b border-border">
@@ -963,17 +1080,7 @@
 								{@render candidateRows([c])}
 								<tr class="border-b border-border/50">
 									<td colspan="10" class="py-1">
-										<button
-											type="button"
-											class="text-xs text-muted-foreground underline underline-offset-2"
-											onclick={() => (entering = entering === c.symbol ? undefined : c.symbol)}
-											>{entering === c.symbol
-												? 'Close'
-												: `Enter ${wanted(c).quarter ?? ''} ${wanted(c).fiscalYear ?? ''} for ${c.symbol}`}</button
-										>
-										{#if entering === c.symbol}
-											<BankMetricForm symbol={c.symbol} {...wanted(c)} />
-										{/if}
+										{@render enterFigures(c)}
 									</td>
 								</tr>
 							{/each}
