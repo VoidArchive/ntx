@@ -324,6 +324,11 @@ func screenerRow(r sqlc.ListScreenerRow, quarterly []sqlc.Fundamental) *ntxv1.Sc
 		CloseDate: r.BusinessDate.String,
 	}
 	row.RatingCoverage = coverage(r)
+	if r.NplPercent.Valid {
+		row.NplPercent = &r.NplPercent.Float64
+		row.CarPercent = &r.CarPercent.Float64
+		row.LenderMetricsPeriod = r.LenderQuarter.String + " " + r.LenderFiscalYear.String
+	}
 	// Trailing four-quarter EPS where it exists, else the annualized filing; the period says which.
 	earnings, priced := story.LatestEarnings(quarterly)
 	if priced {

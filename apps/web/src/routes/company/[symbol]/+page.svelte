@@ -22,7 +22,7 @@
 	import type { Claim, Check } from '#lib/gen/ntx/v1/story_pb.js';
 	import BankMetricForm from '#lib/components/portfolio/BankMetricForm.svelte';
 	import { companyJsonLd, companyUrl } from '#lib/company-export.js';
-	import { sectorNames } from '#lib/utils.js';
+	import { isLender, sectorNames } from '#lib/utils.js';
 
 	let { data } = $props();
 
@@ -70,6 +70,8 @@
 		const n = v.toLocaleString('en-NP', { maximumFractionDigits: 2 });
 		return ratio === 'eps' ? `Rs ${n}` : ratio === 'yield' ? `${n}%` : `${n}x`;
 	}
+
+	const percent = (v: number) => `${v.toLocaleString('en-NP', { maximumFractionDigits: 2 })}%`;
 
 	function claims(...kinds: string[]): Claim[] {
 		return (story?.claims ?? []).filter((c) => kinds.includes(c.kind));
@@ -467,6 +469,35 @@
 				<div class="mt-6">
 					<FiscalYears years={story.fiscalYears} growth={story.growth} />
 				</div>
+			{/if}
+			{#if isLender(company.sector)}
+				{@const lender = story?.lenderHealth}
+				<dl class="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+					{#each [['NPL', lender?.nplPercent, lender?.nplSector], ['Capital ratio', lender?.carPercent, lender?.carSector]] as const as [label, value, sector] (label)}
+						<div>
+							<dt class="text-xs text-muted-foreground">{label}</dt>
+							<dd class="mt-0.5 font-serif text-2xl font-medium tabular-nums">
+								{value !== undefined ? percent(value) : 'not recorded'}
+							</dd>
+							<dd class="text-xs text-muted-foreground tabular-nums">
+								{sector ? `sector median ${percent(sector.median)}` : 'no sector figures'}
+							</dd>
+						</div>
+					{/each}
+				</dl>
+				<p class="mt-2 text-xs text-muted-foreground">
+					{#if lender}
+						{lender.period}, from
+						<a href={lender.sourceUrl} class="underline hover:text-foreground" rel="noreferrer"
+							>Nepal Rastra Bank's table</a
+						>
+						published {lender.publishedDate}; medians cover {lender.nplSector?.count ?? 0} listed lenders
+						at that quarter.
+					{/if}
+					NPL is the share of loans that borrowers have stopped repaying. The capital ratio is the lender's
+					own capital against its loans and other assets, weighted by risk. Nepal Rastra Bank's figures
+					are provisional and can trail the latest filing.
+				</p>
 			{/if}
 		</section>
 

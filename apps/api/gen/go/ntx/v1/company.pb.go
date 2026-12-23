@@ -120,8 +120,12 @@ type ScreenerRow struct {
 	ChangePercent  *float64               `protobuf:"fixed64,14,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"` // %, on the previous close; unset without one or on an ex-date
 	Roe            *float64               `protobuf:"fixed64,15,opt,name=roe,proto3,oneof" json:"roe,omitempty"`                                          // %, `eps` over book value per share; unset without both
 	RatingCoverage string                 `protobuf:"bytes,16,opt,name=rating_coverage,json=ratingCoverage,proto3" json:"rating_coverage,omitempty"`      // "5 of 10 hold, 9 evaluated"; "" when unrated
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Nepal Rastra Bank's figures, lenders only; their quarter can trail `period`.
+	NplPercent          *float64 `protobuf:"fixed64,17,opt,name=npl_percent,json=nplPercent,proto3,oneof" json:"npl_percent,omitempty"`
+	CarPercent          *float64 `protobuf:"fixed64,18,opt,name=car_percent,json=carPercent,proto3,oneof" json:"car_percent,omitempty"`
+	LenderMetricsPeriod string   `protobuf:"bytes,19,opt,name=lender_metrics_period,json=lenderMetricsPeriod,proto3" json:"lender_metrics_period,omitempty"` // "Q1 2083/84"; "" without a row
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ScreenerRow) Reset() {
@@ -262,6 +266,27 @@ func (x *ScreenerRow) GetRoe() float64 {
 func (x *ScreenerRow) GetRatingCoverage() string {
 	if x != nil {
 		return x.RatingCoverage
+	}
+	return ""
+}
+
+func (x *ScreenerRow) GetNplPercent() float64 {
+	if x != nil && x.NplPercent != nil {
+		return *x.NplPercent
+	}
+	return 0
+}
+
+func (x *ScreenerRow) GetCarPercent() float64 {
+	if x != nil && x.CarPercent != nil {
+		return *x.CarPercent
+	}
+	return 0
+}
+
+func (x *ScreenerRow) GetLenderMetricsPeriod() string {
+	if x != nil {
+		return x.LenderMetricsPeriod
 	}
 	return ""
 }
@@ -917,7 +942,7 @@ const file_ntx_v1_company_proto_rawDesc = "" +
 	"\x14ntx/v1/company.proto\x12\x06ntx.v1\x1a\x13ntx/v1/common.proto\"\x15\n" +
 	"\x13ListScreenerRequest\"?\n" +
 	"\x14ListScreenerResponse\x12'\n" +
-	"\x04rows\x18\x01 \x03(\v2\x13.ntx.v1.ScreenerRowR\x04rows\"\xb9\x04\n" +
+	"\x04rows\x18\x01 \x03(\v2\x13.ntx.v1.ScreenerRowR\x04rows\"\xd9\x05\n" +
 	"\vScreenerRow\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12&\n" +
@@ -937,7 +962,13 @@ const file_ntx_v1_company_proto_rawDesc = "" +
 	"close_date\x18\r \x01(\tR\tcloseDate\x12*\n" +
 	"\x0echange_percent\x18\x0e \x01(\x01H\aR\rchangePercent\x88\x01\x01\x12\x15\n" +
 	"\x03roe\x18\x0f \x01(\x01H\bR\x03roe\x88\x01\x01\x12'\n" +
-	"\x0frating_coverage\x18\x10 \x01(\tR\x0eratingCoverageB\b\n" +
+	"\x0frating_coverage\x18\x10 \x01(\tR\x0eratingCoverage\x12$\n" +
+	"\vnpl_percent\x18\x11 \x01(\x01H\tR\n" +
+	"nplPercent\x88\x01\x01\x12$\n" +
+	"\vcar_percent\x18\x12 \x01(\x01H\n" +
+	"R\n" +
+	"carPercent\x88\x01\x01\x122\n" +
+	"\x15lender_metrics_period\x18\x13 \x01(\tR\x13lenderMetricsPeriodB\b\n" +
 	"\x06_closeB\x05\n" +
 	"\x03_peB\x05\n" +
 	"\x03_pbB\x06\n" +
@@ -946,7 +977,9 @@ const file_ntx_v1_company_proto_rawDesc = "" +
 	"\v_market_capB\v\n" +
 	"\t_turnoverB\x11\n" +
 	"\x0f_change_percentB\x06\n" +
-	"\x04_roe\"\xc0\x01\n" +
+	"\x04_roeB\x0e\n" +
+	"\f_npl_percentB\x0e\n" +
+	"\f_car_percent\"\xc0\x01\n" +
 	"\x14ListCompaniesRequest\x12+\n" +
 	"\x06sector\x18\x01 \x01(\x0e2\x0e.ntx.v1.SectorH\x00R\x06sector\x88\x01\x01\x12\x19\n" +
 	"\x05query\x18\x02 \x01(\tH\x01R\x05query\x88\x01\x01\x12\x19\n" +

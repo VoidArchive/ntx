@@ -1,7 +1,7 @@
 import { apiBaseUrl, createApiClient } from '#lib/api/client.js';
 import { NOTICE, companyUrl, sectorName, toJson } from '#lib/company-export.js';
 import { PUBLIC_JSON, SHORT_CACHE } from '#lib/server/company-response.js';
-import { SITE_URL } from '#lib/utils.js';
+import { SITE_URL, isLender } from '#lib/utils.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async () => {
@@ -25,6 +25,10 @@ export const GET: RequestHandler = async () => {
 			close_date: 'The trading day of close_rs, market_cap_rs and turnover_rs.',
 			dividend_yield_percent:
 				'Cash dividend over close_rs. Its fiscal year is not recorded here; see company_url. Null when the latest notice gives no figure.',
+			lender_metrics_period:
+				"The quarter of npl_percent and car_percent, which can trail ratio_period. Both are Nepal Rastra Bank's provisional figures for banks, finance companies and microfinance; the published date and source are in the full record at company_url.",
+			npl_percent: 'Non-performing loans over total loans.',
+			car_percent: 'Capital ratio: total capital fund over risk-weighted assets.',
 			rating: 'A to D from the share of published checks that hold. Not a recommendation.',
 			company_url: 'Append .json or .md for the full record with filing URLs.',
 			null: 'Not recorded, or not defined, such as pe when EPS is not positive.'
@@ -42,6 +46,9 @@ export const GET: RequestHandler = async () => {
 			roe_percent: r.roe ?? null,
 			ratio_period: r.period || 'not recorded',
 			dividend_yield_percent: r.yield ?? null,
+			npl_percent: r.nplPercent ?? null,
+			car_percent: r.carPercent ?? null,
+			lender_metrics_period: isLender(r.sector) ? r.lenderMetricsPeriod || 'not recorded' : null,
 			market_cap_rs: r.marketCap ?? null,
 			turnover_rs: r.turnover ?? null,
 			rating: r.rating || null,

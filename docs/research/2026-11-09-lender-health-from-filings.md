@@ -68,5 +68,7 @@ figure is worse than none. Two cheaper paths to test before building it:
    Two figures from the text filings, with "not recorded" for the rest, might
    be enough for one Health check for lenders, stated with its coverage.
 
+Update, 2026-12-23: option 1 answered it. NRB publishes institution-wise tables with NPL and capital ratio for every listed lender; `scripts/fetch_nrb.py` reads them (`docs/data.md`).
+
 Until one of those lands, the Health axis for lenders stays as it is (book value
 growth), and the company page says nothing it cannot source.

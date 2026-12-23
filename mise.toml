@@ -7,7 +7,7 @@ depends = ["dev-api", "dev-web"]
 [tasks.dev-api]
 description = "Go API with hot reload (air)"
 dir = "{{config_root}}/apps/api"
-env = { NTX_PLANTS_CSV = "{{config_root}}/data/hydro_plants.csv" }
+env = { NTX_PLANTS_CSV = "{{config_root}}/data/hydro_plants.csv", NTX_LENDERS_CSV = "{{config_root}}/data/lender_metrics.csv" }
 run = "air"
 
 [tasks.dev-web]
@@ -77,7 +77,8 @@ select 'fundamentals', count(*), min(fiscal_year), max(fiscal_year) from fundame
 select 'corporate_actions', count(*), min(fiscal_year), max(fiscal_year) from corporate_actions union all
 select 'ownership', count(*), min(updated_at), max(updated_at) from ownership union all
 select 'hydro_plants', count(*), min(symbol), max(symbol) from hydro_plants union all
-select 'hydro_readings', count(*), min(day), max(day) from hydro_readings;"
+select 'hydro_readings', count(*), min(day), max(day) from hydro_readings union all
+select 'lender_metrics', count(*), min(fiscal_year || ' ' || quarter), max(fiscal_year || ' ' || quarter) from lender_metrics;"
 '''
 
 [tasks.shot]

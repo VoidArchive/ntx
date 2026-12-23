@@ -51,6 +51,20 @@ message GetCompanyStoryResponse {
   string synced_at = 41;   // when NTX stored the newest price row, UTC, "2026-11-04 09:28"
   string filed_at = 42;    // newest filing's published date, else the day NTX first stored it
   bool filed_at_seen = 43; // filed_at is NTX's first-seen day, not the exchange's
+  // Lenders only, and only with a row from Nepal Rastra Bank. No check or rating reads it.
+  LenderHealth lender_health = 50;
+}
+
+// A lender's latest NPL and capital ratio as Nepal Rastra Bank published them (GLOSSARY: NPL,
+// Capital ratio). The sector ranges cover its listed lenders at the same quarter.
+message LenderHealth {
+  string period = 1;         // "Q1 2083/84"
+  string published_date = 2; // "2026-11-27"
+  string source_url = 3;
+  double npl_percent = 4;
+  double car_percent = 5; // negative when losses exceed capital
+  Range npl_sector = 6;
+  Range car_sector = 7;
 }
 
 message Peer {

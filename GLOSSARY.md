@@ -56,6 +56,14 @@ _Avoid_: picks, recommendations, ideas, best buys
 A company in the Commercial Banks, Development Banks, Finance or Microfinance sector. The lender rules apply to it and to nothing else; a Lender with no bank row for its latest filed quarter is Needs data among the Candidates and never passes.
 _Avoid_: bank (for the four sectors together), financial institution, BFI
 
+**NPL**:
+Non-performing loans over a Lender's total loans, as a percentage, gross of provisions, as Nepal Rastra Bank publishes it for each institution. Shown with its own quarter, which can trail the latest filing. The owner's own bank row is separate and is the only one the Candidates and Gates read.
+_Avoid_: net NPL, bad loans (as the display word), NPA
+
+**Capital ratio**:
+A Lender's total capital fund (Tier 1 and Tier 2) over its risk-weighted assets, as a percentage, as Nepal Rastra Bank publishes it; CAR in field names and tables. Negative when losses exceed capital.
+_Avoid_: core capital ratio, CCAR, solvency
+
 **Turned away**:
 A company the owner's rules do not admit, always with the rule that turned it away and its figure in one sentence: "NPL 7.64% above the 5% ceiling, Q1 2083/84". Every rejection is explainable without reading the code.
 _Avoid_: rejected, failed, excluded

@@ -58,6 +58,11 @@ func (s *Service) GetCompanyStory(
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("sector peers: %w", err))
 	}
 	res.Peers = peers(rows, in.Quarterly)
+	metrics, err := s.queries.ListSectorLenderMetrics(ctx, in.Company.Sector)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("lender metrics: %w", err))
+	}
+	res.LenderHealth = lenderHealth(metrics, in.Company.ID)
 	return connect.NewResponse(res), nil
 }
 
