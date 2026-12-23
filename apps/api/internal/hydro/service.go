@@ -11,7 +11,6 @@ import (
 
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
 	"github.com/voidarchive/ntx/gen/go/ntx/v1/ntxv1connect"
-	"github.com/voidarchive/ntx/internal/company"
 	"github.com/voidarchive/ntx/internal/database/sqlc"
 	"github.com/voidarchive/ntx/internal/story"
 )
@@ -115,6 +114,12 @@ func (s *Service) plants(ctx context.Context) ([]*ntxv1.Plant, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list plants: %w", err)
 	}
+	// Every company's quarterly rows, so PE is priced as the screener prices it.
+	earningsRows, err := s.queries.ListEarningsRows(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("earnings: %w", err)
+	}
+	quarterly := story.ByCompany(earningsRows)
 	latestRows, err := s.queries.ListLatestReadings(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("latest readings: %w", err)
@@ -130,7 +135,7 @@ func (s *Service) plants(ctx context.Context) ([]*ntxv1.Plant, error) {
 	today := s.now().In(nepalTime)
 	out := make([]*ntxv1.Plant, 0, len(rows))
 	for _, r := range rows {
-		p := toPlant(r)
+		p := toPlant(r, quarterly[r.CompanyID.Int64])
 		if v, ok := p95[r.ID]; ok {
 			p.DischargeP95 = &v
 			p.Threshold = Threshold(v)
@@ -171,19 +176,21 @@ func (s *Service) percentiles(ctx context.Context) (map[int64]float64, error) {
 	return p95, nil
 }
 
-func toPlant(r sqlc.ListHydroPlantsRow) *ntxv1.Plant {
+func toPlant(r sqlc.ListHydroPlantsRow, quarterly []sqlc.Fundamental) *ntxv1.Plant {
 	p := &ntxv1.Plant{
 		Id: r.ID, Symbol: r.Symbol, CompanyName: r.CompanyName.String, Plant: r.Plant, River: r.River,
 		Basin: r.Basin, District: r.District, Mw: r.Mw, Lat: r.Lat, Lon: r.Lon, Status: r.Status,
 		SourceUrl: r.SourceUrl, Rating: r.Rating.String, CloseDate: r.CloseDate.String,
-		Period: company.Period(sqlc.Fundamental{FiscalYear: r.FiscalYear.String, Quarter: r.Quarter.String}),
+	}
+	earnings, priced := story.LatestEarnings(quarterly)
+	if priced {
+		p.Period = earnings.Period
 	}
 	if r.ClosePrice.Valid {
 		close := r.ClosePrice.Float64
 		p.Close = &close
-		// The screener's PE: latest close over the latest quarterly EPS, loss-makers unrated.
-		if r.Eps.Float64 > 0 {
-			pe := close / r.Eps.Float64
+		if priced && earnings.EPS > 0 {
+			pe := close / earnings.EPS
 			p.Pe = &pe
 		}
 	}

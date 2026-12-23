@@ -112,7 +112,7 @@ func (x *GetPriceResponse) GetPrice() *Price {
 type GetPriceHistoryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	Days          *int32                 `protobuf:"varint,2,opt,name=days,proto3,oneof" json:"days,omitempty"` // defaults to 365
+	Days          *int32                 `protobuf:"varint,2,opt,name=days,proto3,oneof" json:"days,omitempty"` // calendar days back from today in Nepal, not trading sessions; defaults to 365
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

@@ -24,6 +24,7 @@ const (
 	recentDays       = 7  // each run re-reads a week so a missed morning fills itself
 	rainBackfillDays = 92 // the forecast endpoint's maximum reach into the past
 	dischargeYears   = 10 // the percentile window; older rows are never stored
+	maxMissingDays   = 30 // more holes than this inside the stored span and the history is loaded again
 )
 
 // Nepal has no daylight saving, so a fixed zone avoids depending on tzdata.
@@ -124,17 +125,17 @@ func SyncReadings(ctx context.Context, q *sqlc.Queries, w *Weather, today time.T
 	return nil
 }
 
-// syncPlant reads a week of both figures, or on a plant's first run 92 days of
-// rain and ten years of discharge, and stores only days up to today.
+// syncPlant reads a week of both figures, or for a plant without a whole history
+// 92 days of rain and ten years of discharge, and stores only days up to today.
 func syncPlant(ctx context.Context, q *sqlc.Queries, w *Weather, p sqlc.HydroPlant, today time.Time) error {
-	n, err := q.CountDischargeReadings(ctx, p.ID)
+	span, err := q.GetDischargeSpan(ctx, p.ID)
 	if err != nil {
 		return err
 	}
 	end := today.Format(time.DateOnly)
 	rainStart := today.AddDate(0, 0, -recentDays)
 	dischargeStart := rainStart
-	if n == 0 {
+	if !historyComplete(span, today) {
 		rainStart = today.AddDate(0, 0, -rainBackfillDays)
 		dischargeStart = today.AddDate(-dischargeYears, 0, 0)
 	}
@@ -162,6 +163,18 @@ func syncPlant(ctx context.Context, q *sqlc.Queries, w *Weather, p sqlc.HydroPla
 			PlantID: p.ID, Day: day, DischargeM3s: nullFloat(v), DischargeSource: nullString(DischargeSource),
 		})
 	})
+}
+
+// historyComplete looks for holes between the oldest stored day and today. Rows are
+// written oldest first, so an interrupted load has the window's first day and lacks
+// its later years; a model record that merely starts late has no hole.
+func historyComplete(span sqlc.GetDischargeSpanRow, today time.Time) bool {
+	oldest, err := time.ParseInLocation(time.DateOnly, span.Oldest, today.Location())
+	if err != nil {
+		return false // no rows
+	}
+	days := int64(today.Sub(oldest).Hours()/24) + 1
+	return days-span.Days <= maxMissingDays
 }
 
 // store writes one value per day inside [floor, end]. A later day is a forecast

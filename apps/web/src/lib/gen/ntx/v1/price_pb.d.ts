@@ -53,7 +53,7 @@ export declare type GetPriceHistoryRequest = Message<"ntx.v1.GetPriceHistoryRequ
   symbol: string;
 
   /**
-   * defaults to 365
+   * calendar days back from today in Nepal, not trading sessions; defaults to 365
    *
    * @generated from field: optional int32 days = 2;
    */

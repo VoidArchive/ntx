@@ -243,6 +243,56 @@ func (q *Queries) ListPricesByCompany(ctx context.Context, arg ListPricesByCompa
 	return items, nil
 }
 
+const listPricesSince = `-- name: ListPricesSince :many
+SELECT id, company_id, business_date, open_price, high_price, low_price, close_price, last_traded_price, previous_close, change_amount, change_percent, volume, turnover, trades, created_at FROM prices
+WHERE company_id = ? AND business_date >= ?
+ORDER BY business_date DESC
+`
+
+type ListPricesSinceParams struct {
+	CompanyID    int64  `json:"company_id"`
+	BusinessDate string `json:"business_date"`
+}
+
+func (q *Queries) ListPricesSince(ctx context.Context, arg ListPricesSinceParams) ([]Price, error) {
+	rows, err := q.db.QueryContext(ctx, listPricesSince, arg.CompanyID, arg.BusinessDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Price
+	for rows.Next() {
+		var i Price
+		if err := rows.Scan(
+			&i.ID,
+			&i.CompanyID,
+			&i.BusinessDate,
+			&i.OpenPrice,
+			&i.HighPrice,
+			&i.LowPrice,
+			&i.ClosePrice,
+			&i.LastTradedPrice,
+			&i.PreviousClose,
+			&i.ChangeAmount,
+			&i.ChangePercent,
+			&i.Volume,
+			&i.Turnover,
+			&i.Trades,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertPrice = `-- name: UpsertPrice :exec
 INSERT INTO prices (
     company_id, business_date, open_price, high_price, low_price, close_price,

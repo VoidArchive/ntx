@@ -3,11 +3,15 @@ package price
 
 import (
 	"database/sql"
+	"time"
 
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
 	"github.com/voidarchive/ntx/gen/go/ntx/v1/ntxv1connect"
 	"github.com/voidarchive/ntx/internal/database/sqlc"
 )
+
+// Business dates are Nepal days; no daylight saving, so a fixed zone avoids tzdata.
+var nepalTime = time.FixedZone("NPT", 5*3600+45*60)
 
 type PriceService struct {
 	ntxv1connect.UnimplementedPriceServiceHandler
