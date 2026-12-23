@@ -85,7 +85,7 @@ func runBackfillCmd() {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 
-	if err := runBackfill(ctx, worker.New(client, queries), opts); err != nil {
+	if err := runBackfill(ctx, worker.New(client, db, queries), opts); err != nil {
 		slog.Error("backfill failed", "error", err)
 		os.Exit(1)
 	}
@@ -95,7 +95,7 @@ func runServer() {
 	db, queries, client := setup()
 	defer db.Close()
 
-	w := worker.New(client, queries)
+	w := worker.New(client, db, queries)
 	// The plant table is the CSV; every start re-reads it so a CSV edit plus a deploy is the workflow (ADR 0004).
 	if err := hydro.SyncPlants(context.Background(), queries, plantsPath()); err != nil {
 		slog.Error("hydro plants sync failed", "error", err)

@@ -15,7 +15,7 @@ SELECT * FROM ownership WHERE company_id = ?;
 -- name: GetOwnershipBySymbol :one
 SELECT o.* FROM ownership o
 JOIN companies c ON c.id = o.company_id
-WHERE c.symbol = ?;
+WHERE c.symbol = ? COLLATE NOCASE;
 
 -- name: GetLatestOwnershipHistory :one
 SELECT * FROM ownership_history

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,14 +19,30 @@ import (
 
 type Worker struct {
 	nepse   *nepse.Client
+	db      *sql.DB
 	queries *sqlc.Queries
 }
 
-func New(client *nepse.Client, queries *sqlc.Queries) *Worker {
+func New(client *nepse.Client, db *sql.DB, queries *sqlc.Queries) *Worker {
 	return &Worker{
 		nepse:   client,
+		db:      db,
 		queries: queries,
 	}
+}
+
+// inTx commits what run wrote, or nothing. The pool holds one connection, so
+// run must use only the queries it is given: w.queries would wait forever.
+func (w *Worker) inTx(ctx context.Context, run func(*sqlc.Queries) error) error {
+	tx, err := w.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // no-op after Commit
+	if err := run(w.queries.WithTx(tx)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Company is one row of the companies list that the per-company sync methods take.
@@ -77,33 +94,51 @@ func (w *Worker) SyncCompanies(ctx context.Context) error {
 	return w.storeCompanies(ctx, companies)
 }
 
-// storeCompanies upserts the fetched set by exchange id, so a ticker rename updates
-// the row instead of colliding with it, then delists every company that did not arrive.
+// storeCompanies delists every company that did not arrive, then upserts the
+// fetched set by exchange id. The exchange reuses tickers, so a symbol another
+// id still holds is released first; two companies swapping tickers work the same way.
 func (w *Worker) storeCompanies(ctx context.Context, companies []nepse.Company) error {
 	if len(companies) == 0 {
 		return errors.New("nepse returned no companies; refusing to delist everything")
 	}
 	ids := make([]int64, 0, len(companies))
 	for _, c := range companies {
-		params := sqlc.UpsertCompanyParams{
-			ID:             c.ID,
-			Name:           c.Name,
-			Symbol:         c.Symbol,
-			Status:         c.Status,
-			Email:          nullString(c.Email),
-			Website:        nullString(c.Website),
-			Sector:         c.Sector,
-			InstrumentType: c.InstrumentType,
-		}
-		if err := w.queries.UpsertCompany(ctx, params); err != nil {
-			return fmt.Errorf("upsert company %q: %w", c.Symbol, err)
-		}
 		ids = append(ids, c.ID)
 	}
-	if err := w.queries.MarkCompaniesDelistedExcept(ctx, ids); err != nil {
-		return fmt.Errorf("delist missing companies: %w", err)
+	return w.inTx(ctx, func(q *sqlc.Queries) error {
+		if err := q.MarkCompaniesDelistedExcept(ctx, ids); err != nil {
+			return fmt.Errorf("delist missing companies: %w", err)
+		}
+		claimed := map[string]bool{}
+		for _, c := range companies {
+			symbol := strings.ToUpper(c.Symbol)
+			if symbol == "" || claimed[symbol] {
+				slog.Warn("skip company: symbol empty or sent twice", "id", c.ID, "symbol", c.Symbol)
+				continue
+			}
+			claimed[symbol] = true
+			if err := storeCompany(ctx, q, c); err != nil {
+				slog.Warn("skip company", "id", c.ID, "symbol", c.Symbol, "err", err)
+			}
+		}
+		return nil
+	})
+}
+
+func storeCompany(ctx context.Context, q *sqlc.Queries, c nepse.Company) error {
+	if err := q.ReleaseSymbol(ctx, sqlc.ReleaseSymbolParams{Symbol: c.Symbol, ID: c.ID}); err != nil {
+		return fmt.Errorf("release symbol: %w", err)
 	}
-	return nil
+	return q.UpsertCompany(ctx, sqlc.UpsertCompanyParams{
+		ID:             c.ID,
+		Name:           c.Name,
+		Symbol:         c.Symbol,
+		Status:         c.Status,
+		Email:          nullString(c.Email),
+		Website:        nullString(c.Website),
+		Sector:         c.Sector,
+		InstrumentType: c.InstrumentType,
+	})
 }
 
 func (w *Worker) SyncFundamentals(ctx context.Context, c Company) error {
@@ -112,7 +147,7 @@ func (w *Worker) SyncFundamentals(ctx context.Context, c Company) error {
 		return err
 	}
 
-	for _, f := range normalizeFundamentals(fundamentals) {
+	for _, f := range normalizeFundamentals(fundamentals, float64(c.ListedShares.Int64)*parValue) {
 		params := sqlc.UpsertFundamentalParams{
 			CompanyID:     c.ID,
 			FiscalYear:    f.FiscalYear,
@@ -190,24 +225,38 @@ func (w *Worker) SyncDividends(ctx context.Context, c Company) error {
 	if err != nil {
 		return err
 	}
+	return w.storeDividends(ctx, c.ID, dividends)
+}
 
-	for _, d := range dividends {
-		params := sqlc.UpsertCorporateActionParams{
-			CompanyID:       c.ID,
-			FiscalYear:      d.FiscalYear,
-			BonusPercentage: nullFloat64(d.BonusPercentage),
-			RightPercentage: nullFloat64Ptr(d.RightPercentage),
-			CashDividend:    nullFloat64Ptr(d.CashDividend),
-			SubmittedDate:   nullString(d.ModifiedDate),
-			NoticeHeadline:  nullString(d.NoticeHeadline),
-			NoticeBody:      nullString(d.NoticeBody),
-			NoticeUrl:       nullString(d.NoticeURL),
-		}
-		if err := w.queries.UpsertCorporateAction(ctx, params); err != nil {
-			return fmt.Errorf("upsert dividend: %w", err)
-		}
+// storeDividends also replaces the company's rows from before notice ids were
+// stored. An empty answer keeps them: the feed may simply have failed.
+func (w *Worker) storeDividends(ctx context.Context, companyID int64, dividends []nepse.Dividend) error {
+	if len(dividends) == 0 {
+		return nil
 	}
-	return nil
+	return w.inTx(ctx, func(q *sqlc.Queries) error {
+		if err := q.DeleteCorporateActionsWithoutNoticeID(ctx, companyID); err != nil {
+			return fmt.Errorf("delete rows without a notice id: %w", err)
+		}
+		for _, d := range dividends {
+			params := sqlc.UpsertCorporateActionParams{
+				CompanyID:       companyID,
+				NoticeID:        sql.NullInt64{Int64: d.NoticeID, Valid: true},
+				FiscalYear:      d.FiscalYear,
+				BonusPercentage: nullFloat64(d.BonusPercentage),
+				RightPercentage: nullFloat64Ptr(d.RightPercentage),
+				CashDividend:    nullFloat64Ptr(d.CashDividend),
+				SubmittedDate:   nullString(d.SubmittedDate),
+				NoticeHeadline:  nullString(d.NoticeHeadline),
+				NoticeBody:      nullString(d.NoticeBody),
+				NoticeUrl:       nullString(d.NoticeURL),
+			}
+			if err := q.UpsertCorporateAction(ctx, params); err != nil {
+				return fmt.Errorf("upsert dividend: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // SyncPriceHistory stores one company's daily OHLCV between startDate and endDate (YYYY-MM-DD).
@@ -261,6 +310,7 @@ func (w *Worker) SyncPrices(ctx context.Context, businessDate string) error {
 		return fmt.Errorf("fetch prices: %w", err)
 	}
 
+	var failed error
 	for _, p := range prices {
 		companyID, ok := symbolToID[p.Symbol]
 		if !ok {
@@ -283,10 +333,10 @@ func (w *Worker) SyncPrices(ctx context.Context, businessDate string) error {
 			Trades:          nullInt64(int64(p.Trades)),
 		}
 		if err := w.queries.UpsertPrice(ctx, params); err != nil {
-			return fmt.Errorf("upsert price for %s: %w", p.Symbol, err)
+			failed = errors.Join(failed, fmt.Errorf("upsert price for %s: %w", p.Symbol, err))
 		}
 	}
-	return nil
+	return failed
 }
 
 func nullString(s string) sql.NullString {
