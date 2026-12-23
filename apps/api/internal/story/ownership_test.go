@@ -47,17 +47,6 @@ func TestNabilOwnership(t *testing.T) {
 			},
 		},
 		{
-			"share count changed, share did not",
-			[]sqlc.OwnershipHistory{
-				observation("2026-11-04", 51, 49),
-				observation("2026-12-21", 51.001, 48.999),
-			},
-			[]string{
-				"Promoters hold 51.00% and the public 49.00%.",
-				"The promoter share was unchanged at 51.00% on 2026-12-21.",
-			},
-		},
-		{
 			"single",
 			[]sqlc.OwnershipHistory{observation("2026-11-01", 51, 49)},
 			[]string{
@@ -123,5 +112,20 @@ func TestNabilFunds(t *testing.T) {
 		if len(got) > 0 && (got[0].Period != "2083 Ashwin" || got[0].Anchor != "funds") {
 			t.Errorf("funds claim = %+v", got[0])
 		}
+	}
+}
+
+// A bonus issue stores a row with more shares and the same split; it is not a move.
+func TestBonusIssueIsNotAMove(t *testing.T) {
+	s := Build(Input{Company: nabil, Ownership: []sqlc.OwnershipHistory{
+		observation("2026-11-04", 51, 49),
+		observation("2026-12-21", 51.001, 48.999),
+	}})
+	want := []string{
+		"Promoters hold 51.00% and the public 49.00%.",
+		"No change since NTX first recorded the split on 2026-11-04.",
+	}
+	if got := texts(Story{Claims: claimsOf(s, "ownership")}); !slices.Equal(got, want) || len(s.Ownership) != 1 {
+		t.Errorf("claims = %q, observations = %v", got, s.Ownership)
 	}
 }

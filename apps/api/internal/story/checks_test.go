@@ -51,6 +51,12 @@ func TestChecks(t *testing.T) {
 	moved.Ownership = []sqlc.OwnershipHistory{observation("2025-10-01", 60, 40), observation("2026-05-01", 51, 49)}
 	oldMove := nabilFull()
 	oldMove.Ownership = []sqlc.OwnershipHistory{observation("2024-01-01", 60, 40), observation("2025-06-01", 51, 49)}
+	// A bonus issue stores a new row with more shares and the same split.
+	bonus := nabilFull()
+	bonus.Ownership = []sqlc.OwnershipHistory{
+		observation("2025-10-01", 51, 49),
+		observation("2026-05-01", 51.001, 48.999),
+	}
 	fresh := nabilFull()
 	fresh.Ownership = []sqlc.OwnershipHistory{observation("2026-11-01", 51, 49)}
 	dear := nabilFull()
@@ -111,6 +117,7 @@ func TestChecks(t *testing.T) {
 		{"Promoter holding", oldMove, Holds},
 		{"Promoter holding", moved, Watch},
 		{"Promoter holding", fresh, NeedsHistory},
+		{"Promoter holding", bonus, Holds},
 		// 247.28 against 210.00 three years earlier.
 		{"Book value growth", nabilFull(), Holds},
 		{"Book value growth", short, NeedsHistory},
