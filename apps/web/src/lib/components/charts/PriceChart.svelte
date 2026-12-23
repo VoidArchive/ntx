@@ -3,39 +3,30 @@
 	import { scaleTime, scaleLinear } from 'd3-scale';
 	import type { Price } from '#lib/gen/ntx/v1/common_pb.js';
 	import type { EventMark } from '#lib/gen/ntx/v1/story_pb.js';
+	import { pricesWithin } from '#lib/utils.js';
 	import { ChartContainer, type ChartConfig } from '#lib/components/ui/chart/index.js';
 
 	interface Props {
 		prices: Price[];
 		events?: EventMark[];
-		days?: number;
+		days?: number; // calendar days back from the last close, 0 for all
 		class?: string;
 	}
 
 	let { prices, events = [], days = 365, class: className = '' }: Props = $props();
 
 	// Filter data based on selected days and transform for chart
-	const chartData = $derived.by(() => {
-		if (!prices || prices.length === 0) return [];
-
-		// Sort by date descending, then take the last N days
-		const sorted = [...prices].sort((a, b) => b.businessDate.localeCompare(a.businessDate));
-
-		const filtered = sorted.slice(0, days);
-
-		// Transform to chart format and reverse for chronological order
-		return filtered
-			.map((p) => ({
-				date: new Date(p.businessDate),
-				price: p.ltp ?? p.close ?? 0,
-				high: p.high ?? p.ltp ?? 0,
-				low: p.low ?? p.ltp ?? 0,
-				open: p.open ?? 0,
-				close: p.close ?? 0,
-				volume: Number(p.volume ?? 0)
-			}))
-			.reverse();
-	});
+	const chartData = $derived(
+		pricesWithin(prices, days).map((p) => ({
+			date: new Date(p.businessDate),
+			price: p.ltp ?? p.close ?? 0,
+			high: p.high ?? p.ltp ?? 0,
+			low: p.low ?? p.ltp ?? 0,
+			open: p.open ?? 0,
+			close: p.close ?? 0,
+			volume: Number(p.volume ?? 0)
+		}))
+	);
 
 	// Calculate price change color
 	const priceDirection = $derived.by(() => {

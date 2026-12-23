@@ -6,6 +6,8 @@ export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs));
 }
 
+export const SITE_URL = 'https://ntx.anishshrestha.com';
+
 export const sectorNames: Record<number, string> = {
 	[Sector.COMMERCIAL_BANK]: 'Commercial Banking',
 	[Sector.DEVELOPMENT_BANK]: 'Development Banking',
@@ -28,6 +30,30 @@ export function formatLarge(value: number, digits = 2): string {
 	if (value >= 10_000_000) return `${(value / 10_000_000).toFixed(digits)} Cr`;
 	if (value >= 100_000) return `${(value / 100_000).toFixed(digits)} L`;
 	return value.toLocaleString('en-NP');
+}
+
+const DAY_MS = 86_400_000;
+
+// Prices oldest first from the last `days` calendar days before the newest one; 0 keeps them all.
+// At least two, so 1D after a weekend still draws the move from the previous close.
+export function pricesWithin<T extends { businessDate: string }>(prices: T[], days: number): T[] {
+	const sorted = [...prices].sort((a, b) => a.businessDate.localeCompare(b.businessDate));
+	if (days === 0 || sorted.length === 0) return sorted;
+	const since = Date.parse(sorted[sorted.length - 1].businessDate) - days * DAY_MS;
+	const first = sorted.findIndex((p) => Date.parse(p.businessDate) >= since);
+	return sorted.slice(Math.max(0, Math.min(first, sorted.length - 2)));
+}
+
+// Change over the last year of closes; undefined when the history does not reach back that far.
+// 350 days, because the Dashain break can leave the first close of the year two weeks late.
+export function yearChange(prices: { businessDate: string; close?: number; ltp?: number }[]) {
+	const closes = pricesWithin(prices, 365)
+		.map((p) => ({ date: p.businessDate, value: p.close ?? p.ltp ?? 0 }))
+		.filter((c) => c.value > 0);
+	const first = closes[0];
+	const last = closes[closes.length - 1];
+	if (!first || Date.parse(last.date) - Date.parse(first.date) < 350 * DAY_MS) return undefined;
+	return { percent: (last.value / first.value - 1) * 100, from: first.date, to: last.date };
 }
 
 // Position on a strip, 0 to 100, with the median pinned at 50: the half below the median fills

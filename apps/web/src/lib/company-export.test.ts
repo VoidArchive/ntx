@@ -1,0 +1,119 @@
+import { create } from '@bufbuild/protobuf';
+import { describe, expect, it } from 'vitest';
+import { buildCompanyExport, companyJsonLd, toJson, toMarkdown } from './company-export.js';
+import { CompanySchema, FundamentalSchema, Sector } from './gen/ntx/v1/common_pb.js';
+import { ScreenerRowSchema } from './gen/ntx/v1/company_pb.js';
+import { GetCompanyStoryResponseSchema } from './gen/ntx/v1/story_pb.js';
+
+// NABIL on 2026-12-23, trimmed to one row of each kind; the filing URL is shortened.
+const FILING = 'https://www.nepalstock.com.np/q1.pdf';
+const company = create(CompanySchema, {
+	symbol: 'NABIL',
+	name: 'Nabil Bank Limited',
+	sector: Sector.COMMERCIAL_BANK,
+	status: 1
+});
+const history = [
+	create(FundamentalSchema, {
+		quarter: 'First Quarter',
+		period: 'Q1 2083/84',
+		publishedAt: '2026-11-02',
+		sourceUrl: FILING
+	})
+];
+const peers = ['KBL', 'NBL', 'GBIME', 'A', 'B', 'C', 'NABIL', 'D', 'E'].map((symbol, i) => ({
+	symbol,
+	name: symbol,
+	pe: 8.5 + i
+}));
+const story = create(GetCompanyStoryResponseSchema, {
+	lastFiling: 'Q1 2083/84',
+	filedAt: '2026-11-02',
+	syncedAt: '2026-12-23 09:20',
+	quote: { close: 555, changePercent: 0.6346, businessDate: '2026-12-23' },
+	rating: { letter: 'C', holds: 5, evaluated: 9, total: 10 },
+	claims: [
+		{ kind: 'earnings', text: 'Up 45.4% on Q1 2082/83.', period: 'Q1 2083/84', source: FILING },
+		{ kind: 'payout', text: 'It paid out.', period: 'FY 2082/83' }
+	],
+	strips: [
+		{ ratio: 'pe', value: 17.252744093855522, sector: { median: 17.62363, count: 18 } },
+		{ ratio: 'yield', value: 1.945945945945946 }
+	],
+	fiscalYears: [{ year: '2082/83', eps: 28.36, cash: 10.8, payout: 'paid' }],
+	quarters: [{ period: 'Q1 2083/84', profit: 2555105000, isMonsoon: true, annualizedEps: 33.89 }],
+	peers
+});
+const rows = [
+	create(ScreenerRowSchema, {
+		symbol: 'NABIL',
+		period: '4Q to Q1 2083/84',
+		closeDate: '2026-12-23'
+	})
+];
+const data = buildCompanyExport(company, history, story, rows);
+
+describe('buildCompanyExport', () => {
+	it('dates every ratio and names a missing source', () => {
+		expect(data.ratios).toMatchObject([
+			{ name: 'PE', period: '4Q to Q1 2083/84', source_url: FILING },
+			{ name: 'Dividend yield', period: 'FY 2082/83', source_url: 'not recorded' }
+		]);
+		expect(data.claims[1].source_url).toBe('not recorded');
+	});
+
+	it('falls back to "not recorded" for the PE period without the screener', () => {
+		expect(buildCompanyExport(company, history, story, []).ratios[0].period).toBe('not recorded');
+	});
+
+	it('keeps the five nearest peers each way and leaves the company out', () => {
+		expect(data.peers.companies.map((p) => p.symbol)).toEqual([
+			'NBL',
+			'GBIME',
+			'A',
+			'B',
+			'C',
+			'D',
+			'E'
+		]);
+		expect(data.peers.sector_company_count).toBe(9);
+	});
+
+	it('builds from a company with no filings and no close', () => {
+		const empty = buildCompanyExport(company, [], create(GetCompanyStoryResponseSchema), []);
+		expect(toMarkdown(empty)).toContain('- Close: not recorded\n- Rating: not recorded\n');
+	});
+});
+
+describe('formats', () => {
+	it('rounds JSON numbers to four decimals and keeps nulls', () => {
+		const parsed = JSON.parse(toJson(data));
+		expect(parsed.ratios[0].value).toBe(17.2527);
+		expect(parsed.ratios[1].sector_median).toBeNull();
+	});
+
+	it('prints figures with unit, period and source', () => {
+		const md = toMarkdown(data);
+		expect(md).toContain(
+			`| PE | 17.25x | 4Q to Q1 2083/84 | 17.62x | 18 | not recorded | <${FILING}> |`
+		);
+		expect(md).toContain(
+			'| Q1 2083/84 | Rs 2,555,105,000 | not recorded | Rs 33.89 (monsoon quarter, overstates the year) | not recorded | not recorded |'
+		);
+		expect(md).toContain(`- Up 45.4% on Q1 2082/83. Period: Q1 2083/84. Source: <${FILING}>`);
+	});
+});
+
+describe('companyJsonLd', () => {
+	it('cannot close its script tag from a company name', () => {
+		const name = '</script><script>alert(1)</script>';
+		const json = companyJsonLd(create(CompanySchema, { symbol: 'X', name }));
+		expect(json).not.toContain('<');
+		expect(JSON.parse(json)).toMatchObject({
+			'@type': 'Corporation',
+			name,
+			tickerSymbol: 'XNEP X',
+			url: 'https://ntx.anishshrestha.com/company/X'
+		});
+	});
+});

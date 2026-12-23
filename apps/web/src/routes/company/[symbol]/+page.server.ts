@@ -1,9 +1,9 @@
 import { apiBaseUrl, createApiClient } from '#lib/api/client.js';
 import navData from '#lib/data/nav.json';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import type { Fund } from '#lib/types/fund.js';
-import { findCompanyInFunds, type FundHolding } from '#lib/fund-holdings.js';
+import { findCompanyInFunds, summarizeFunds, type FundHolding } from '#lib/fund-holdings.js';
 import { OWNER_COOKIE } from '#lib/owner.js';
 import { holdingActions } from '#lib/owner-actions.js';
 import type { GetHoldingStoryResponse } from '#lib/gen/ntx/v1/portfolio_pb.js';
@@ -25,7 +25,10 @@ async function holdingStory(apiUrl: string, token: string | undefined, symbol: s
 
 export const actions = holdingActions;
 
-export const load = async ({ params, cookies }) => {
+export const load = async ({ params, cookies, url }) => {
+	const symbol = params.symbol.toUpperCase();
+	if (params.symbol !== symbol)
+		redirect(301, `/company/${encodeURIComponent(symbol)}${url.search}`);
 	const apiUrl = apiBaseUrl();
 	const { company, price, story, hydro } = createApiClient(apiUrl);
 	try {
@@ -52,17 +55,9 @@ export const load = async ({ params, cookies }) => {
 		}
 
 		// The story engine formats the fund sentence; it only gets the summary.
-		const largest = fundHoldings[0];
 		const storyRes = await story.getCompanyStory({
 			symbol: params.symbol,
-			funds: largest && {
-				count: fundHoldings.length,
-				totalValue: fundHoldings.reduce((sum, h) => sum + h.value, 0),
-				largestName: largest.fundName,
-				largestValue: largest.value,
-				asOf:
-					(navData as Fund[]).find((f) => f.symbol === largest.fundSymbol)?.report_date_nepali ?? ''
-			}
+			funds: summarizeFunds(navData as Fund[], fundHoldings)
 		});
 
 		return {

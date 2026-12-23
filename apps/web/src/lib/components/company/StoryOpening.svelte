@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Company, Price } from '#lib/gen/ntx/v1/common_pb.js';
 	import type { GetCompanyStoryResponse } from '#lib/gen/ntx/v1/story_pb.js';
-	import { sectorNames } from '#lib/utils.js';
+	import { sectorNames, yearChange } from '#lib/utils.js';
 	import { PriceChart } from '#lib/components/charts/index.js';
 	import AIResearchButton from './AIResearchButton.svelte';
 	import TimeRangeSelector from './TimeRangeSelector.svelte';
@@ -30,15 +30,7 @@
 			.toUpperCase()
 	);
 
-	let series = $derived(
-		[...prices]
-			.sort((a, b) => a.businessDate.localeCompare(b.businessDate))
-			.map((p) => p.close ?? p.ltp ?? 0)
-			.filter((v) => v > 0)
-	);
-	let yearChange = $derived(
-		series.length > 1 ? (series[series.length - 1] / series[0] - 1) * 100 : undefined
-	);
+	let year = $derived(yearChange(prices));
 	let chartDays = $state(365);
 
 	function fmt(value: number): string {
@@ -125,10 +117,11 @@
 								<span class={tone(quote.changePercent)}>{signed(quote.changePercent)}%</span></span
 							>
 						{/if}
-						{#if yearChange !== undefined}
+						{#if year}
 							<span
+								title="Close of {year.from} to close of {year.to}, not adjusted for bonus or rights shares"
 								><span class="text-muted-foreground">1Y</span>
-								<span class={tone(yearChange)}>{signed(yearChange)}%</span></span
+								<span class={tone(year.percent)}>{signed(year.percent)}%</span></span
 							>
 						{/if}
 					</p>

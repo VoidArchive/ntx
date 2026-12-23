@@ -1,11 +1,15 @@
 import type { Fund } from '#lib/types/fund.js';
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import navData from '#lib/data/nav.json';
 
-export async function load({ params }) {
+export async function load({ params, url }) {
+	const symbol = params.symbol.toUpperCase();
+	if (params.symbol !== symbol)
+		redirect(301, `/mutual-funds/${encodeURIComponent(symbol)}${url.search}`);
+
 	const funds: Fund[] = navData as Fund[];
 
-	const fund = funds.find((f) => f.symbol === params.symbol.toUpperCase());
+	const fund = funds.find((f) => f.symbol === symbol);
 
 	if (!fund) {
 		throw error(404, `Fund ${params.symbol} not found`);
