@@ -24,7 +24,7 @@
 	let {
 		companies = [],
 		variant = 'compact',
-		placeholder = 'Search stocks...',
+		placeholder = 'Company or fund',
 		onSelect,
 		focus = false,
 		shortcut = true

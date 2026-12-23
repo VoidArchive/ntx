@@ -60,9 +60,9 @@ func TestProfitTotalCountsOnlyWhatHasAPriceAndACost(t *testing.T) {
 	for want, holdings := range map[string][]*ntxv1.Holding{
 		"Your holdings are worth Rs 1,000 more than they cost, +50.0%.": {held(100, 250), held(100, 50), watched},
 		"Your holdings are worth Rs 500 less than they cost, -50.0%. " +
-			"1 holding is left out: it has no price or no cost recorded.": {held(100, 50), unpriced},
+			"1 holding is left out because it has no price or no cost recorded.": {held(100, 50), unpriced},
 		"Your holdings are worth what they cost. " +
-			"2 holdings are left out: they have no price or no cost recorded.": {held(100, 100), unpriced, held(0, 90)},
+			"2 holdings are left out because they have no price or no cost recorded.": {held(100, 100), unpriced, held(0, 90)},
 		"": {unpriced, watched},
 	} {
 		p := &ntxv1.GetPortfolioResponse{Holdings: holdings}

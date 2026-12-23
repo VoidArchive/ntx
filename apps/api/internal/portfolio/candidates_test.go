@@ -122,7 +122,7 @@ func TestTurnedAwayNamesTheRule(t *testing.T) {
 	got := candidates(rows, pes, held, rules, plants, nil, day)
 	for symbol, want := range map[string]string{
 		"MEN":   "held",
-		"SAHAS": "a plant in the Gandaki basin, which MEN already occupies",
+		"SAHAS": "a plant in the Gandaki basin, where you already hold MEN",
 		"EBL":   "the Dividend record check does not hold",
 		"NABIL": "rated C, below B",
 		"SCB":   "no close recorded",
@@ -143,7 +143,7 @@ func TestCandidatesNeedSectorHeadroom(t *testing.T) {
 	if want := []string{"NTC"}; !slices.Equal(passing(got), want) {
 		t.Errorf("under the sector cap: %v, want %v", passing(got), want)
 	}
-	if want := "Hydro Power would stand at 67.1% after a Rs 17,150 entry, over the 40% cap"; find(
+	if want := "a Rs 17,150 entry would take Hydro Power to 67.1%, over the 40% cap"; find(
 		got,
 		"API",
 	).GetReason() !=
@@ -291,8 +291,8 @@ func TestCandidatesShowTheLatestQuarterAndWhoIsBehind(t *testing.T) {
 		t.Errorf("CZBIL %v", czbil)
 	}
 	for symbol, want := range map[string]string{
-		"SADBL": "priced on Q4 2082/83; the sector has filed Q1 2083/84",
-		"MFIL":  "priced on Q4 2082/83; the sector has filed Q1 2083/84",
+		"SADBL": "priced on Q4 2082/83, but its sector has filed Q1 2083/84",
+		"MFIL":  "priced on Q4 2082/83, but its sector has filed Q1 2083/84",
 		"GLBSL": "",
 		"FOWAD": "",
 	} {

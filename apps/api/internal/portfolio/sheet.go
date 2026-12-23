@@ -114,23 +114,22 @@ func line(h *ntxv1.Holding, budget float64) *ntxv1.OrderLine {
 
 // sheetOpening states the budget, the index, its range and the multiplier (ADR 0002).
 func sheetOpening(s *ntxv1.OrderSheet, r sqlc.Rule, band string, closes int) string {
-	head := fmt.Sprintf("Order sheet for %s: Rs %s", s.GetMonth(), rupees(s.GetBudgetRs()))
+	head := fmt.Sprintf("Your budget for %s is Rs %s", s.GetMonth(), rupees(s.GetBudgetRs()))
 	if s.IndexClose == nil {
-		return head + "; no index close recorded, so the budget stands."
+		return head + ". No index close is recorded, so the budget is unchanged."
 	}
 	if band == "" {
 		return fmt.Sprintf(
-			"%s; only %s in the last 52 weeks, so the budget stands.",
+			"%s. The last 52 weeks have only %s, so the budget is unchanged.",
 			head,
 			plural(closes, "index close"),
 		)
 	}
-	rng := fmt.Sprintf("%s of its 52-week closes, %.2f to %.2f.", band, s.GetRangeLow(), s.GetRangeHigh())
-	if s.Multiplier == 1 {
-		return fmt.Sprintf("%s, the index at %.2f on %s %s", head, s.GetIndexClose(), s.GetIndexDay(), rng)
+	if s.Multiplier != 1 {
+		head += fmt.Sprintf(", %gx the usual Rs %s", s.Multiplier, rupees(r.MonthlyBudgetRs))
 	}
-	return fmt.Sprintf("%s, %gx the Rs %s budget with the index at %.2f on %s, %s",
-		head, s.Multiplier, rupees(r.MonthlyBudgetRs), s.GetIndexClose(), s.GetIndexDay(), rng)
+	return fmt.Sprintf("%s. The index closed at %.2f on %s, %s of its 52-week closes, which run from %.2f to %.2f.",
+		head, s.GetIndexClose(), s.GetIndexDay(), band, s.GetRangeLow(), s.GetRangeHigh())
 }
 
 // calendar lists what is dated: the next filing due for each held company (quarter
@@ -160,7 +159,7 @@ func calendar(today time.Time, holdings []*ntxv1.Holding) []*ntxv1.CalendarEntry
 				Day: checked.AddDate(0, 3, 0).
 					Format(time.DateOnly),
 				Symbol: h.GetSymbol(),
-				What:   "re-check: " + g.GetText(),
+				What:   "check again: " + g.GetText(),
 			})
 		}
 	}
@@ -188,10 +187,10 @@ func calendarOpening(entries []*ntxv1.CalendarEntry) string {
 		parts = append(parts, fmt.Sprintf("Next: %s, %s %s.", next.GetDay(), next.GetSymbol(), next.GetWhat()))
 	}
 	if passed > 0 {
-		parts = append(parts, fmt.Sprintf("%s passed without a note.", plural(passed, "date")))
+		parts = append(parts, "Already passed: "+plural(passed, "date")+".")
 	}
 	if len(parts) == 0 {
-		return "Nothing dated."
+		return "No dates to show."
 	}
 	return strings.Join(parts, " ")
 }

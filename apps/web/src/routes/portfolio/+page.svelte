@@ -235,7 +235,7 @@
 
 {#snippet closeLine(more = '')}
 	<p class="mt-3 text-xs text-muted-foreground tabular-nums">
-		Close of {closeDay || 'not recorded'}, unless the row says otherwise{more}.
+		Close of {closeDay || 'not recorded'}, unless the row says otherwise.{more}
 	</p>
 {/snippet}
 
@@ -347,7 +347,8 @@
 			</label>
 		{:else}
 			<p class="self-center text-xs text-muted-foreground">
-				The drawdown gate starts on for hydropower and off elsewhere; edit after adding.
+				The drawdown gate starts on for hydropower and off for the rest. You can change it after
+				adding.
 			</p>
 		{/if}
 		<div class="flex items-center gap-3 self-end">
@@ -456,7 +457,9 @@
 					class="ml-2 inline-block max-w-32 truncate align-bottom text-muted-foreground"
 					title={c.name}>{c.name}</span
 				>
-				{#if c.behind}<span class="block text-xs text-muted-foreground">{c.behind}</span>{/if}
+				{#if c.behind}<span class="block max-w-52 text-xs whitespace-normal text-muted-foreground"
+						>{c.behind}</span
+					>{/if}
 			</td>
 			<td class="py-1.5 text-muted-foreground">{c.sector}</td>
 			<td class="py-1.5">{c.rating}</td>
@@ -492,7 +495,7 @@
 		<header class="max-w-xl card-report">
 			<h1 class="font-serif text-3xl font-medium tracking-tight">Portfolio</h1>
 			<p class="mt-3 font-serif text-xl leading-snug">
-				The owner's holdings. Enter the owner token once; this browser keeps it as a cookie and
+				This page is private. Enter your owner token once. This browser keeps it as a cookie and
 				sends it only to NTX.
 			</p>
 			<ActionForm action="?/token" class="mt-6 flex gap-2">
@@ -617,7 +620,8 @@
 										<tbody>
 											<tr
 												><td colspan="6" class="py-3 text-muted-foreground"
-													>No Build or Frozen holding: nothing to propose this month.</td
+													>You have no Build or Frozen holdings, so there is nothing to propose this
+													month.</td
 												></tr
 											>
 										</tbody>
@@ -625,8 +629,8 @@
 								</table>
 							</div>
 							<p class="mt-2 text-xs text-muted-foreground">
-								A proposal, never an order placed: whole lots of ten at the latest close, the
-								remainder carried. Edit a carry before marking the month executed.
+								NTX does not place orders. This proposes whole lots of ten at the latest close and
+								carries the rest to next month. Edit a carry before you mark the month executed.
 							</p>
 							{#if sheet.lines.length > 0}
 								<div class="mt-3 flex items-center gap-3">
@@ -684,9 +688,10 @@
 							</dd>
 							<dd class="mt-1 text-muted-foreground">
 								<a href="#goal" class="block">of Rs {lakh(goal.goalRs)}</a>
-								{#if goal.flatMonth}<span class="block">{goal.flatMonth} at flat prices</span>{/if}
+								{#if goal.flatMonth}<span class="block">{goal.flatMonth} at today's prices</span
+									>{/if}
 								{#if goal.returnMonth}<span class="block"
-										>{goal.returnMonth} at the realised return</span
+										>{goal.returnMonth} at your return so far</span
 									>{/if}
 							</dd>
 						</div>
@@ -702,9 +707,9 @@
 				{#if goal.series.length > 1 || goal.band.length > 1}
 					<GoalChart {goal} class="mt-4 h-56" />
 					<p class="mt-2 text-xs text-muted-foreground">
-						Value at each month's last close, the thinner line what was paid in; fund units at what
-						they cost until the latest month, since NAV history is not stored. The band runs from
-						flat prices to the realised return.
+						The line is your value at each month's last close. The thinner line is what you paid in.
+						Fund units count at cost until the latest month, because past NAVs are not stored. The
+						band runs from today's prices to the return you have had so far.
 					</p>
 				{/if}
 			</section>
@@ -724,7 +729,8 @@
 			<div id="add-holding">
 				{#if adding}
 					<p class="mt-3 text-sm text-muted-foreground">
-						Without shares it is a company you watch. A fund takes its price from the NAV report.
+						Until you record shares, it is a company you watch. A fund takes its price from the NAV
+						report.
 					</p>
 					{@render holdingForm(undefined)}
 				{/if}
@@ -742,7 +748,7 @@
 					looks too low.
 				</p>
 			{/if}
-			{@render closeLine('; a fund is priced at its NAV')}
+			{@render closeLine(' A fund is priced at its NAV.')}
 			<ul class="mt-2 text-sm tabular-nums sm:hidden" aria-label="Holdings">
 				{#each p.holdings as h (h.symbol)}
 					<li class="border-b border-border/50 py-2">
@@ -914,7 +920,7 @@
 									{:else}
 										<tr
 											><td class="py-1 text-muted-foreground"
-												>None recorded; this is a watched company.</td
+												>No transactions yet. You watch it but hold no shares.</td
 											></tr
 										>
 									{/each}
@@ -1005,7 +1011,8 @@
 		<section id="gates" class="mt-6 card-report" aria-label="Gates">
 			<h2 class="font-serif text-xl">Gates</h2>
 			<p class="mt-1 text-sm text-muted-foreground">
-				Your written conditions against the latest filings. Each verdict names the period it read.
+				Your written conditions, checked against the latest filings. Each verdict names the period
+				it used.
 			</p>
 			<ul class="mt-2 text-sm tabular-nums sm:hidden" aria-label="Gates">
 				{#each gates as g (g.id)}
@@ -1066,11 +1073,13 @@
 			<h2 class="font-serif text-xl">Candidates</h2>
 			<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">{p.candidatesOpening}</p>
 			<p class="mt-1 text-sm text-muted-foreground">
-				What your rules admit from the screener, not a ranking: not held, rated at least the
-				minimum, the dividend record holding, sector headroom after a minimum entry, PE within the
-				sector rule, no second hydro in a basin you hold, and for a lender your NPL, CAR and
-				distributable-profit rules. Those read the figures you typed, and Nepal Rastra Bank's NPL
-				and CAR where you typed none. Entry is the smallest whole lot that reaches the minimum.
+				Companies in the screener that pass your rules, sorted by rating and then by PE against the
+				sector median, lowest first. You do not hold or watch them, their rating meets your minimum,
+				and their dividend record holds. A minimum entry keeps the sector under its cap, PE is
+				within your sector rule, and no hydro shares a basin with one you hold. Lenders also pass
+				your NPL, CAR and distributable-profit rules. Those use the figures you typed, and Nepal
+				Rastra Bank's NPL and CAR where you typed none. Entry is the smallest whole lot that reaches
+				your minimum.
 			</p>
 			{@render closeLine()}
 			<ul class="mt-1 text-sm tabular-nums sm:hidden" aria-label="Candidates">
@@ -1078,7 +1087,7 @@
 					<li class="border-b border-border/50 py-2">{@render candidateItem(c)}</li>
 				{:else}
 					<li class="py-3 text-muted-foreground">
-						No company passes the rules at the latest close.
+						No company passes your rules at the latest close.
 					</li>
 				{/each}
 			</ul>
@@ -1103,7 +1112,7 @@
 						{#if passes.length === 0}
 							<tr
 								><td colspan="10" class="py-3 text-muted-foreground"
-									>No company passes the rules at the latest close.</td
+									>No company passes your rules at the latest close.</td
 								></tr
 							>
 						{/if}
@@ -1114,9 +1123,9 @@
 			{#if needing.length}
 				<h3 class="mt-6 font-serif text-lg">Needs data</h3>
 				<p class="mt-1 text-sm text-muted-foreground">
-					Lenders every other rule admits, waiting on a figure for their latest quarter. Each row
+					These lenders pass every other rule but lack a figure for their latest quarter. Each row
 					names what is missing. NPL and CAR come from Nepal Rastra Bank once it publishes that
-					quarter; type the rest from the filing, with its date and link.
+					quarter. Type the rest from the filing, with its date and link.
 				</p>
 				{@render closeLine()}
 				<ul class="mt-1 text-sm tabular-nums sm:hidden" aria-label="Candidates that need data">
@@ -1178,7 +1187,7 @@
 							<span class="text-muted-foreground">{c.reason}</span>
 						</li>
 					{:else}
-						<li class="text-muted-foreground">No such symbol among the turned away.</li>
+						<li class="text-muted-foreground">That symbol was not turned away.</li>
 					{/each}
 				</ul>
 			</details>
@@ -1188,8 +1197,8 @@
 			<h2 class="font-serif text-xl">Calendar</h2>
 			<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">{p.calendarOpening}</p>
 			<p class="mt-1 text-sm text-muted-foreground">
-				Filing due dates (quarter end plus thirty days), review dates and event gates due a
-				re-check. No notices.
+				Filings due (thirty days after the quarter ends), your review dates, and event gates to
+				check again. Company notices are not included.
 			</p>
 			<ul class="mt-3 space-y-1 text-sm tabular-nums">
 				{#each calendar as e (e.day + e.symbol + e.what)}
@@ -1199,7 +1208,7 @@
 						<span class="text-muted-foreground">{e.what}</span>
 					</li>
 				{:else}
-					<li class="text-muted-foreground">Nothing dated.</li>
+					<li class="text-muted-foreground">No dates to show.</li>
 				{/each}
 			</ul>
 		</section>
@@ -1209,9 +1218,8 @@
 			<details class="mt-6 card-report">
 				<summary class={summary}>Rules</summary>
 				<p class="mt-1 text-sm text-muted-foreground">
-					The caps, the candidate and lender rules, the goal and the monthly budget the sections
-					above read. One row, yours to edit. A ceiling, floor or multiple of zero switches that
-					rule off.
+					Your caps, candidate and lender rules, goal and monthly budget. The sections above use
+					them. Set a ceiling, floor or multiple to zero to switch that rule off.
 				</p>
 				<ActionForm
 					action="?/rules"
@@ -1283,9 +1291,9 @@
 		<details class="mt-6 card-report">
 			<summary class={summary}>Export and import</summary>
 			<p class="mt-1 text-sm text-muted-foreground">
-				One JSON file of every holding, transaction, note, gate, rule and bank figure. Importing a
-				file replaces them all; nothing is kept back. No scheduled backup: download one when the
-				book changes.
+				One JSON file with every holding, transaction, note, gate, rule and bank figure. Importing a
+				file replaces everything stored now. NTX makes no scheduled backup, so download one when you
+				change something.
 			</p>
 			<div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
 				<a href="/portfolio/export" download class="{button} inline-flex items-center"
@@ -1326,9 +1334,9 @@
 				<Dialog.Header>
 					<Dialog.Title>Discard your edits to {editing}?</Dialog.Title>
 					<Dialog.Description>
-						What you typed for {editing} is not saved. {leaving?.to
-							? `Opening ${leaving.to} drops it.`
-							: 'Closing the card drops it.'}
+						You have not saved what you typed for {editing}. {leaving?.to
+							? `Opening ${leaving.to} discards it.`
+							: 'Closing the card discards it.'}
 					</Dialog.Description>
 				</Dialog.Header>
 				<Dialog.Footer class="gap-2 sm:space-x-0">
@@ -1350,7 +1358,7 @@
 								selected
 							]).length
 								? `its ${sentenceList.format(rowsOf([selected]))}`
-								: 'its settings'}. It cannot be undone.
+								: 'its settings'}. You cannot undo this.
 						</Dialog.Description>
 					</Dialog.Header>
 					{#if lossError}
@@ -1374,12 +1382,12 @@
 				<Dialog.Header>
 					<Dialog.Title>Replace everything with this file?</Dialog.Title>
 					<Dialog.Description>
-						{files?.[0]?.name ?? 'The file'} takes the place of {sentenceList.format([
+						{files?.[0]?.name ?? 'The file'} will replace {sentenceList.format([
 							...count(p.holdings.length, 'holding'),
 							...rowsOf(p.holdings),
 							'your rules',
 							'every bank figure'
-						])} stored now. It cannot be undone.
+						])}. You cannot undo this.
 					</Dialog.Description>
 				</Dialog.Header>
 				{#if lossError}

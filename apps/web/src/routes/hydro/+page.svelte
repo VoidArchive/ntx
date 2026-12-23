@@ -279,7 +279,7 @@
 			</p>
 			<p class="mt-2 text-sm text-muted-foreground lg:hidden">
 				Tap a dot for the plant and its weather. Tap a river, or a basin above, to zoom to it and
-				filter the list; tap it again to zoom out.
+				filter the list. Tap it again to zoom out.
 			</p>
 		</section>
 
@@ -425,7 +425,7 @@
 								{#if col.key === 'pe'}
 									<th class="{thClass} text-left">Rating</th>
 									{#if hasExceptions}
-										<th class="{thClass} text-left">Period if different</th>
+										<th class="{thClass} text-left whitespace-normal">Period if different</th>
 									{/if}
 								{/if}
 							{/each}

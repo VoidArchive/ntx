@@ -188,17 +188,17 @@ func validBankMetric(m *ntxv1.BankMetric) (fiscal.Year, fiscal.Quarter, error) {
 	}
 	q, err := fiscal.ParseQuarter(m.GetQuarter())
 	if err != nil || q == fiscal.Annual {
-		return 0, 0, fmt.Errorf("a bank row names one quarter, Q1 to Q4, not %q", m.GetQuarter())
+		return 0, 0, fmt.Errorf("choose one quarter, Q1 to Q4, not %q", m.GetQuarter())
 	}
 	if _, err := time.Parse(time.DateOnly, m.GetPublishedDate()); err != nil {
-		return 0, 0, errors.New("a bank row needs the date the filing was published")
+		return 0, 0, errors.New("enter the date the filing was published")
 	}
 	u, err := url.Parse(strings.TrimSpace(m.GetSourceUrl()))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return 0, 0, errors.New("a bank row needs the filing's URL as its source")
+		return 0, 0, errors.New("enter the link to the filing")
 	}
 	if m.NplPercent == nil && m.CarPercent == nil && m.LoanGrowthPercent == nil && m.DistributableProfit == nil {
-		return 0, 0, errors.New("a bank row needs at least one figure")
+		return 0, 0, errors.New("enter at least one figure")
 	}
 	return y, q, nil
 }

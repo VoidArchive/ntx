@@ -223,7 +223,7 @@ func (b rulebook) basin(row sqlc.ListScreenerRow, c *ntxv1.Candidate) string {
 	c.Basin = strings.Join(basins, ", ")
 	for _, x := range basins {
 		if held, taken := b.heldBasins[x]; b.rules.OneHydroPerBasin != 0 && taken {
-			return fmt.Sprintf("a plant in the %s basin, which %s already occupies", x, held)
+			return fmt.Sprintf("a plant in the %s basin, where you already hold %s", x, held)
 		}
 	}
 	return ""
@@ -237,8 +237,8 @@ func (b rulebook) entry(row sqlc.ListScreenerRow, c *ntxv1.Candidate) string {
 	c.CostRs = float64(c.Shares) * c.Close
 	// An empty book has no sector to cap.
 	if b.total > 0 && b.standing(row.Sector, c.CostRs) >= r.SectorCapPercent {
-		return fmt.Sprintf("%s would stand at %.1f%% after a Rs %s entry, over the %s%% cap",
-			row.Sector, b.standing(row.Sector, c.CostRs), rupees(c.CostRs), num(r.SectorCapPercent))
+		return fmt.Sprintf("a Rs %s entry would take %s to %.1f%%, over the %s%% cap",
+			rupees(c.CostRs), row.Sector, b.standing(row.Sector, c.CostRs), num(r.SectorCapPercent))
 	}
 	if r.MonthlyBudgetRs > 0 {
 		c.Months = c.CostRs / r.MonthlyBudgetRs
@@ -266,7 +266,7 @@ func (b rulebook) price(row sqlc.ListScreenerRow, c *ntxv1.Candidate) {
 		}
 	}
 	if newest, ok := b.newest[row.Sector]; ok && f.rank() < newest.rank() {
-		c.Behind = fmt.Sprintf("priced on %s; the sector has filed %s", f.period(), newest.period())
+		c.Behind = fmt.Sprintf("priced on %s, but its sector has filed %s", f.period(), newest.period())
 	}
 }
 

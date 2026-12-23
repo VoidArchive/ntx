@@ -43,7 +43,7 @@ func TestOrderSheetBuysWholeLotsAndCarriesTheRest(t *testing.T) {
 			t.Errorf("%s = %.2f, want %.2f", name, got[0], got[1])
 		}
 	}
-	if one.GetOpening() != "Order sheet for Mangsir: Rs 12,000; no index close recorded, so the budget stands." {
+	if one.GetOpening() != "Your budget for Mangsir is Rs 12,000. No index close is recorded, so the budget is unchanged." {
 		t.Errorf("opening = %q", one.GetOpening())
 	}
 }
@@ -93,12 +93,12 @@ func TestMultiplierFollowsTheIndexInItsYear(t *testing.T) {
 		latest, want float64
 		opening      string
 	}{
-		{2100, 2, "Order sheet for Mangsir: Rs 24,000, 2x the Rs 12,000 budget with the index at 2100.00 on 2026-11-09, " +
-			"in the bottom quarter of its 52-week closes, 2000.00 to 3000.00."},
-		{2400, 1.5, "Order sheet for Mangsir: Rs 18,000, 1.5x the Rs 12,000 budget with the index at 2400.00 on 2026-11-09, " +
-			"below the median of its 52-week closes, 2000.00 to 3000.00."},
-		{2800, 1, "Order sheet for Mangsir: Rs 12,000, the index at 2800.00 on 2026-11-09 " +
-			"above the median of its 52-week closes, 2000.00 to 3000.00."},
+		{2100, 2, "Your budget for Mangsir is Rs 24,000, 2x the usual Rs 12,000. The index closed at 2100.00 on 2026-11-09, " +
+			"in the bottom quarter of its 52-week closes, which run from 2000.00 to 3000.00."},
+		{2400, 1.5, "Your budget for Mangsir is Rs 18,000, 1.5x the usual Rs 12,000. The index closed at 2400.00 on 2026-11-09, " +
+			"below the median of its 52-week closes, which run from 2000.00 to 3000.00."},
+		{2800, 1, "Your budget for Mangsir is Rs 12,000. The index closed at 2800.00 on 2026-11-09, " +
+			"above the median of its 52-week closes, which run from 2000.00 to 3000.00."},
 	} {
 		s := sheet("Mangsir", defaults, closes(tc.latest), nil)
 		if s.GetMultiplier() != tc.want || s.GetOpening() != tc.opening {
@@ -111,7 +111,7 @@ func TestMultiplierFollowsTheIndexInItsYear(t *testing.T) {
 func TestTooFewClosesLeaveTheBudgetAlone(t *testing.T) {
 	s := sheet("Mangsir", defaults, closes(2100)[11:], nil)
 	if s.GetMultiplier() != 1 ||
-		s.GetOpening() != "Order sheet for Mangsir: Rs 12,000; only 1 index close in the last 52 weeks, so the budget stands." {
+		s.GetOpening() != "Your budget for Mangsir is Rs 12,000. The last 52 weeks have only 1 index close, so the budget is unchanged." {
 		t.Errorf("%gx %q", s.GetMultiplier(), s.GetOpening())
 	}
 	// Twelve closes with an even count: the median averages the two middle values.
@@ -136,7 +136,7 @@ func TestCalendarListsFilingsReviewsAndTicksSoonestFirst(t *testing.T) {
 		"2026-11-16 MEN Q1 2083/84 filing due",
 		"2026-11-16 MNBBL Q1 2083/84 filing due",
 		"2027-01-15 MNBBL review",
-		"2027-01-16 MEN re-check: Plant damage reported",
+		"2027-01-16 MEN check again: Plant damage reported",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("calendar %q", got)

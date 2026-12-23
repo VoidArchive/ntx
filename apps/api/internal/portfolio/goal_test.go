@@ -33,9 +33,9 @@ func TestGoalStatesARangeNotAPoint(t *testing.T) {
 		{Month: "2026-03", ClosePrice: sql.NullFloat64{Float64: 720, Valid: true}},
 	}}
 	g := goal(today, r, p, closes)
-	want := "Rs 3.74 lakh of the Rs 5.00 lakh goal. At Rs 16,000 a month (Rs 12,000 of shares, Rs 4,000 of fund units) " +
-		"the book reaches it around June 2027 at flat prices, or around May 2027 if it keeps the 6.9% a year it has " +
-		"returned since 2025-10-16. Arithmetic on the latest close, not a forecast."
+	want := "You have Rs 3.74 lakh of your Rs 5.00 lakh goal. If you add Rs 16,000 a month (Rs 12,000 of shares, Rs 4,000 of fund units), " +
+		"you reach it around June 2027 at today's prices, or around May 2027 if your holdings keep returning 6.9% a year, " +
+		"as they have since 2025-10-16. Arithmetic on the latest close, not a forecast."
 	if g.GetOpening() != want {
 		t.Errorf("got  %q\nwant %q", g.GetOpening(), want)
 	}
@@ -78,14 +78,20 @@ func TestGoalSeriesAndBand(t *testing.T) {
 
 func TestGoalSentencesForTheEdges(t *testing.T) {
 	today, r, p := goalBook(0)
-	flatOnly := "Rs 3.74 lakh of the Rs 5.00 lakh goal. At Rs 16,000 a month (Rs 12,000 of shares, Rs 4,000 of fund units) " +
-		"the book reaches it around June 2027 at flat prices. Arithmetic on the latest close, not a forecast."
+	flatOnly := "You have Rs 3.74 lakh of your Rs 5.00 lakh goal. If you add Rs 16,000 a month (Rs 12,000 of shares, Rs 4,000 of fund units), " +
+		"you reach it around June 2027 at today's prices. Arithmetic on the latest close, not a forecast."
 	if got := goal(today, r, p, nil).GetOpening(); got != flatOnly {
 		t.Errorf("no transactions: %q", got)
 	}
 
 	past := &ntxv1.GetPortfolioResponse{TotalValue: 521000}
-	if got, want := goal(today, r, past, nil).GetOpening(), "Rs 5.21 lakh, past the Rs 5.00 lakh goal."; got != want {
+	if got, want := goal(
+		today,
+		r,
+		past,
+		nil,
+	).GetOpening(),
+		"You have Rs 5.21 lakh, past your Rs 5.00 lakh goal."; got != want {
 		t.Errorf("past: %q", got)
 	}
 
@@ -97,14 +103,20 @@ func TestGoalSentencesForTheEdges(t *testing.T) {
 		p,
 		nil,
 	).GetOpening(),
-		"Rs 3.74 lakh of the Rs 5.00 lakh goal; with no monthly figure in the rules there is no date."; got != want {
+		"You have Rs 3.74 lakh of your Rs 5.00 lakh goal. Add a monthly amount to your rules to see a date."; got != want {
 		t.Errorf("no monthly: %q", got)
 	}
 
 	slow := r
 	slow.MonthlyBudgetRs, slow.FundSipRs = 100, 0
-	if got, want := goal(today, slow, p, nil).GetOpening(), "Rs 3.74 lakh of the Rs 5.00 lakh goal. At Rs 100 a month "+
-		"the book is more than ten years from it at flat prices. Arithmetic on the latest close, not a forecast."; got != want {
+	if got, want := goal(
+		today,
+		slow,
+		p,
+		nil,
+	).GetOpening(),
+		"You have Rs 3.74 lakh of your Rs 5.00 lakh goal. If you add Rs 100 a month, "+
+			"it is more than ten years away at today's prices. Arithmetic on the latest close, not a forecast."; got != want {
 		t.Errorf("slow: %q", got)
 	}
 
@@ -115,9 +127,9 @@ func TestGoalSentencesForTheEdges(t *testing.T) {
 		lost,
 		nil,
 	).GetOpening(),
-		"Rs 3.74 lakh of the Rs 5.00 lakh goal. At Rs 16,000 a month "+
-			"(Rs 12,000 of shares, Rs 4,000 of fund units) the book reaches it around June 2027 at flat prices, or later if the "+
-			"-6.5% a year it has returned since 2025-10-16 continues. Arithmetic on the latest close, not a forecast."; got != want {
+		"You have Rs 3.74 lakh of your Rs 5.00 lakh goal. If you add Rs 16,000 a month "+
+			"(Rs 12,000 of shares, Rs 4,000 of fund units), you reach it around June 2027 at today's prices, or later if your "+
+			"holdings keep losing 6.5% a year, as they have since 2025-10-16. Arithmetic on the latest close, not a forecast."; got != want {
 		t.Errorf("negative: %q", got)
 	}
 }

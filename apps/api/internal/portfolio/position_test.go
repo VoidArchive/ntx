@@ -62,10 +62,10 @@ func TestOversoldReplaysInDateOrder(t *testing.T) {
 		}, ""},
 		"sale dated before the purchase": {[]sqlc.Transaction{
 			tx("buy", "2026-11-10", 100, 600), tx("sell", "2026-10-10", 50, 700),
-		}, "the sale of 50 on 2026-10-10 is 50 short: 0 shares held then"},
+		}, "you held 0 shares on 2026-10-10, 50 fewer than the sale of 50"},
 		"earlier sale strands a later one": {[]sqlc.Transaction{
 			tx("buy", "2026-10-01", 100, 600), tx("sell", "2026-11-05", 100, 700), tx("sell", "2026-10-10", 30, 700),
-		}, "the sale of 100 on 2026-11-05 is 30 short: 70 shares held then"},
+		}, "you held 70 shares on 2026-11-05, 30 fewer than the sale of 100"},
 		"same day, sale entered first": {[]sqlc.Transaction{
 			tx("sell", "2026-10-10", 100, 700), tx("buy", "2026-10-10", 100, 600),
 		}, ""},
@@ -75,7 +75,7 @@ func TestOversoldReplaysInDateOrder(t *testing.T) {
 		}, ""},
 		"bonus credited after the sale": {[]sqlc.Transaction{
 			tx("buy", "2026-10-01", 100, 600), tx("bonus", "2026-10-12", 20, 0), tx("sell", "2026-10-11", 120, 700),
-		}, "the sale of 120 on 2026-10-11 is 20 short: 100 shares held then"},
+		}, "you held 100 shares on 2026-10-11, 20 fewer than the sale of 120"},
 	} {
 		got := ""
 		if err := oversold(tc.txs); err != nil {

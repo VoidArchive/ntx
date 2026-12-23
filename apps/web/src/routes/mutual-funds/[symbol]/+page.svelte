@@ -27,7 +27,8 @@
 			{:else if fund.holdings_disclosure === 'none'}
 				This fund does not publish which shares it holds, only their total value.
 			{/if}
-			Allocation figures are gross of liabilities, so they can exceed net assets.
+			Allocations are measured before the fund's liabilities are taken off, so together they can add up
+			to more than its net assets.
 		</p>
 	</section>
 </div>

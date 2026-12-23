@@ -58,7 +58,7 @@ export function num(value: number | undefined, digits = 1): string {
 }
 
 export const rain = (mm: number | undefined) =>
-	mm === undefined ? 'rain not recorded' : `${num(mm)} mm rain`;
+	mm === undefined ? 'rain not recorded' : `${num(mm)} mm`;
 
 // A plant's PE, or why there is none; a period without one means the company made no profit.
 export function peText(p: { pe?: number; close?: number; period: string }): string {

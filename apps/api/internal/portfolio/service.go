@@ -227,7 +227,7 @@ func (s *Service) indexYear(ctx context.Context) ([]sqlc.ListIndexClosesRow, err
 // sheet's own sentence heads its section.
 func opening(p *ntxv1.GetPortfolioResponse) string {
 	if len(p.GetHoldings()) == 0 {
-		return "No holdings recorded."
+		return "You have not recorded any holdings yet."
 	}
 	parts := []string{value(p)}
 	var triggered []string
@@ -516,7 +516,7 @@ func (s *Service) AddNote(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if strings.TrimSpace(m.GetText()) == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("text is required"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("write something in the note"))
 	}
 	h, err := s.holding(ctx, m.GetSymbol())
 	if err != nil {

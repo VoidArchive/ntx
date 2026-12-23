@@ -33,7 +33,10 @@
 
 <svelte:head>
 	<title>Mutual Funds | NTX</title>
-	<meta name="description" content="NEPSE Open-End Mutual Funds NAV and Portfolio Analysis" />
+	<meta
+		name="description"
+		content="NAV, net assets and holdings of the open-end mutual funds of Nepal"
+	/>
 </svelte:head>
 
 <div class="min-h-screen">
@@ -45,9 +48,9 @@
 				<h1 class="font-serif text-3xl font-medium tracking-tight">Mutual funds</h1>
 				<!-- The sentence first, as on every page. -->
 				<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
-					{data.funds.length} open-end funds hold Rs {formatLarge(totalAUM)} in net assets; {abovePar.length}
-					are above the Rs 10 par and {belowPar.length} below. The highest NAV is {bestFund?.symbol}
-					at Rs {bestFund?.nav_per_unit.toFixed(2)}.
+					{data.funds.length} open-end funds hold Rs {formatLarge(totalAUM)} in net assets. {abovePar.length}
+					are above the Rs 10 par and {belowPar.length} are below it. {bestFund?.symbol} has the highest
+					NAV, Rs {bestFund?.nav_per_unit.toFixed(2)}.
 				</p>
 				<p class="mt-2 text-sm text-muted-foreground">{provenance}</p>
 			</div>

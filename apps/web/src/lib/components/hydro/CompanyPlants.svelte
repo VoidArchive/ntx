@@ -57,7 +57,7 @@
 		</tbody>
 	</table>
 	<p class="mt-2 text-xs text-muted-foreground">
-		States follow the rules printed on <a href="/hydro" class="underline underline-offset-2"
+		How each state is decided is on <a href="/hydro" class="underline underline-offset-2"
 			>the hydro page</a
 		>.
 	</p>

@@ -66,8 +66,11 @@ func profitTotal(p *ntxv1.GetPortfolioResponse) {
 		p.ProfitOpening = "Your holdings are worth what they cost."
 	}
 	if left == 1 {
-		p.ProfitOpening += " 1 holding is left out: it has no price or no cost recorded."
+		p.ProfitOpening += " 1 holding is left out because it has no price or no cost recorded."
 	} else if left > 1 {
-		p.ProfitOpening += fmt.Sprintf(" %d holdings are left out: they have no price or no cost recorded.", left)
+		p.ProfitOpening += fmt.Sprintf(
+			" %d holdings are left out because they have no price or no cost recorded.",
+			left,
+		)
 	}
 }

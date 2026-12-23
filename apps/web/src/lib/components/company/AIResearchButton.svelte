@@ -86,8 +86,8 @@ Cite the filing or page for every figure you use, and say "not found" where you 
 				AI Research Prompt
 			</Dialog.Title>
 			<Dialog.Description>
-				Copy this prompt and paste it into your preferred AI assistant (ChatGPT, Claude, etc.) to
-				check what the filings say.
+				Paste this prompt into an AI assistant such as ChatGPT or Claude to check what the filings
+				say.
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="flex min-w-0 flex-col gap-2">

@@ -53,7 +53,10 @@
 		<StateMark state={p.state} stale={p.stale} />
 		{#if p.latest}
 			<span class="text-muted-foreground tabular-nums">
-				· {p.latest.day}: {rain(p.latest.rainMm)}, {discharge(p, p.latest.dischargeM3s)}
+				· {p.latest.day}: {rain(p.latest.rainMm)}{p.latest.rainMm === undefined ? '' : ' rain'}, {discharge(
+					p,
+					p.latest.dischargeM3s
+				)}
 			</span>
 		{:else}
 			<span class="text-muted-foreground">· no readings recorded</span>

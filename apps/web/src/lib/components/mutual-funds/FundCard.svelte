@@ -77,7 +77,7 @@
 	<div
 		class="mt-6 flex items-center justify-between border-t border-border/50 pt-4 opacity-60 transition-opacity group-hover:opacity-100"
 	>
-		<span class="text-xs font-medium text-muted-foreground">View Portfolio</span>
+		<span class="text-xs font-medium text-muted-foreground">See its holdings</span>
 		<ArrowRight
 			class="size-4 text-muted-foreground transition-transform group-hover:translate-x-1"
 		/>

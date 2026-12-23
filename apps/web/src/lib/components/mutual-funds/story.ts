@@ -26,5 +26,5 @@ export function fundOpeningSentence(fund: Fund): string {
 }
 
 export function fundProvenance(fund: Fund): string {
-	return `Figures come from the fund's NAV report for ${fund.report_date_nepali} (${fund.report_date_english}), a static snapshot rather than live data.`;
+	return `These figures are from the NAV report for ${fund.report_date_nepali} (${fund.report_date_english}). They are not live prices.`;
 }

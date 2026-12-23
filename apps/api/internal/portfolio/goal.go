@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
@@ -208,14 +207,14 @@ func project(today time.Time, g *ntxv1.Goal) (flatMonth, returnMonth string, ban
 // goalOpening is the goal in one sentence: value of goal, the monthly figure and its
 // parts, the two months, the return and its span. Arithmetic, never a forecast.
 func goalOpening(g *ntxv1.Goal, r sqlc.Rule) string {
-	head := fmt.Sprintf("Rs %s of the Rs %s goal", rupees(g.GetValueRs()), rupees(g.GetGoalRs()))
+	head := fmt.Sprintf("You have Rs %s of your Rs %s goal.", rupees(g.GetValueRs()), rupees(g.GetGoalRs()))
 	switch {
 	case g.GetValueRs() >= g.GetGoalRs():
-		return fmt.Sprintf("Rs %s, past the Rs %s goal.", rupees(g.GetValueRs()), rupees(g.GetGoalRs()))
+		return fmt.Sprintf("You have Rs %s, past your Rs %s goal.", rupees(g.GetValueRs()), rupees(g.GetGoalRs()))
 	case g.GetMonthlyRs() <= 0:
-		return head + "; with no monthly figure in the rules there is no date."
+		return head + " Add a monthly amount to your rules to see a date."
 	}
-	monthly := fmt.Sprintf("At Rs %s a month", rupees(g.GetMonthlyRs()))
+	monthly := fmt.Sprintf("If you add Rs %s a month", rupees(g.GetMonthlyRs()))
 	if r.FundSipRs > 0 {
 		monthly += fmt.Sprintf(
 			" (Rs %s of shares, Rs %s of fund units)",
@@ -223,24 +222,22 @@ func goalOpening(g *ntxv1.Goal, r sqlc.Rule) string {
 			rupees(r.FundSipRs),
 		)
 	}
-	flat := "the book is more than ten years from it at flat prices"
+	flat := "it is more than ten years away at today's prices"
 	if g.GetFlatMonth() != "" {
-		flat = fmt.Sprintf("the book reaches it around %s at flat prices", g.GetFlatMonth())
+		flat = fmt.Sprintf("you reach it around %s at today's prices", g.GetFlatMonth())
 	}
-	parts := []string{head + ".", monthly + " " + flat}
 	tail := "."
 	switch {
 	case g.ReturnPercent == nil:
 	case g.GetReturnPercent() < 0:
 		tail = fmt.Sprintf(
-			", or later if the %.1f%% a year it has returned since %s continues.",
-			g.GetReturnPercent(),
+			", or later if your holdings keep losing %.1f%% a year, as they have since %s.",
+			-g.GetReturnPercent(),
 			g.GetSince(),
 		)
 	case g.GetReturnMonth() != "":
-		tail = fmt.Sprintf(", or around %s if it keeps the %.1f%% a year it has returned since %s.",
+		tail = fmt.Sprintf(", or around %s if your holdings keep returning %.1f%% a year, as they have since %s.",
 			g.GetReturnMonth(), g.GetReturnPercent(), g.GetSince())
 	}
-	parts[1] += tail
-	return strings.Join(append(parts, "Arithmetic on the latest close, not a forecast."), " ")
+	return head + " " + monthly + ", " + flat + tail + " Arithmetic on the latest close, not a forecast."
 }
