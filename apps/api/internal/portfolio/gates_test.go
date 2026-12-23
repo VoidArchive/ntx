@@ -1,9 +1,11 @@
 package portfolio
 
 import (
+	"database/sql"
 	"testing"
 
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
+	"github.com/voidarchive/ntx/internal/database/sqlc"
 )
 
 // Fixtures from the owner's note: MNBBL's NPL printed 4.77% at Q4 2082/83 and
@@ -75,6 +77,67 @@ func TestGateLabels(t *testing.T) {
 	} {
 		if got := label(g.metric, directionOf(g.direction), g.threshold, g.periods); got != want {
 			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+// The newest filed period decides, with or without the figure: an older one never
+// stands in for it, and a gate over consecutive periods does not step over a gap.
+func TestGatesReadTheNewestFiledPeriod(t *testing.T) {
+	n := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: true} }
+	none := sql.NullFloat64{}
+	filed := func(fy, quarter string, eps, book sql.NullFloat64) sqlc.Fundamental {
+		return sqlc.Fundamental{FiscalYear: fy, Quarter: quarter, Eps: eps, BookValue: book}
+	}
+	notice := func(fy string, cash, bonus sql.NullFloat64) sqlc.CorporateAction {
+		return sqlc.CorporateAction{FiscalYear: fy, CashDividend: cash, BonusPercentage: bonus}
+	}
+	q3 := filed("2082/83", "Third Quarter", n(20), n(150))
+	q4 := filed("2082/83", "Fourth Quarter", n(21), n(150))
+	q1 := filed("2083/84", "First Quarter", n(22), n(150))
+	for _, tc := range []struct {
+		name, metric string
+		periods      int
+		rows         rows
+		want, period string
+	}{
+		{"figure filed", "eps", 2, rows{fundamentals: []sqlc.Fundamental{q4, q1}}, Holds, "Q1 2083/84"},
+		{
+			"newest quarter without EPS", "eps", 1,
+			rows{fundamentals: []sqlc.Fundamental{q4, filed("2083/84", "First Quarter", none, n(150))}},
+			NeedsData, "Q1 2083/84",
+		},
+		{
+			"newest quarter without book value", "roe", 1,
+			rows{fundamentals: []sqlc.Fundamental{q4, filed("2083/84", "First Quarter", n(20), none)}},
+			NeedsData, "Q1 2083/84",
+		},
+		{"quarters not adjacent", "eps", 2, rows{fundamentals: []sqlc.Fundamental{q3, q1}}, NeedsData, "Q1 2083/84"},
+		{"one quarter after a gap", "eps", 1, rows{fundamentals: []sqlc.Fundamental{q3, q1}}, Holds, "Q1 2083/84"},
+		{
+			"annual without book value, Q4 with it", "book_value", 1,
+			rows{fundamentals: []sqlc.Fundamental{q4, filed("2082/83", "", n(21), none)}},
+			Holds, "FY 2082/83",
+		},
+		{
+			"years not adjacent", "book_value", 2,
+			rows{fundamentals: []sqlc.Fundamental{filed("2080/81", "", n(21), n(150)), q4}},
+			NeedsData, "FY 2082/83",
+		},
+		{
+			"newest notice with every part empty", "cash_dividend_percent", 1,
+			rows{actions: []sqlc.CorporateAction{notice("2082/83", none, none), notice("2081/82", n(12), none)}},
+			NeedsData, "FY 2082/83",
+		},
+		{
+			"bonus-only notice pays no cash", "cash_dividend_percent", 1,
+			rows{actions: []sqlc.CorporateAction{notice("2082/83", none, n(10)), notice("2081/82", n(12), none)}},
+			Triggered, "FY 2082/83",
+		},
+	} {
+		got := evaluate("below", 5, tc.periods, series(tc.metric, nil, tc.rows))
+		if got.Verdict != tc.want || got.Period != tc.period {
+			t.Errorf("%s: got %s at %q, want %s at %q", tc.name, got.Verdict, got.Period, tc.want, tc.period)
 		}
 	}
 }

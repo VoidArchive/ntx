@@ -13,7 +13,7 @@ import (
 )
 
 const getCompany = `-- name: GetCompany :one
-SELECT id, name, symbol, status, email, website, sector, instrument_type, created_at, updated_at FROM companies WHERE symbol = ?
+SELECT id, name, symbol, status, email, website, sector, instrument_type, created_at, updated_at FROM companies WHERE symbol = ? COLLATE NOCASE
 `
 
 func (q *Queries) GetCompany(ctx context.Context, symbol string) (Company, error) {
@@ -169,6 +169,22 @@ func (q *Queries) MarkCompaniesDelistedExcept(ctx context.Context, ids []int64) 
 		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
 	}
 	_, err := q.db.ExecContext(ctx, query, queryParams...)
+	return err
+}
+
+const releaseSymbol = `-- name: ReleaseSymbol :exec
+UPDATE companies SET symbol = symbol || '-' || id, updated_at = CURRENT_TIMESTAMP
+WHERE symbol = ? COLLATE NOCASE AND id != ?
+`
+
+type ReleaseSymbolParams struct {
+	Symbol string `json:"symbol"`
+	ID     int64  `json:"id"`
+}
+
+// A ticker the exchange gave to another company: the old holder moves to SYMBOL-id so both rows stay served.
+func (q *Queries) ReleaseSymbol(ctx context.Context, arg ReleaseSymbolParams) error {
+	_, err := q.db.ExecContext(ctx, releaseSymbol, arg.Symbol, arg.ID)
 	return err
 }
 

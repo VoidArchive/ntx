@@ -56,7 +56,7 @@ func TestNabilPayout(t *testing.T) {
 	}
 }
 
-// A year counts as "no payout" only with a later notice, or its annual report once any notice exists; silence is "not recorded".
+// A silent year counts as "no payout" only after an earlier notice, with a later one or its annual report; else silence is "not recorded".
 func TestNoPayoutVersusNotRecorded(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -66,11 +66,30 @@ func TestNoPayoutVersusNotRecorded(t *testing.T) {
 	}{
 		{"notice with a payout", nabilNotices, "2082/83", "paid"},
 		{"notice recording nothing", []sqlc.CorporateAction{notice("2025-2026", 0, 0, 0, "")}, "2082/83", "none"},
+		{"notice without figures", []sqlc.CorporateAction{{FiscalYear: "2025-2026"}}, "2082/83", "not recorded"},
 		{
-			"silent year before a later notice",
-			[]sqlc.CorporateAction{notice("2025-2026", 0, 5, 0, "")},
+			"newer notice without figures",
+			[]sqlc.CorporateAction{{FiscalYear: "2025-2026"}, notice("2025-2026", 0, 5, 0, "")},
+			"2082/83",
+			"not recorded",
+		},
+		{
+			"older notice without figures",
+			[]sqlc.CorporateAction{notice("2025-2026", 0, 5, 0, ""), {FiscalYear: "2025-2026"}},
+			"2082/83",
+			"not recorded",
+		},
+		{
+			"silent year between two notices",
+			[]sqlc.CorporateAction{notice("2025-2026", 0, 5, 0, ""), notice("2022-2023", 0, 5, 0, "")},
 			"2080/81",
 			"none",
+		},
+		{
+			"silent year before the first notice",
+			[]sqlc.CorporateAction{notice("2025-2026", 0, 5, 0, "")},
+			"2080/81",
+			"not recorded",
 		},
 		{
 			"silent year with its annual report",
@@ -107,6 +126,29 @@ func TestPayoutNotRecordedWithoutNotices(t *testing.T) {
 	}
 }
 
+// UNL's 2082/83 notice states its dividend only in the headline.
+func TestNoticeWithoutFigures(t *testing.T) {
+	in := nabilFull()
+	in.Actions = append([]sqlc.CorporateAction{{FiscalYear: "2025-2026"}}, nabilNotices[1:]...)
+	s := Build(in)
+	got := texts(Story{Claims: claimsOf(s, "payout")})
+	if want := []string{"Payout for FY 2082/83 is not recorded."}; !slices.Equal(got, want) {
+		t.Errorf("payout claims = %q, want %q", got, want)
+	}
+	for _, check := range []string{"Dividend record", "Cash payout"} {
+		if v := verdict(s, check); v != NeedsHistory {
+			t.Errorf("%s = %q", check, v)
+		}
+	}
+	null := sql.NullFloat64{}
+	if CashDividend(null, null, null) != nil {
+		t.Error("no figures is not a 0% dividend")
+	}
+	if c := CashDividend(num(10), null, null); c == nil || *c != 0 {
+		t.Errorf("bonus alone = %v, want 0%% cash", c)
+	}
+}
+
 func TestNoPayoutClaim(t *testing.T) {
 	s := Build(Input{
 		Company:      nabil,
@@ -126,7 +168,8 @@ func TestBonusAdjustedReturn(t *testing.T) {
 		Company:      nabil,
 		Fundamentals: fundamentals(131, nabilRows),
 		Prices:       prices,
-		Actions:      []sqlc.CorporateAction{notice("2025-2026", 10, 5, 20, "")},
+		// The payout that went ex during the year is the previous year's.
+		Actions: []sqlc.CorporateAction{notice("2025-2026", 50, 50, 0, ""), notice("2024-2025", 10, 5, 20, "")},
 	})
 	row := s.FiscalYears[0]
 	if row.Year.String() != "2082/83" || row.Return == nil {
@@ -136,7 +179,7 @@ func TestBonusAdjustedReturn(t *testing.T) {
 	if math.Abs(*row.Return-22) > 1e-9 {
 		t.Errorf("return = %v, want 22", *row.Return)
 	}
-	if row.Rights == nil || *row.Rights != 20 {
+	if row := s.FiscalYears[1]; row.Rights == nil || *row.Rights != 20 {
 		t.Errorf("rights shown = %v", row.Rights)
 	}
 	for _, fy := range s.FiscalYears[1:] {
@@ -150,10 +193,31 @@ func TestBonusAdjustedReturn(t *testing.T) {
 	}
 }
 
+// A 20% bonus for 2081/82 goes ex in 2082/83, so neither year made or lost money.
+func TestBonusBelongsToTheYearItGoesEx(t *testing.T) {
+	prices := []sqlc.Price{
+		price("2026-07-16", 416.67), price("2025-07-17", 500), price("2025-07-16", 500), price("2024-07-16", 500),
+	}
+	in := Input{Company: nabil, Fundamentals: fundamentals(131, nabilRows), Prices: prices}
+	in.Actions = []sqlc.CorporateAction{notice("2024-2025", 20, 0, 0, ""), notice("2023-2024", 0, 0, 0, "")}
+	for i, fy := range Build(in).FiscalYears[:2] {
+		if fy.Return == nil || math.Abs(*fy.Return) > 0.01 {
+			t.Errorf("row %d FY %s return = %v, want 0", i, fy.Year, fy.Return)
+		}
+	}
+	// Without any notice the payout that went ex is unknown, and so is the return.
+	in.Actions = nil
+	if r := Build(in).FiscalYears[0].Return; r != nil {
+		t.Errorf("return without a recorded payout = %v", *r)
+	}
+}
+
 // A close far from the boundary would make a part-year return, so it is not used.
 func TestReturnNeedsClosesNearBoundaries(t *testing.T) {
 	prices := []sqlc.Price{price("2026-07-16", 550), price("2025-11-04", 500)}
-	s := Build(Input{Company: nabil, Fundamentals: fundamentals(131, nabilRows), Prices: prices})
+	s := Build(
+		Input{Company: nabil, Fundamentals: fundamentals(131, nabilRows), Prices: prices, Actions: nabilNotices},
+	)
 	if r := s.FiscalYears[0].Return; r != nil {
 		t.Errorf("return from a November start = %v", *r)
 	}

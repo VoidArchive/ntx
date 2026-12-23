@@ -264,6 +264,36 @@ func TestSaleBeyondTheHoldingIsRefused(t *testing.T) {
 	}
 }
 
+// At 20:00 UTC on 10 November Nepal is on the 11th: that day is taken, the next is not.
+// A sale dated before its purchase is refused with the date and the shortfall.
+func TestTransactionDatesAreReadInNepal(t *testing.T) {
+	pinned := now
+	t.Cleanup(func() { now = pinned })
+	now = func() time.Time { return time.Date(2026, time.November, 10, 20, 0, 0, 0, time.UTC) }
+	c := client(t, testToken)
+	book(t, c)
+	add := func(day string, kind ntxv1.TransactionKind, quantity int64) string {
+		_, err := c.AddTransaction(context.Background(), connect.NewRequest(&ntxv1.AddTransactionRequest{
+			Symbol: "MEN", Day: day, Kind: kind, Quantity: quantity, Price: 600,
+		}))
+		if err == nil {
+			return ""
+		}
+		return err.Error()
+	}
+	buy, sell := ntxv1.TransactionKind_TRANSACTION_KIND_BUY, ntxv1.TransactionKind_TRANSACTION_KIND_SELL
+	if got := add("2026-11-11", buy, 10); got != "" {
+		t.Errorf("today in Nepal: %s", got)
+	}
+	if got := add("2026-11-12", buy, 10); got != "invalid_argument: 2026-11-12 is after today, 2026-11-11 in Nepal" {
+		t.Errorf("tomorrow: %q", got)
+	}
+	if got := add("2026-02-10", sell, 50); got !=
+		"invalid_argument: the sale of 50 on 2026-02-10 is 50 short: 0 shares held then" {
+		t.Errorf("sale before the purchase: %q", got)
+	}
+}
+
 func TestTransactionNeedsAHolding(t *testing.T) {
 	c := client(t, testToken)
 	_, err := c.AddTransaction(context.Background(), connect.NewRequest(&ntxv1.AddTransactionRequest{
@@ -457,7 +487,7 @@ func TestGateEditsAndTheBonusHint(t *testing.T) {
 	}
 	sahas, err := c.GetHoldingStory(ctx, connect.NewRequest(&ntxv1.GetHoldingStoryRequest{Symbol: "SAHAS"}))
 	must(t, err)
-	if sahas.Msg.GetBonusHint() != "A 10% bonus for FY 2082/83, published 2026-10-20, is not yet credited in the book." {
+	if sahas.Msg.GetBonusHint() != "A 10% bonus for FY 2082/83, approved 2026-10-20, is not yet credited in the book." {
 		t.Errorf("SAHAS hint %q", sahas.Msg.GetBonusHint())
 	}
 

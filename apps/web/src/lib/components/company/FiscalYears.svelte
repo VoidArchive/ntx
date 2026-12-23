@@ -96,9 +96,10 @@
 				</table>
 			</div>
 			<p class="mt-2 text-xs text-muted-foreground">
-				Return is close at fiscal-year end with bonus shares and cash added, over close at the
-				start. *Rights are shown but excluded from the return. Full-year figures come from the
-				annual report, else the Q4 filing.
+				Return is close at fiscal-year end over close at the start, counting the bonus shares and
+				cash that went ex during the year, which are the previous year's payout; — when that payout
+				or a close is not recorded. *Rights are shown but excluded from the return. Full-year
+				figures come from the annual report, else the Q4 filing or the year's four quarters.
 			</p>
 		{/if}
 	</div>

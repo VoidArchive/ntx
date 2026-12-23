@@ -20,7 +20,7 @@ SELECT c.id, c.symbol, c.name, c.sector,
   p.close_price, p.turnover,
   prev.close_price AS prev_close,
   f.eps, f.book_value,
-  ca.cash_dividend,
+  ca.cash_dividend, ca.bonus_percentage, ca.right_percentage,
   r.letter AS rating, r.holds, r.evaluated, r.total, r.dividend_record,
   f.fiscal_year, f.quarter, f.fiscal_year_np, p.business_date
 FROM companies c
@@ -45,7 +45,7 @@ LEFT JOIN fundamentals f ON f.id = (
 LEFT JOIN corporate_actions ca ON ca.id = (
   SELECT ca2.id FROM corporate_actions ca2
   WHERE ca2.company_id = c.id
-  ORDER BY ca2.fiscal_year DESC, ca2.submitted_date DESC
+  ORDER BY ca2.fiscal_year DESC, ca2.notice_id DESC, ca2.id
   LIMIT 1
 )
 LEFT JOIN company_ratings r ON r.company_id = c.id AND r.version = sqlc.arg('version')

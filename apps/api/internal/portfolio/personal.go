@@ -146,7 +146,9 @@ func (s *Service) ImportPersonal(
 }
 
 // complete refuses a file missing any table, so a truncated or hand-edited file
-// cannot wipe the book by omission, and a bank row or rules row the forms would refuse.
+// cannot wipe the book by omission, and a bank, rules or transaction row the forms
+// would refuse. An export holding a sale dated before its purchase is refused by name
+// rather than restored to a wrong count; the file is where the owner corrects the date.
 func (f personalFile) complete() error {
 	if f.Version != personalVersion {
 		return fmt.Errorf("file version %d; this NTX writes version %d", f.Version, personalVersion)
@@ -165,6 +167,18 @@ func (f personalFile) complete() error {
 	for _, b := range f.BankMetrics {
 		if _, _, err := validBankMetric(b.proto()); err != nil {
 			return fmt.Errorf("bank row %d: %w", b.ID, err)
+		}
+	}
+	byHolding := map[int64][]sqlc.Transaction{}
+	for _, t := range f.Transactions {
+		if err := validTransaction(t); err != nil {
+			return fmt.Errorf("transaction %d: %w", t.ID, err)
+		}
+		byHolding[t.HoldingID] = append(byHolding[t.HoldingID], t)
+	}
+	for _, h := range f.Holdings {
+		if err := oversold(byHolding[h.ID]); err != nil {
+			return fmt.Errorf("%s: %w", h.Symbol, err)
 		}
 	}
 	return nil

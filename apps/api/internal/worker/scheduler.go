@@ -48,6 +48,27 @@ func runSteps(ctx context.Context, steps []step) {
 	}
 }
 
+// retry runs run until it succeeds, at most attempts times with a pause between.
+// Each attempt has its own deadline, so one hung request does not use up the rest.
+func retry(attempts int, timeout, pause time.Duration, run func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		for attempt := 1; ; attempt++ {
+			tryCtx, cancel := context.WithTimeout(ctx, timeout)
+			err := run(tryCtx)
+			cancel()
+			if err == nil || attempt == attempts {
+				return err
+			}
+			slog.Warn("sync attempt failed, retrying", "attempt", attempt, "err", err)
+			select {
+			case <-ctx.Done():
+				return err
+			case <-time.After(pause):
+			}
+		}
+	}
+}
+
 func (s *Scheduler) Start(ctx context.Context) error {
 	w := s.worker
 
@@ -67,12 +88,23 @@ func (s *Scheduler) Start(ctx context.Context) error {
 		return err
 	}
 
-	// Prices go first: they are the one thing that must land every trading day.
-	_, err = s.c.AddFunc("0 5 15 * * 1-5", func() {
-		businessDate := time.Now().In(nepalTime).Format("2006-01-02")
+	// Ten minutes after the 15:05 close, so the feed has settled. Prices go first:
+	// they are the one thing that must land every trading day.
+	_, err = s.c.AddFunc("0 15 15 * * 1-5", func() {
+		now := time.Now().In(nepalTime)
+		businessDate := now.Format(time.DateOnly)
+		weekAgo := now.AddDate(0, 0, -7).Format(time.DateOnly)
 		runSteps(ctx, []step{
-			{"prices", 5 * time.Minute, func(ctx context.Context) error {
+			{"prices", 40 * time.Minute, retry(4, 5*time.Minute, 5*time.Minute, func(ctx context.Context) error {
 				return w.SyncPrices(ctx, businessDate)
+			})},
+			// The live feed's last trade is not the official close, and a day it missed has no
+			// row at all: the history carries both. Before the market day, whose breadth reads the
+			// closes and whose index figures no later run can fetch again.
+			{"price history", 30 * time.Minute, func(ctx context.Context) error {
+				return w.EachCompany(ctx, 1, "price history", func(ctx context.Context, c Company) error {
+					return w.SyncPriceHistory(ctx, c, weekAgo, businessDate)
+				})
 			}},
 			{"market day", 2 * time.Minute, func(ctx context.Context) error {
 				return w.SyncMarketDay(ctx, businessDate)

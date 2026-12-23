@@ -544,7 +544,7 @@ type FiscalYear struct {
 	Cash              *float64               `protobuf:"fixed64,7,opt,name=cash,proto3,oneof" json:"cash,omitempty"`      // % of par
 	Rights            *float64               `protobuf:"fixed64,8,opt,name=rights,proto3,oneof" json:"rights,omitempty"`  // % of par; shown, excluded from the return
 	Payout            string                 `protobuf:"bytes,9,opt,name=payout,proto3" json:"payout,omitempty"`          // paid | none | not recorded
-	Return            *float64               `protobuf:"fixed64,10,opt,name=return,proto3,oneof" json:"return,omitempty"` // bonus-adjusted, %; rights excluded
+	Return            *float64               `protobuf:"fixed64,10,opt,name=return,proto3,oneof" json:"return,omitempty"` // %, with the previous year's bonus and cash, which went ex this year; rights excluded
 	Source            string                 `protobuf:"bytes,11,opt,name=source,proto3" json:"source,omitempty"`         // notice URL, empty when not recorded
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -1100,7 +1100,7 @@ type Quarter struct {
 	FiscalYear    string                 `protobuf:"bytes,2,opt,name=fiscal_year,json=fiscalYear,proto3" json:"fiscal_year,omitempty"`                  // "2083/84"
 	Profit        float64                `protobuf:"fixed64,3,opt,name=profit,proto3" json:"profit,omitempty"`                                          // quarter-only, Rs
 	Eps           *float64               `protobuf:"fixed64,4,opt,name=eps,proto3,oneof" json:"eps,omitempty"`                                          // quarter-only; unset without paid-up capital
-	AnnualizedEps *float64               `protobuf:"fixed64,5,opt,name=annualized_eps,json=annualizedEps,proto3,oneof" json:"annualized_eps,omitempty"` // as filed
+	AnnualizedEps *float64               `protobuf:"fixed64,5,opt,name=annualized_eps,json=annualizedEps,proto3,oneof" json:"annualized_eps,omitempty"` // as filed; unset when the filed figure is not scaled to a year
 	Label         string                 `protobuf:"bytes,6,opt,name=label,proto3" json:"label,omitempty"`                                              // "Best Q1 in five years", "3rd rise in a row", or ""
 	PublishedAt   string                 `protobuf:"bytes,7,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`               // empty when not recorded
 	SourceUrl     string                 `protobuf:"bytes,8,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`                     // empty when not recorded

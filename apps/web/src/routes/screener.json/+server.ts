@@ -1,0 +1,53 @@
+import { apiBaseUrl, createApiClient } from '#lib/api/client.js';
+import { NOTICE, companyUrl, sectorName, toJson } from '#lib/company-export.js';
+import { PUBLIC_JSON, SHORT_CACHE } from '#lib/server/company-response.js';
+import { SITE_URL } from '#lib/utils.js';
+import type { RequestHandler } from './$types';
+
+export const GET: RequestHandler = async () => {
+	let rows;
+	try {
+		({ rows } = await createApiClient(apiBaseUrl()).company.listScreener({}));
+	} catch (e) {
+		console.error(e);
+		return new Response(
+			toJson({ error: 'The NTX database did not answer. Try again in a minute.' }),
+			{ status: 502, headers: { ...PUBLIC_JSON, 'Cache-Control': 'no-store' } }
+		);
+	}
+	const body = {
+		notice: NOTICE,
+		page_url: `${SITE_URL}/screener`,
+		fields: {
+			ratio_period:
+				'The filing behind pe, pb, eps_rs and roe_percent. When it starts "4Q to", pe, eps_rs and roe_percent use trailing four-quarter EPS; otherwise the annualized EPS as filed.',
+			roe_percent: 'EPS of ratio_period over book value per share in the latest filing.',
+			close_date: 'The trading day of close_rs, market_cap_rs and turnover_rs.',
+			dividend_yield_percent:
+				'Cash dividend over close_rs. Its fiscal year is not recorded here; see company_url. Null when the latest notice gives no figure.',
+			rating: 'A to D from the share of published checks that hold. Not a recommendation.',
+			company_url: 'Append .json or .md for the full record with filing URLs.',
+			null: 'Not recorded, or not defined, such as pe when EPS is not positive.'
+		},
+		companies: rows.map((r) => ({
+			symbol: r.symbol,
+			name: r.name,
+			sector: sectorName(r.sector),
+			close_rs: r.close ?? null,
+			close_date: r.closeDate || 'not recorded',
+			change_percent: r.changePercent ?? null,
+			pe: r.pe ?? null,
+			pb: r.pb ?? null,
+			eps_rs: r.eps ?? null,
+			roe_percent: r.roe ?? null,
+			ratio_period: r.period || 'not recorded',
+			dividend_yield_percent: r.yield ?? null,
+			market_cap_rs: r.marketCap ?? null,
+			turnover_rs: r.turnover ?? null,
+			rating: r.rating || null,
+			rating_coverage: r.ratingCoverage || null,
+			company_url: companyUrl(r.symbol)
+		}))
+	};
+	return new Response(toJson(body), { headers: { ...PUBLIC_JSON, ...SHORT_CACHE } });
+};

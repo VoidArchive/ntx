@@ -30,7 +30,7 @@
 
 <div class={className}>
 	<h4 class="mb-2 text-xs font-medium text-muted-foreground">
-		Rows as filed: year-to-date profit, annualized EPS{#if rows.length > 0 && !provenance}&nbsp;·
+		Rows as filed: for most companies year-to-date profit and annualized EPS{#if rows.length > 0 && !provenance}&nbsp;·
 			published dates and source filings not recorded{/if}
 	</h4>
 

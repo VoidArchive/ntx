@@ -34,7 +34,12 @@ func TestPlantState(t *testing.T) {
 		{"at p95 is not high", 0, 120, true, ntxv1.PlantState_PLANT_STATE_NORMAL},
 		{"both: discharge wins", 90, 200, true, ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE},
 		{"no percentile yet", 0, 200, false, ntxv1.PlantState_PLANT_STATE_NORMAL},
-		{"no readings", -1, -1, true, ntxv1.PlantState_PLANT_STATE_NORMAL},
+		{"no readings", -1, -1, true, ntxv1.PlantState_PLANT_STATE_UNSPECIFIED},
+		{"discharge missing", 12, -1, true, ntxv1.PlantState_PLANT_STATE_UNSPECIFIED},
+		{"discharge missing, never had any", 12, -1, false, ntxv1.PlantState_PLANT_STATE_UNSPECIFIED},
+		{"discharge missing, heavy rain", 60, -1, true, ntxv1.PlantState_PLANT_STATE_HEAVY_RAIN},
+		{"rain missing", -1, 80, true, ntxv1.PlantState_PLANT_STATE_UNSPECIFIED},
+		{"rain missing, high discharge", -1, 200, true, ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE},
 	}
 	for _, c := range cases {
 		if got := PlantState(reading(c.rain, c.discharge), p95, c.hasP95); got != c.want {

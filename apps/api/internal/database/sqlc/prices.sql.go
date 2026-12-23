@@ -44,7 +44,7 @@ func (q *Queries) GetLatestPrice(ctx context.Context, companyID int64) (Price, e
 const getLatestPriceBySymbol = `-- name: GetLatestPriceBySymbol :one
 SELECT p.id, p.company_id, p.business_date, p.open_price, p.high_price, p.low_price, p.close_price, p.last_traded_price, p.previous_close, p.change_amount, p.change_percent, p.volume, p.turnover, p.trades, p.created_at, c.sector as company_sector, c.id as company_id FROM prices p
 JOIN companies c ON p.company_id = c.id
-WHERE c.symbol = ?
+WHERE c.symbol = ? COLLATE NOCASE
 ORDER BY p.business_date DESC
 LIMIT 1
 `
@@ -243,6 +243,56 @@ func (q *Queries) ListPricesByCompany(ctx context.Context, arg ListPricesByCompa
 	return items, nil
 }
 
+const listPricesSince = `-- name: ListPricesSince :many
+SELECT id, company_id, business_date, open_price, high_price, low_price, close_price, last_traded_price, previous_close, change_amount, change_percent, volume, turnover, trades, created_at FROM prices
+WHERE company_id = ? AND business_date >= ?
+ORDER BY business_date DESC
+`
+
+type ListPricesSinceParams struct {
+	CompanyID    int64  `json:"company_id"`
+	BusinessDate string `json:"business_date"`
+}
+
+func (q *Queries) ListPricesSince(ctx context.Context, arg ListPricesSinceParams) ([]Price, error) {
+	rows, err := q.db.QueryContext(ctx, listPricesSince, arg.CompanyID, arg.BusinessDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Price
+	for rows.Next() {
+		var i Price
+		if err := rows.Scan(
+			&i.ID,
+			&i.CompanyID,
+			&i.BusinessDate,
+			&i.OpenPrice,
+			&i.HighPrice,
+			&i.LowPrice,
+			&i.ClosePrice,
+			&i.LastTradedPrice,
+			&i.PreviousClose,
+			&i.ChangeAmount,
+			&i.ChangePercent,
+			&i.Volume,
+			&i.Turnover,
+			&i.Trades,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertPrice = `-- name: UpsertPrice :exec
 INSERT INTO prices (
     company_id, business_date, open_price, high_price, low_price, close_price,
@@ -251,17 +301,23 @@ INSERT INTO prices (
 )
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(company_id, business_date) DO UPDATE SET
-    open_price = excluded.open_price,
-    high_price = excluded.high_price,
-    low_price = excluded.low_price,
-    close_price = excluded.close_price,
-    last_traded_price = excluded.last_traded_price,
-    previous_close = excluded.previous_close,
-    change_amount = excluded.change_amount,
-    change_percent = excluded.change_percent,
-    volume = excluded.volume,
-    turnover = excluded.turnover,
-    trades = excluded.trades
+    open_price = COALESCE(excluded.open_price, prices.open_price),
+    high_price = COALESCE(excluded.high_price, prices.high_price),
+    low_price = COALESCE(excluded.low_price, prices.low_price),
+    close_price = COALESCE(excluded.close_price, prices.close_price),
+    last_traded_price = COALESCE(excluded.last_traded_price, prices.last_traded_price),
+    previous_close = COALESCE(excluded.previous_close, prices.previous_close),
+    change_amount = COALESCE(
+        excluded.close_price - COALESCE(excluded.previous_close, prices.previous_close),
+        excluded.change_amount, prices.change_amount
+    ),
+    change_percent = COALESCE(
+        (excluded.close_price / COALESCE(excluded.previous_close, prices.previous_close) - 1) * 100,
+        excluded.change_percent, prices.change_percent
+    ),
+    volume = COALESCE(excluded.volume, prices.volume),
+    turnover = COALESCE(excluded.turnover, prices.turnover),
+    trades = COALESCE(excluded.trades, prices.trades)
 `
 
 type UpsertPriceParams struct {
@@ -280,6 +336,9 @@ type UpsertPriceParams struct {
 	Trades          sql.NullInt64   `json:"trades"`
 }
 
+// The live feed and the price history fill different columns of one row, so a
+// column the caller lacks keeps its stored value, and the change follows the
+// close that ends up stored.
 func (q *Queries) UpsertPrice(ctx context.Context, arg UpsertPriceParams) error {
 	_, err := q.db.ExecContext(ctx, upsertPrice,
 		arg.CompanyID,

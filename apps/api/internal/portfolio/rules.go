@@ -17,6 +17,7 @@ import (
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
 	"github.com/voidarchive/ntx/internal/database/sqlc"
 	"github.com/voidarchive/ntx/internal/fiscal"
+	"github.com/voidarchive/ntx/internal/story"
 )
 
 // rows is what one company's metric gates read (ADR 0001: evaluated in the request, nothing stored).
@@ -84,9 +85,7 @@ func series(metric string, h *ntxv1.Holding, r rows) []point {
 	case "promoter_percent":
 		var out []point
 		for _, o := range r.ownership {
-			if o.PromoterPercent.Valid {
-				out = append(out, point{Value: o.PromoterPercent.Float64, Period: o.AsOf})
-			}
+			out = append(out, pointOf(o.PromoterPercent, o.AsOf, ""))
 		}
 		return out
 	case "weight_percent":
@@ -130,9 +129,56 @@ func filings(rows []sqlc.Fundamental) []filing {
 	return out
 }
 
-func quarterly(rows []sqlc.Fundamental, metric string) []point {
+// pointOf is a period's point, Missing when its row is silent on the figure, so a gate
+// reads Needs data there instead of judging an older period as the newest.
+func pointOf(v sql.NullFloat64, period, source string) point {
+	return point{Value: v.Float64, Period: period, Source: source, Missing: !v.Valid}
+}
+
+// everyQuarter is the points oldest first with a Missing one for each quarter no row
+// covers, so a gate over consecutive quarters cannot step over a gap.
+func everyQuarter(byRank map[int]point) []point {
+	if len(byRank) == 0 {
+		return nil
+	}
 	var out []point
+	ranks := slices.Sorted(maps.Keys(byRank))
+	for r := ranks[0]; r <= ranks[len(ranks)-1]; r++ {
+		f := filing{year: fiscal.Year(r / 10), quarter: fiscal.Quarter(r % 10)}
+		if f.quarter < fiscal.Q1 || f.quarter > fiscal.Q4 {
+			continue
+		}
+		p, ok := byRank[r]
+		if !ok {
+			p = point{Period: f.period(), Missing: true}
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// everyYear is everyQuarter for the metrics filed once a fiscal year.
+func everyYear(byYear map[fiscal.Year]point) []point {
+	if len(byYear) == 0 {
+		return nil
+	}
+	var out []point
+	years := slices.Sorted(maps.Keys(byYear))
+	for y := years[0]; y <= years[len(years)-1]; y++ {
+		p, ok := byYear[y]
+		if !ok {
+			p = point{Period: "FY " + y.String(), Missing: true}
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+func quarterly(rows []sqlc.Fundamental, metric string) []point {
+	byRank := map[int]point{}
+	var upTo []sqlc.Fundamental
 	for _, f := range filings(rows) {
+		upTo = append(upTo, f.row)
 		if f.quarter == fiscal.Annual {
 			continue
 		}
@@ -143,73 +189,56 @@ func quarterly(rows []sqlc.Fundamental, metric string) []point {
 		case "pe":
 			v = f.row.PeRatio
 		case "roe":
-			if f.row.Eps.Valid && f.row.BookValue.Valid && f.row.BookValue.Float64 > 0 {
-				v = sql.NullFloat64{Float64: f.row.Eps.Float64 * 100 / f.row.BookValue.Float64, Valid: true}
+			// The EPS the screener's ROE uses, as of this filing (GLOSSARY: ROE).
+			if e, ok := story.LatestEarnings(upTo); ok && f.row.BookValue.Float64 > 0 {
+				v = sql.NullFloat64{Float64: e.EPS * 100 / f.row.BookValue.Float64, Valid: true}
 			}
 		}
-		if v.Valid {
-			out = append(
-				out,
-				point{
-					Value:  v.Float64,
-					Period: f.period(),
-					Source: f.row.SourceUrl.String,
-				},
-			)
-		}
+		byRank[f.rank()] = pointOf(v, f.period(), f.row.SourceUrl.String)
 	}
-	return out
+	return everyQuarter(byRank)
 }
 
 // yearly reads book value from the annual report, else the year's Q4 filing.
 func yearly(rows []sqlc.Fundamental) []point {
-	byYear := map[fiscal.Year]filing{}
+	byYear := map[fiscal.Year]point{}
 	for _, f := range filings(rows) {
 		if f.quarter != fiscal.Annual && f.quarter != fiscal.Q4 {
 			continue
 		}
-		if prev, ok := byYear[f.year]; ok && prev.quarter == fiscal.Annual {
+		// Annual sorts first; Q4 stands in only where it left the figure out.
+		if prev, ok := byYear[f.year]; ok && !prev.Missing {
 			continue
 		}
-		byYear[f.year] = f
+		byYear[f.year] = pointOf(f.row.BookValue, "FY "+f.year.String(), f.row.SourceUrl.String)
 	}
-	var out []point
-	for _, y := range slices.Sorted(maps.Keys(byYear)) {
-		if f := byYear[y]; f.row.BookValue.Valid {
-			out = append(
-				out,
-				point{Value: f.row.BookValue.Float64, Period: "FY " + y.String(), Source: f.row.SourceUrl.String},
-			)
-		}
-	}
-	return out
+	return everyYear(byYear)
 }
 
-// notices keeps the newest notice per fiscal year, as the story engine does.
+// notices keeps the newest notice per fiscal year, as the story engine does. A notice
+// silent on the figure is Missing, not a zero, even with every part empty: the story
+// reads that as no payout, but most such notices only point at an attachment. Beside
+// a recorded part the silent one is a zero, which the sync stores as NULL.
 func notices(actions []sqlc.CorporateAction, metric string) []point {
-	byYear := map[fiscal.Year]sqlc.CorporateAction{}
+	byYear := map[fiscal.Year]point{}
 	for _, a := range actions {
 		y, err := fiscal.ParseYear(a.FiscalYear)
 		if err != nil {
 			continue
 		}
-		if _, ok := byYear[y]; !ok {
-			byYear[y] = a
+		if _, ok := byYear[y]; ok {
+			continue
 		}
-	}
-	var out []point
-	for _, y := range slices.Sorted(maps.Keys(byYear)) {
-		a := byYear[y]
 		v := a.CashDividend
 		if metric == "bonus_percent" {
 			v = a.BonusPercentage
 		}
-		// A notice silent on this figure is not a zero.
-		if v.Valid {
-			out = append(out, point{Value: v.Float64, Period: "FY " + y.String(), Source: a.NoticeUrl.String})
+		if a.CashDividend.Float64+a.BonusPercentage.Float64+a.RightPercentage.Float64 > 0 {
+			v.Valid = true
 		}
+		byYear[y] = pointOf(v, "FY "+y.String(), a.NoticeUrl.String)
 	}
-	return out
+	return everyYear(byYear)
 }
 
 // caps reads every holding against the single, sector, position and basin rules.
@@ -562,12 +591,12 @@ func (s *Service) bonusHint(ctx context.Context, h *ntxv1.Holding) (string, erro
 	if y, err := fiscal.ParseYear(a.FiscalYear); err == nil {
 		fy = y.String()
 	}
-	published := ""
+	approved := ""
 	if a.SubmittedDate.String != "" {
-		published = ", published " + a.SubmittedDate.String
+		approved = ", approved " + a.SubmittedDate.String
 	}
 	return fmt.Sprintf(
 		"A %s%% bonus for FY %s%s, is not yet credited in the book.",
-		num(a.BonusPercentage.Float64), fy, published,
+		num(a.BonusPercentage.Float64), fy, approved,
 	), nil
 }

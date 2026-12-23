@@ -11,13 +11,16 @@ import (
 type Querier interface {
 	// Compares each company's close with its own previous priced day, because
 	// backfilled rows carry no change fields and illiquid stocks skip sessions.
+	// A fall past 15.1% is read as a bonus or rights ex-date, not a decline.
+	// Evidence and the Go twin: maxDayFall in internal/story/story.go.
 	CountBreadth(ctx context.Context, businessDate string) (CountBreadthRow, error)
-	CountDischargeReadings(ctx context.Context, plantID int64) (int64, error)
 	// Listed companies without a rating from the current rule set: every one after a
 	// deploy that changed the rules, the remainder after a sync that stopped part-way.
 	CountUnratedCompanies(ctx context.Context, version int64) (int64, error)
 	DeleteAllBankMetrics(ctx context.Context) error
 	DeleteAllHoldings(ctx context.Context) error
+	// Rows stored before notice ids existed; the sync replaces them with the fetched ones.
+	DeleteCorporateActionsWithoutNoticeID(ctx context.Context, companyID int64) error
 	DeleteGate(ctx context.Context, id int64) error
 	DeleteHolding(ctx context.Context, symbol string) error
 	// The owner's personal tables as one file (issue #62). Rows are exported and
@@ -27,6 +30,7 @@ type Querier interface {
 	ExportHoldings(ctx context.Context) ([]Holding, error)
 	GetCompany(ctx context.Context, symbol string) (Company, error)
 	GetCorporateActionsBySymbol(ctx context.Context, symbol string) ([]CorporateAction, error)
+	GetDischargeSpan(ctx context.Context, plantID int64) (GetDischargeSpanRow, error)
 	GetHolding(ctx context.Context, symbol string) (Holding, error)
 	GetLastWeatherRun(ctx context.Context) (string, error)
 	GetLatestCorporateAction(ctx context.Context, symbol string) (CorporateAction, error)
@@ -39,7 +43,7 @@ type Querier interface {
 	GetOwnership(ctx context.Context, companyID int64) (Ownership, error)
 	GetOwnershipBySymbol(ctx context.Context, symbol string) (Ownership, error)
 	GetRules(ctx context.Context) (Rule, error)
-	// Stored profit is year-to-date, so a quarter's YTD is comparable with the same quarter's YTD a year earlier.
+	// Stored profit is year-to-date (quarter-only for a few companies), so a quarter's figure is comparable with the same quarter's a year earlier.
 	GetSectorProfitYoY(ctx context.Context, sector string) (GetSectorProfitYoYRow, error)
 	GetSectorStats(ctx context.Context, sector string) (GetSectorStatsRow, error)
 	ImportBankMetric(ctx context.Context, arg ImportBankMetricParams) error
@@ -55,6 +59,7 @@ type Querier interface {
 	ListBankMetricsByCompany(ctx context.Context, companyID int64) ([]BankMetric, error)
 	ListCompanies(ctx context.Context, arg ListCompaniesParams) ([]ListCompaniesRow, error)
 	ListCompaniesBySector(ctx context.Context, arg ListCompaniesBySectorParams) ([]Company, error)
+	// Newest first: notice ids grow with time, and rows without one were stored in the feed's newest-first order.
 	ListCorporateActionsByCompany(ctx context.Context, companyID int64) ([]CorporateAction, error)
 	// Change columns are NULL on backfilled rows, so the change comes from consecutive closes.
 	ListDayChanges(ctx context.Context) ([]ListDayChangesRow, error)
@@ -66,8 +71,9 @@ type Querier interface {
 	// sector, from its latest quarterly row and its latest close. Divisions by
 	// zero are filtered so every value is a number.
 	// shortcut: the "latest quarterly row" subquery repeats here and in sector.sql; replace it with a latest_quarterly_fundamentals view when the quarter ordering next changes.
-	// Every quarterly row of every listed company with the company's latest close,
-	// for the story engine to price earnings on a trailing four-quarter basis; one
+	// Every filing of every listed company with the company's latest close,
+	// for the story engine to price earnings on a trailing four-quarter basis; the
+	// annual rows tell it which companies file quarter-only profit. One
 	// sector or, with a NULL sector, all of them.
 	ListEarningsRows(ctx context.Context, sector interface{}) ([]ListEarningsRowsRow, error)
 	// The first backfill set every created_at to one day, so every unpublished row reads "seen" on that day.
@@ -76,8 +82,8 @@ type Querier interface {
 	ListGates(ctx context.Context) ([]Gate, error)
 	// A holding without a company row is a mutual fund, priced by the caller.
 	ListHoldings(ctx context.Context) ([]ListHoldingsRow, error)
-	// Every plant with its company's latest close, latest quarterly EPS (for PE, divided
-	// in Go as the screener does) and stored rating. LEFT joins: a plant lists without them.
+	// Every plant with its company's latest close and stored rating. LEFT joins: a plant
+	// lists without them.
 	ListHydroPlants(ctx context.Context, version int64) ([]ListHydroPlantsRow, error)
 	ListHydroPlantsBySymbol(ctx context.Context, symbol string) ([]HydroPlant, error)
 	// A symbol DoED spells differently from NEPSE would list a plant with no company.
@@ -94,6 +100,7 @@ type Querier interface {
 	ListNotes(ctx context.Context) ([]HoldingNote, error)
 	ListOwnershipHistory(ctx context.Context, companyID int64) ([]OwnershipHistory, error)
 	ListPricesByCompany(ctx context.Context, arg ListPricesByCompanyParams) ([]Price, error)
+	ListPricesSince(ctx context.Context, arg ListPricesSinceParams) ([]Price, error)
 	ListRecentReadings(ctx context.Context, arg ListRecentReadingsParams) ([]HydroReading, error)
 	// One row per listed company with the inputs of the screener columns; ratios
 	// are divided in Go so a zero never reaches SQL. Every join is LEFT so a
@@ -105,11 +112,14 @@ type Querier interface {
 	ListSectorPB(ctx context.Context, sector string) ([]float64, error)
 	ListSectorPeers(ctx context.Context, sector string) ([]ListSectorPeersRow, error)
 	// Cash dividend is a percentage of the Rs 100 par, so percent yield = cash% * 100 / close.
+	// A notice with bonus or rights alone is 0% cash; one with no figure at all is left out.
 	ListSectorYield(ctx context.Context, sector string) ([]float64, error)
 	ListTransactions(ctx context.Context) ([]Transaction, error)
 	ListTransactionsByHolding(ctx context.Context, holdingID int64) ([]Transaction, error)
 	// Companies that stop arriving in the NEPSE feed keep their row (and history) but leave every list.
 	MarkCompaniesDelistedExcept(ctx context.Context, ids []int64) error
+	// A ticker the exchange gave to another company: the old holder moves to SYMBOL-id so both rows stay served.
+	ReleaseSymbol(ctx context.Context, arg ReleaseSymbolParams) error
 	SearchCompanies(ctx context.Context, arg SearchCompaniesParams) ([]Company, error)
 	UpdateGate(ctx context.Context, arg UpdateGateParams) (Gate, error)
 	UpdateHoldingCarry(ctx context.Context, arg UpdateHoldingCarryParams) error
@@ -117,6 +127,7 @@ type Querier interface {
 	UpsertBankMetric(ctx context.Context, arg UpsertBankMetricParams) (BankMetric, error)
 	UpsertCompany(ctx context.Context, arg UpsertCompanyParams) error
 	UpsertCompanyRating(ctx context.Context, arg UpsertCompanyRatingParams) error
+	// A failed corporate-actions call leaves the date and path empty; it must not erase the stored ones.
 	UpsertCorporateAction(ctx context.Context, arg UpsertCorporateActionParams) error
 	UpsertDischargeReading(ctx context.Context, arg UpsertDischargeReadingParams) error
 	UpsertFundamental(ctx context.Context, arg UpsertFundamentalParams) error
@@ -125,6 +136,9 @@ type Querier interface {
 	UpsertMarketDay(ctx context.Context, arg UpsertMarketDayParams) error
 	UpsertOwnership(ctx context.Context, arg UpsertOwnershipParams) error
 	UpsertOwnershipHistory(ctx context.Context, arg UpsertOwnershipHistoryParams) error
+	// The live feed and the price history fill different columns of one row, so a
+	// column the caller lacks keeps its stored value, and the change follows the
+	// close that ends up stored.
 	UpsertPrice(ctx context.Context, arg UpsertPriceParams) error
 	UpsertRainReading(ctx context.Context, arg UpsertRainReadingParams) error
 }

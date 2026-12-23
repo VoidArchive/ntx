@@ -50,6 +50,32 @@ describe('findCompanyInFunds', () => {
 		expect(hit.percentOfFund).toBe(5);
 	});
 
+	it('does not credit a company with another whose name contains its own', () => {
+		const holdings = {
+			life_insurance: [
+				{ name: 'Reliable Nepal Life Insurance Ltd', value: 87 },
+				{ name: 'Sun Nepal Life Insurance Company Limited', value: 76 },
+				{ name: 'NEPAL LIFE INSURANCE COMPANY LIMITED', value: 74 }
+			]
+		};
+		const value = (name: string) =>
+			findCompanyInFunds([{ ...fund, holdings }], name).map((h) => h.value);
+		expect(value('Nepal Life Insurance Company Limited')).toEqual([74]);
+		expect(value('Sun Nepal Life Insurance Company Limited')).toEqual([76]);
+	});
+
+	it('adds promoter shares, in the same category or another', () => {
+		const holdings = {
+			commercial_banks: [
+				{ name: 'Kumari Bank Limited', units: 3, value: 30 },
+				{ name: 'Kumari Bank Limited (Promoter)', units: 2, value: 20 }
+			],
+			others: [{ name: 'Kumari Bank Limited (Promoter)', units: 1, value: 10 }]
+		};
+		const [hit] = findCompanyInFunds([{ ...fund, holdings }], 'Kumari Bank Limited');
+		expect(hit).toMatchObject({ units: 6, value: 60, percentOfFund: 6 });
+	});
+
 	it('returns nothing for a company no fund holds', () => {
 		expect(findCompanyInFunds([fund], 'Upper Tamakoshi Hydropower')).toEqual([]);
 	});

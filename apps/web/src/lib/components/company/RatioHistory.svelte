@@ -76,6 +76,7 @@
 	</div>
 {:else}
 	<p class="text-sm text-muted-foreground {className}">
-		No four consecutive quarters with a profit, so no trailing PE to show.
+		No past filing has both a usable price and four consecutive quarters with a profit, so there is
+		no PE history to show.
 	</p>
 {/if}

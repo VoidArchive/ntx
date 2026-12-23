@@ -16,8 +16,13 @@ ON CONFLICT(id) DO UPDATE SET
 UPDATE companies SET status = 'D', updated_at = CURRENT_TIMESTAMP
 WHERE status != 'D' AND id NOT IN (sqlc.slice('ids'));
 
+-- A ticker the exchange gave to another company: the old holder moves to SYMBOL-id so both rows stay served.
+-- name: ReleaseSymbol :exec
+UPDATE companies SET symbol = symbol || '-' || id, updated_at = CURRENT_TIMESTAMP
+WHERE symbol = ? COLLATE NOCASE AND id != ?;
+
 -- name: GetCompany :one
-SELECT * FROM companies WHERE symbol = ?;
+SELECT * FROM companies WHERE symbol = ? COLLATE NOCASE;
 
 -- name: ListCompanies :many
 SELECT c.*, o.listed_shares

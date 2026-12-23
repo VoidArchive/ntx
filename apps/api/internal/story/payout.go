@@ -1,6 +1,7 @@
 package story
 
 import (
+	"database/sql"
 	"fmt"
 	"strconv"
 	"strings"
@@ -9,9 +10,24 @@ import (
 	"github.com/voidarchive/ntx/internal/fiscal"
 )
 
+// CashDividend is a notice's cash as % of par: 0 when it records only bonus or
+// rights, nil when it records no figure at all. The feed sends such notices
+// with the amount in the headline alone, or with no dividend to declare.
+func CashDividend(bonus, cash, rights sql.NullFloat64) *float64 {
+	if !bonus.Valid && !cash.Valid && !rights.Valid {
+		return nil
+	}
+	return &cash.Float64
+}
+
+func hasFigures(n sqlc.CorporateAction) bool {
+	return CashDividend(n.BonusPercentage, n.CashDividend, n.RightPercentage) != nil
+}
+
 // payoutStatus never treats a silent feed as a fact: a year without a notice is
-// "none" only when a later year has a notice, or the year's annual report is
-// filed and the company has at least one notice.
+// "none" only when an earlier year has one, and either a later year has one or
+// the year's annual report is filed. Before a company's first notice the feed
+// did not reach it: NABIL and UNL paid in years the feed has nothing for.
 // shortcut: "a fundamentals row for that year" (spec) is read as the annual report;
 // a quarterly row predates the payout decision.
 func payoutStatus(
@@ -23,16 +39,19 @@ func payoutStatus(
 		if n.BonusPercentage.Float64 > 0 || n.CashDividend.Float64 > 0 || n.RightPercentage.Float64 > 0 {
 			return "paid"
 		}
-		return "none"
-	}
-	// An annual report counts only once a stored Notice (GLOSSARY.md) shows the feed reaches this company.
-	if _, ok := annual[y]; ok && len(notices) > 0 {
-		return "none"
-	}
-	for later := range notices {
-		if later > y {
-			return "none"
+		if !hasFigures(n) {
+			return "not recorded"
 		}
+		return "none"
+	}
+	_, settled := annual[y]
+	reached := false
+	for other := range notices {
+		reached = reached || other < y
+		settled = settled || other > y
+	}
+	if reached && settled {
+		return "none"
 	}
 	return "not recorded"
 }
@@ -99,6 +118,11 @@ func paid(row FiscalYear) string {
 			parts = append(parts, percent(*p.v)+" "+p.what)
 		}
 	}
+	return sentenceList(parts)
+}
+
+// sentenceList joins parts as prose: "a", "a and b", "a, b and c".
+func sentenceList(parts []string) string {
 	n := len(parts)
 	if n < 2 {
 		return strings.Join(parts, "")

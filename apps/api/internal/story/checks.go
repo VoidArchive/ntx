@@ -59,7 +59,7 @@ var rules = []struct {
 	{"PE against the sector", "PE is below the sector median among profitable companies.", AxisValue, peSector},
 	{
 		"Return on equity",
-		"Annualized EPS is at least 15% of book value per share, both from the latest filing.",
+		"EPS over the last four quarters is at least 15% of the latest book value per share; annualized EPS stands in without four consecutive quarters.",
 		AxisPast,
 		returnOnEquity,
 	},
@@ -186,17 +186,19 @@ func peSector(s Story, _ Input) string {
 	return verdictOf(*pe.Value < pe.Sector.Median)
 }
 
-// returnOnEquity divides two per-share figures from the same filing (GLOSSARY: ROE).
+// returnOnEquity uses the EPS every PE is priced on (GLOSSARY: ROE), so a
+// monsoon quarter does not stand for a hydro company's year.
 func returnOnEquity(_ Story, in Input) string {
 	quarters, _ := parse(in.Fundamentals)
 	if len(quarters) == 0 {
 		return NeedsHistory
 	}
 	row := quarters[len(quarters)-1].row
-	if !row.Eps.Valid || !row.BookValue.Valid || row.BookValue.Float64 <= 0 {
+	eps := pricedEPS(quarters)
+	if eps == nil || !row.BookValue.Valid || row.BookValue.Float64 <= 0 {
 		return NeedsHistory
 	}
-	return verdictOf(row.Eps.Float64*100/row.BookValue.Float64 >= roeFloor)
+	return verdictOf(*eps*100/row.BookValue.Float64 >= roeFloor)
 }
 
 func pbSector(s Story, _ Input) string {

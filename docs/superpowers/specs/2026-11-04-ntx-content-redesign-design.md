@@ -66,7 +66,7 @@ type Claim struct {
 
 **No payout vs not recorded.** A fiscal year counts as "no payout" only if the company has a notice in a later fiscal year or a fundamentals row for that year; otherwise it is "not recorded" and dividend checks fall to "needs more history". Silence in the feed is never a fact.
 
-**Bonus-adjusted return** per fiscal year: `(close_end × (1 + bonus%) + cash per share) / close_start − 1`, closes at fiscal-year boundaries; rights shown in the row but excluded from the return, with a footnote.
+**Bonus-adjusted return** per fiscal year: `(close_end × (1 + bonus%) + cash per share) / close_start − 1`, closes at fiscal-year boundaries, bonus and cash from the previous fiscal year's payout, which goes ex during this one; rights shown in the row but excluded from the return, with a footnote.
 
 Claims computed, all from existing columns:
 

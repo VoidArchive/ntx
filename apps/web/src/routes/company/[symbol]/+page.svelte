@@ -21,6 +21,7 @@
 	import CircleDashed from '@lucide/svelte/icons/circle-dashed';
 	import type { Claim, Check } from '#lib/gen/ntx/v1/story_pb.js';
 	import BankMetricForm from '#lib/components/portfolio/BankMetricForm.svelte';
+	import { companyJsonLd, companyUrl } from '#lib/company-export.js';
 	import { sectorNames } from '#lib/utils.js';
 
 	let { data } = $props();
@@ -166,6 +167,10 @@
 				? lede.map((c) => c.text).join(' ')
 				: `${company.name} (${company.symbol}), ${sectorNames[company.sector] ?? 'Others'} sector on NEPSE: share price, quarterly filings and fundamentals.`}
 		/>
+		<link rel="alternate" type="application/json" href="{companyUrl(company.symbol)}.json" />
+		<link rel="alternate" type="text/markdown" href="{companyUrl(company.symbol)}.md" />
+		<!-- eslint-disable-next-line svelte/no-at-html-tags -- companyJsonLd escapes "<" -->
+		{@html `<script type="application/ld+json">${companyJsonLd(company)}</${'script'}>`}
 	{/if}
 </svelte:head>
 
@@ -380,8 +385,8 @@
 				</dl>
 				<p class="mt-2 text-xs text-muted-foreground">
 					From {story.lastFiling || 'the latest filing'} and the latest close; PE is on trailing four-quarter
-					EPS where four consecutive quarters exist, EPS is annualized as filed. Sector medians are over
-					each sector company's latest filed quarter.
+					EPS where four consecutive quarters exist, EPS is annualized as filed, and — where the filing
+					is not annualized. Sector medians are over each sector company's latest filed quarter.
 				</p>
 			{/if}
 

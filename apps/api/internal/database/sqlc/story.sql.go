@@ -11,9 +11,9 @@ import (
 )
 
 const getLatestCorporateActionByCompany = `-- name: GetLatestCorporateActionByCompany :one
-SELECT id, company_id, fiscal_year, bonus_percentage, right_percentage, cash_dividend, submitted_date, notice_headline, notice_body, notice_url FROM corporate_actions
+SELECT id, company_id, fiscal_year, bonus_percentage, right_percentage, cash_dividend, submitted_date, notice_headline, notice_body, notice_url, notice_id FROM corporate_actions
 WHERE company_id = ?
-ORDER BY fiscal_year DESC, submitted_date DESC
+ORDER BY fiscal_year DESC, notice_id DESC, id
 LIMIT 1
 `
 
@@ -31,6 +31,7 @@ func (q *Queries) GetLatestCorporateActionByCompany(ctx context.Context, company
 		&i.NoticeHeadline,
 		&i.NoticeBody,
 		&i.NoticeUrl,
+		&i.NoticeID,
 	)
 	return i, err
 }
@@ -39,7 +40,7 @@ const listEarningsRows = `-- name: ListEarningsRows :many
 
 SELECT f.id, f.company_id, f.fiscal_year, f.quarter, f.eps, f.pe_ratio, f.book_value, f.paid_up_capital, f.profit_amount, f.created_at, f.updated_at, f.published_at, f.source_url, f.fiscal_year_np, p.close_price AS close
 FROM companies c
-JOIN fundamentals f ON f.company_id = c.id AND f.quarter != ''
+JOIN fundamentals f ON f.company_id = c.id
 LEFT JOIN prices p ON p.id = (
   SELECT p2.id FROM prices p2
   WHERE p2.company_id = c.id AND p2.close_price IS NOT NULL
@@ -58,8 +59,9 @@ type ListEarningsRowsRow struct {
 // sector, from its latest quarterly row and its latest close. Divisions by
 // zero are filtered so every value is a number.
 // shortcut: the "latest quarterly row" subquery repeats here and in sector.sql; replace it with a latest_quarterly_fundamentals view when the quarter ordering next changes.
-// Every quarterly row of every listed company with the company's latest close,
-// for the story engine to price earnings on a trailing four-quarter basis; one
+// Every filing of every listed company with the company's latest close,
+// for the story engine to price earnings on a trailing four-quarter basis; the
+// annual rows tell it which companies file quarter-only profit. One
 // sector or, with a NULL sector, all of them.
 func (q *Queries) ListEarningsRows(ctx context.Context, sector interface{}) ([]ListEarningsRowsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listEarningsRows, sector)
@@ -240,7 +242,7 @@ FROM companies c
 JOIN corporate_actions ca ON ca.id = (
   SELECT ca2.id FROM corporate_actions ca2
   WHERE ca2.company_id = c.id
-  ORDER BY ca2.fiscal_year DESC, ca2.submitted_date DESC
+  ORDER BY ca2.fiscal_year DESC, ca2.notice_id DESC, ca2.id
   LIMIT 1
 )
 JOIN prices p ON p.id = (
@@ -249,9 +251,11 @@ JOIN prices p ON p.id = (
   ORDER BY p2.business_date DESC LIMIT 1
 )
 WHERE c.status = 'A' AND c.sector = ? AND p.close_price != 0
+  AND COALESCE(ca.bonus_percentage, ca.cash_dividend, ca.right_percentage) IS NOT NULL
 `
 
 // Cash dividend is a percentage of the Rs 100 par, so percent yield = cash% * 100 / close.
+// A notice with bonus or rights alone is 0% cash; one with no figure at all is left out.
 func (q *Queries) ListSectorYield(ctx context.Context, sector string) ([]float64, error) {
 	rows, err := q.db.QueryContext(ctx, listSectorYield, sector)
 	if err != nil {

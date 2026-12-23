@@ -20,42 +20,49 @@ type Earnings struct {
 }
 
 // LatestEarnings prices a company's earnings from its stored quarterly rows.
-// False when there is no quarterly row with an EPS.
+// The rows include annual reports, which tell year-to-date filers from
+// quarter-only ones. False when no EPS covers a year.
 func LatestEarnings(rows []sqlc.Fundamental) (Earnings, bool) {
 	quarters, _ := parse(rows)
 	if len(quarters) == 0 {
 		return Earnings{}, false
 	}
 	cur := quarters[len(quarters)-1]
-	if t := trailingAt(len(quarters)-1, quarters); t != nil {
-		return Earnings{EPS: *t, Period: fmt.Sprintf("4Q to %s", cur), Trailing: true}, true
-	}
-	if !cur.row.Eps.Valid {
+	eps := pricedEPS(quarters)
+	if eps == nil {
 		return Earnings{}, false
 	}
-	return Earnings{EPS: cur.row.Eps.Float64, Period: cur.String()}, true
+	if trailingAt(len(quarters)-1, quarters) != nil {
+		return Earnings{EPS: *eps, Period: fmt.Sprintf("4Q to %s", cur), Trailing: true}, true
+	}
+	return Earnings{EPS: *eps, Period: cur.String()}, true
 }
 
 // trailingAt is the trailing four-quarter EPS as of quarters[i]: the four
 // quarter-only profits ending there, consecutive, over the shares of that row.
 // Nil when a quarter is missing or the share count is unknown.
 func trailingAt(i int, quarters []filing) *float64 {
-	if i+1 < trailingQuarters {
+	total := trailingProfit(i, quarters)
+	if total == nil || quarters[i].row.PaidUpCapital.Float64 <= 0 {
 		return nil
 	}
-	cur := quarters[i]
-	if !cur.row.PaidUpCapital.Valid || cur.row.PaidUpCapital.Float64 <= 0 {
+	return ptr(*total / (quarters[i].row.PaidUpCapital.Float64 / parValue))
+}
+
+// trailingProfit sums the four consecutive quarter-only profits ending at quarters[i].
+func trailingProfit(i int, quarters []filing) *float64 {
+	if i+1 < trailingQuarters {
 		return nil
 	}
 	total := 0.0
 	for k := range trailingQuarters {
 		f := quarters[i-k]
-		if f.profit == nil || f.period != quartersBack(cur.period, k) {
+		if f.profit == nil || f.period != quartersBack(quarters[i].period, k) {
 			return nil
 		}
 		total += *f.profit
 	}
-	return ptr(total / (cur.row.PaidUpCapital.Float64 / parValue))
+	return &total
 }
 
 // quartersBack is the period k quarters before p, crossing the fiscal-year boundary.
@@ -81,9 +88,7 @@ func SectorPE(rows []sqlc.ListEarningsRowsRow) []float64 {
 	return out
 }
 
-// Quarterly groups earnings rows by company, with each company's latest close
-// (0 without one) and the companies in row order.
-// ByCompany groups the quarterly rows by company for pricing, as the screener and
+// ByCompany groups the earnings rows by company for pricing, as the screener and
 // the owner's Candidates both do.
 func ByCompany(rows []sqlc.ListEarningsRowsRow) map[int64][]sqlc.Fundamental {
 	out := map[int64][]sqlc.Fundamental{}
@@ -93,6 +98,8 @@ func ByCompany(rows []sqlc.ListEarningsRowsRow) map[int64][]sqlc.Fundamental {
 	return out
 }
 
+// Quarterly groups earnings rows by company, with each company's latest close
+// (0 without one) and the companies in row order.
 func Quarterly(rows []sqlc.ListEarningsRowsRow) (map[int64][]sqlc.Fundamental, map[int64]float64, []int64) {
 	byCompany := map[int64][]sqlc.Fundamental{}
 	closes := map[int64]float64{}

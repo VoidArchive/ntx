@@ -55,10 +55,10 @@ func TestChecks(t *testing.T) {
 	fresh.Ownership = []sqlc.OwnershipHistory{observation("2026-11-01", 51, 49)}
 	dear := nabilFull()
 	dear.Prices = []sqlc.Price{price("2026-11-03", 1200)}
-	// The latest filing with EPS 40 on the same book value: 17.1% return on equity.
+	// Rs 450 crore in the latest quarter makes trailing EPS 39.36 on the same book value: 16.8%.
 	rich := nabilFull()
 	richRows := append([]fixtureRow{}, nabilRows[:22]...)
-	richRows = append(richRows, fixtureRow{"2026-2027", "First Quarter", 40, 13.8, 233.9, 27056996729.0, 2555105000.0})
+	richRows = append(richRows, fixtureRow{"2026-2027", "First Quarter", 40, 13.8, 233.9, 27056996729.0, 4500000000.0})
 	rich.Fundamentals = fundamentals(131, richRows)
 	noBook := nabilFull()
 	noBookRows := append([]fixtureRow{}, nabilRows[:22]...)
@@ -67,6 +67,8 @@ func TestChecks(t *testing.T) {
 		fixtureRow{"2026-2027", "First Quarter", 33.89, 16.14, 0, 27056996729.0, 2555105000.0},
 	)
 	noBook.Fundamentals = fundamentals(131, noBookRows)
+
+	monsoon := Input{Company: api, Fundamentals: fundamentals(697, asOf(apiRows, "2025-2026", "First Quarter"))}
 
 	tests := []struct {
 		check string
@@ -90,9 +92,11 @@ func TestChecks(t *testing.T) {
 		{"PE against the sector", nabilFull(), Holds},
 		{"PE against the sector", dear, Watch},
 		{"PE against the sector", short, NeedsHistory},
-		// EPS 33.89 on book value 233.90 is 14.5%, under the 15% floor.
+		// Trailing EPS 32.17 on book value 233.90 is 13.8%, under the 15% floor.
 		{"Return on equity", nabilFull(), Watch},
 		{"Return on equity", rich, Holds},
+		// The monsoon quarter annualizes to 17.3 on 114.74, 15.1%; the four quarters give 8.37, 7.3%.
+		{"Return on equity", monsoon, Watch},
 		{"Return on equity", noBook, NeedsHistory},
 		{"Dividend record", nabilFull(), Holds},
 		{"Dividend record", gap, Watch},

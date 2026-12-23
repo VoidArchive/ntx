@@ -27,7 +27,7 @@ railway config apply     # apply it
 
 ### Database
 
-Production SQLite lives on the Railway volume `fearless-adaptation-volume`, mounted at `/data` (`NTX_DB_PATH=/data/market.db`). The worker runs Monday to Friday only: prices, market day, companies and fundamentals at 15:05 NPT, ownership and dividends at 10:00. Nothing fills an empty database. After a deploy onto an empty volume, run the backfill inside the service, where the volume is mounted:
+Production SQLite lives on the Railway volume `fearless-adaptation-volume`, mounted at `/data` (`NTX_DB_PATH=/data/market.db`). The worker runs Monday to Friday only: prices, market day, companies, fundamentals and ratings from 15:15 NPT, ownership and dividends at 10:00. Nothing fills an empty database. After a deploy onto an empty volume, run the backfill inside the service, where the volume is mounted:
 
 ```sh
 railway ssh --service fearless-adaptation -- /bin/ntx backfill

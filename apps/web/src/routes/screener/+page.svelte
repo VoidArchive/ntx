@@ -201,9 +201,9 @@
 	<header class="card-report">
 		<h1 class="font-serif text-3xl font-medium tracking-tight">Screener</h1>
 		<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
-			{data.rows.length} listed on NEPSE. Set a range on any ratio to narrow the list. PE and EPS are
-			over the last four quarters where four consecutive quarters exist, else from the latest filing,
-			and the As-of column says which; PB, ROE and yield use the latest filing; the rating is one letter
+			{data.rows.length} listed on NEPSE. Set a range on any ratio to narrow the list. PE, EPS and ROE
+			are over the last four quarters where four consecutive quarters exist, else from the latest filing,
+			and the As-of column says which; book value and yield use the latest filing; the rating is one letter
 			for its ten checks.
 		</p>
 

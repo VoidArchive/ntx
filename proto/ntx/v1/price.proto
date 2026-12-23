@@ -19,7 +19,7 @@ message GetPriceResponse { Price price = 1; }
 
 message GetPriceHistoryRequest {
   string symbol = 1;
-  optional int32 days = 2; // defaults to 365
+  optional int32 days = 2; // calendar days back from today in Nepal, not trading sessions; defaults to 365
 }
 
 message GetPriceHistoryResponse { repeated Price prices = 1; }

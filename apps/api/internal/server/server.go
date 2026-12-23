@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -42,14 +43,24 @@ func NewServer(db *sql.DB, queries *sqlc.Queries) *Server {
 	}
 }
 
+// Start serves until SIGINT or SIGTERM and returns once in-flight requests have
+// finished, so the caller can close the database.
 func (s *Server) Start() error {
 	done := make(chan os.Signal, 1)
 	signal.Notify(done, os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
 
-	go s.gracefulShutdown(done)
+	drained := make(chan struct{})
+	go func() {
+		s.gracefulShutdown(done)
+		close(drained)
+	}()
 
 	slog.Info("server starting", "addr", s.Addr)
-	return s.ListenAndServe()
+	if err := s.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	<-drained
+	return nil
 }
 
 func loggingMiddleware(next http.Handler) http.Handler {

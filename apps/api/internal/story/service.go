@@ -131,8 +131,7 @@ func (s *Service) load(ctx context.Context, symbol string) (Input, error) {
 		return Input{}, fmt.Errorf("corporate action: %w", err)
 	}
 	if err == nil {
-		// A recorded action without cash is a zero cash dividend, as in ListSectorYield.
-		in.CashDividend = &ca.CashDividend.Float64
+		in.CashDividend = CashDividend(ca.BonusPercentage, ca.CashDividend, ca.RightPercentage)
 	}
 	if in.Ownership, err = s.queries.ListOwnershipHistory(ctx, c.ID); err != nil {
 		return Input{}, fmt.Errorf("ownership history: %w", err)

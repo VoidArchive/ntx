@@ -372,7 +372,7 @@ export declare type FiscalYear = Message<"ntx.v1.FiscalYear"> & {
   payout: string;
 
   /**
-   * bonus-adjusted, %; rights excluded
+   * %, with the previous year's bonus and cash, which went ex this year; rights excluded
    *
    * @generated from field: optional double return = 10;
    */
@@ -662,7 +662,7 @@ export declare type Quarter = Message<"ntx.v1.Quarter"> & {
   eps?: number;
 
   /**
-   * as filed
+   * as filed; unset when the filed figure is not scaled to a year
    *
    * @generated from field: optional double annualized_eps = 5;
    */
