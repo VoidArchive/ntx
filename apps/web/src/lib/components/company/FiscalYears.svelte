@@ -45,8 +45,8 @@
 	}
 </script>
 
-<section id="fiscal-years" class="grid gap-8 lg:grid-cols-12">
-	<div class="min-w-0 lg:col-span-8">
+<section id="fiscal-years" class="grid gap-8 xl:grid-cols-12">
+	<div class="min-w-0 xl:col-span-8">
 		<h3 class="mb-4 font-serif text-base font-medium">Fiscal years</h3>
 		{#if years.length === 0}
 			<p class="text-sm text-muted-foreground">No full-year filings or notices recorded.</p>
@@ -104,7 +104,7 @@
 		{/if}
 	</div>
 
-	<div class="min-w-0 lg:col-span-4">
+	<div class="min-w-0 xl:col-span-4">
 		<h3 class="mb-4 font-serif text-base font-medium">Compounded growth, per year</h3>
 		<table class="w-full text-sm whitespace-nowrap tabular-nums [&_td+td]:pl-3 [&_th+th]:pl-3">
 			<thead class="text-xs text-muted-foreground">

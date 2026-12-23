@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { usual } from '#lib/as-of.js';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
@@ -76,19 +77,61 @@
 	let detailHeading = $state<HTMLElement | undefined>();
 	// An error from before the card opened belongs to another form.
 	let formAtOpen = $state.raw<ActionData>();
-	async function open(symbol: string) {
+	function open(symbol: string) {
+		if (unsaved()) leaving = { to: symbol };
+		else show(symbol);
+	}
+	function close() {
+		if (unsaved()) leaving = {};
+		else hide();
+	}
+	async function show(symbol: string) {
 		editing = symbol;
 		formAtOpen = form;
 		await tick();
 		detailHeading?.focus({ preventScroll: true });
 		detailHeading?.closest('section')?.scrollIntoView();
 	}
-	async function close() {
+	async function hide() {
 		const symbol = editing;
 		editing = undefined;
 		await tick();
-		document.getElementById(`open-${symbol}`)?.focus();
+		// The row is in the phone list and in the table; focus the one on screen.
+		[...document.querySelectorAll<HTMLElement>(`[data-open="${symbol}"]`)]
+			.find((el) => el.offsetParent)
+			?.focus();
 	}
+
+	// The open card's forms with typed text not yet stored; opening another holding would drop it.
+	const edited = new SvelteSet<HTMLFormElement>();
+	const unsaved = () => [...edited].some((f) => f.isConnected);
+	const markEdited = (e: Event) => {
+		const f = (e.target as HTMLInputElement).form;
+		if (f) edited.add(f);
+	};
+	let leaving = $state<{ to?: string } | undefined>();
+	function discard() {
+		const to = leaving?.to;
+		leaving = undefined;
+		edited.clear();
+		if (to) show(to);
+		else hide();
+	}
+
+	// A form that shows stored values keeps them after a save: a reset would empty it, and the next
+	// save would then write the blanks.
+	let saved = $state('');
+	const keep =
+		(name: string): SubmitFunction =>
+		({ formElement }) => {
+			saved = '';
+			return async ({ result, update }) => {
+				await update({ reset: false });
+				if (result.type !== 'success') return;
+				edited.delete(formElement);
+				saved = name;
+			};
+		};
 
 	// Both steps below destroy rows, so each names them first.
 	let removing = $state(false);
@@ -184,97 +227,106 @@
 	</p>
 {/snippet}
 
+{#snippet savedNote(name: string)}
+	<span role="status" class="text-sm text-muted-foreground">{saved === name ? 'Saved' : ''}</span>
+{/snippet}
+
+{#snippet openButton(symbol: string)}
+	<button
+		type="button"
+		data-open={symbol}
+		aria-expanded={editing === symbol}
+		aria-label="{editing === symbol ? 'Close' : 'Open'} {symbol}"
+		class="rounded-md border border-input bg-background px-2 py-1 text-xs hover:bg-accent"
+		onclick={() => (editing === symbol ? close() : open(symbol))}
+		>{editing === symbol ? 'Close' : 'Open'}</button
+	>
+{/snippet}
+
 {#snippet holdingForm(h: Holding | undefined)}
-	{#key h?.symbol}
-		<form
-			method="POST"
-			action="?/holding"
-			use:enhance
-			class="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4"
-		>
-			<label class="flex flex-col gap-1">
-				Symbol
-				<input
-					name="symbol"
-					required
-					value={h?.symbol ?? ''}
-					readonly={!!h}
-					class="{field} uppercase"
-				/>
+	<form
+		method="POST"
+		action="?/holding"
+		use:enhance={h ? keep('holding') : undefined}
+		oninput={() => (saved = '')}
+		class="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4"
+	>
+		<label class="flex flex-col gap-1">
+			Symbol
+			<input
+				name="symbol"
+				required
+				value={h?.symbol ?? ''}
+				readonly={!!h}
+				class="{field} uppercase"
+			/>
+		</label>
+		<label class="flex flex-col gap-1">
+			Status
+			<select name="status" value={h?.status ?? HoldingStatus.HOLD} class={field}>
+				{#each statuses as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
+			</select>
+		</label>
+		<label class="flex flex-col gap-1">
+			Shares to build to
+			<input
+				type="number"
+				name="target_shares"
+				min="0"
+				step="1"
+				value={Number(h?.targetShares ?? 0)}
+				class={field}
+			/>
+		</label>
+		<label class="flex flex-col gap-1">
+			Monthly allocation %
+			<input
+				type="number"
+				name="allocation_percent"
+				min="0"
+				max="100"
+				step="1"
+				value={h?.allocationPercent ?? 0}
+				class={field}
+			/>
+		</label>
+		<label class="flex flex-col gap-1">
+			Carry (Rs)
+			<input type="number" name="carry_rs" min="0" step="1" value={h?.carryRs ?? 0} class={field} />
+		</label>
+		<label class="flex flex-col gap-1">
+			Review date
+			<input type="date" name="review_date" value={h?.reviewDate ?? ''} class={field} />
+		</label>
+		<label class="flex flex-col gap-1 sm:col-span-2">
+			Frozen because
+			<input name="frozen_reason" value={h?.frozenReason ?? ''} class={field} />
+		</label>
+		<label class="flex flex-col gap-1 sm:col-span-2 lg:col-span-4">
+			Thesis
+			<textarea
+				name="thesis"
+				rows="2"
+				class="rounded-md border border-input bg-background px-2 py-1 text-sm"
+				>{h?.thesis ?? ''}</textarea
+			>
+		</label>
+		{#if h}
+			<label class="flex items-center gap-2">
+				<input type="hidden" name="drawdown_gate_known" value="1" />
+				<input type="checkbox" name="drawdown_gate" checked={h.drawdownGate} />
+				Drawdown gate applies
 			</label>
-			<label class="flex flex-col gap-1">
-				Status
-				<select name="status" value={h?.status ?? HoldingStatus.HOLD} class={field}>
-					{#each statuses as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
-				</select>
-			</label>
-			<label class="flex flex-col gap-1">
-				Shares to build to
-				<input
-					type="number"
-					name="target_shares"
-					min="0"
-					step="1"
-					value={Number(h?.targetShares ?? 0)}
-					class={field}
-				/>
-			</label>
-			<label class="flex flex-col gap-1">
-				Monthly allocation %
-				<input
-					type="number"
-					name="allocation_percent"
-					min="0"
-					max="100"
-					step="1"
-					value={h?.allocationPercent ?? 0}
-					class={field}
-				/>
-			</label>
-			<label class="flex flex-col gap-1">
-				Carry (Rs)
-				<input
-					type="number"
-					name="carry_rs"
-					min="0"
-					step="1"
-					value={h?.carryRs ?? 0}
-					class={field}
-				/>
-			</label>
-			<label class="flex flex-col gap-1">
-				Review date
-				<input type="date" name="review_date" value={h?.reviewDate ?? ''} class={field} />
-			</label>
-			<label class="flex flex-col gap-1 sm:col-span-2">
-				Frozen because
-				<input name="frozen_reason" value={h?.frozenReason ?? ''} class={field} />
-			</label>
-			<label class="flex flex-col gap-1 sm:col-span-2 lg:col-span-4">
-				Thesis
-				<textarea
-					name="thesis"
-					rows="2"
-					class="rounded-md border border-input bg-background px-2 py-1 text-sm"
-					>{h?.thesis ?? ''}</textarea
-				>
-			</label>
-			{#if h}
-				<label class="flex items-center gap-2">
-					<input type="hidden" name="drawdown_gate_known" value="1" />
-					<input type="checkbox" name="drawdown_gate" checked={h.drawdownGate} />
-					Drawdown gate applies
-				</label>
-			{:else}
-				<p class="self-center text-xs text-muted-foreground">
-					The drawdown gate starts on for hydropower and off elsewhere; edit after adding.
-				</p>
-			{/if}
-			<div class="flex items-end">
-				<button type="submit" class={button}>{h ? 'Save' : 'Add'}</button>
-			</div>
-		</form>
-	{/key}
+		{:else}
+			<p class="self-center text-xs text-muted-foreground">
+				The drawdown gate starts on for hydropower and off elsewhere; edit after adding.
+			</p>
+		{/if}
+		<div class="flex items-center gap-3 self-end">
+			<button type="submit" class={button}>{h ? 'Save' : 'Add'}</button>
+			{#if h}{@render savedNote('holding')}{/if}
+		</div>
+	</form>
 {/snippet}
 
 {#snippet candidateRows(list: Candidate[])}
@@ -283,7 +335,10 @@
 			<td class="py-1.5">
 				<a href="/company/{c.symbol}" class="font-medium hover:underline">{c.symbol}</a>
 				<!-- The pinned first column must stay narrow on a phone, or it covers the row it names -->
-				<span class="ml-2 text-muted-foreground max-sm:hidden">{c.name}</span>
+				<span
+					class="ml-2 inline-block max-w-32 truncate align-bottom text-muted-foreground max-sm:hidden"
+					title={c.name}>{c.name}</span
+				>
 				{#if c.behind}<span
 						class="block text-xs text-muted-foreground max-sm:w-28 max-sm:whitespace-normal"
 						>{c.behind}</span
@@ -375,7 +430,13 @@
 					{#if sheet}
 						<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">{sheet.opening}</p>
 						{@render closeLine()}
-						<form method="POST" action="?/executed" use:enhance class="mt-1">
+						<form
+							method="POST"
+							action="?/executed"
+							use:enhance={keep('executed')}
+							oninput={() => (saved = '')}
+							class="mt-1"
+						>
 							<div class="@container table-scroll">
 								<table class={table}>
 									<thead class="text-xs text-muted-foreground">
@@ -446,7 +507,10 @@
 								remainder carried. Edit a carry before marking the month executed.
 							</p>
 							{#if sheet.lines.length > 0}
-								<button type="submit" class="{button} mt-3">Mark {sheet.month} executed</button>
+								<div class="mt-3 flex items-center gap-3">
+									<button type="submit" class={button}>Mark {sheet.month} executed</button>
+									{@render savedNote('executed')}
+								</div>
 							{/if}
 						</form>
 					{/if}
@@ -530,7 +594,49 @@
 				<div class="mt-4"><CapBars holdings={p.holdings} {rules} /></div>
 			{/if}
 			{@render closeLine('; a fund is priced at its NAV')}
-			<div class="table-scroll mt-1">
+			<ul class="mt-2 text-sm tabular-nums sm:hidden" aria-label="Holdings">
+				{#each p.holdings as h (h.symbol)}
+					<li class="border-b border-border/50 py-2">
+						<div class="flex items-center gap-2">
+							<a href={href(h)} class="py-1 font-medium hover:underline">{h.symbol}</a>
+							{@render openButton(h.symbol)}
+							<span class="text-muted-foreground">{statusLabel.get(h.status)}</span>
+							<span class="ml-auto">{h.close === undefined ? '—' : `Rs ${rs(h.value, 0)}`}</span>
+							<span class="w-12 text-right"
+								>{h.close === undefined ? '—' : `${rs(h.weightPercent, 1)}%`}</span
+							>
+						</div>
+						<p class="mt-1 flex flex-wrap gap-x-3 text-xs">
+							<span
+								>{#if h.quantity}{n(h.quantity)}
+									<span class="text-muted-foreground">shares at</span>
+									{rs(h.wac)}{:else}watched{/if}</span
+							>
+							<span
+								><span class="text-muted-foreground">{h.isFund ? 'NAV' : 'Close'}</span>
+								{h.close === undefined ? 'not recorded' : rs(h.close)}{#if ownDate(h)}<span
+										class="text-muted-foreground">, {ownDate(h).replace('NAV, ', '')}</span
+									>{/if}</span
+							>
+							{#if h.targetShares > 0n}
+								<span><span class="text-muted-foreground">To build</span> {n(h.targetShares)}</span>
+							{/if}
+							{#if VERDICT[h.capVerdict]}
+								<span><span class="text-muted-foreground">Cap</span> {VERDICT[h.capVerdict]}</span>
+							{/if}
+							<span class="text-muted-foreground">{h.sector}</span>
+							{#if h.status === HoldingStatus.FROZEN && h.frozenReason}
+								<span class="text-muted-foreground"
+									>{h.frozenReason}{h.reviewDate ? `, review ${h.reviewDate}` : ''}</span
+								>
+							{/if}
+						</p>
+					</li>
+				{:else}
+					<li class="py-12 text-center text-muted-foreground">No holdings yet. Add one below.</li>
+				{/each}
+			</ul>
+			<div class="table-scroll mt-1 max-sm:hidden">
 				<table class={table}>
 					<thead class="text-xs text-muted-foreground">
 						<tr class="border-b border-border">
@@ -551,17 +657,9 @@
 							<tr class="border-b border-border/50 hover:bg-accent/40">
 								<td class="py-1.5">
 									<a href={href(h)} class="font-medium hover:underline">{h.symbol}</a>
-									<button
-										type="button"
-										id="open-{h.symbol}"
-										aria-expanded={editing === h.symbol}
-										aria-label="{editing === h.symbol ? 'Close' : 'Open'} {h.symbol}"
-										class="ml-1 rounded-md border border-input bg-background px-2 py-1 text-xs hover:bg-accent"
-										onclick={() => (editing === h.symbol ? close() : open(h.symbol))}
-										>{editing === h.symbol ? 'Close' : 'Open'}</button
-									>
+									<span class="ml-1">{@render openButton(h.symbol)}</span>
 									<span
-										class="ml-2 inline-block max-w-40 truncate align-bottom text-muted-foreground max-sm:hidden"
+										class="ml-2 inline-block max-w-40 truncate align-bottom text-muted-foreground"
 										title={h.name}>{h.name}</span
 									>
 								</td>
@@ -616,127 +714,135 @@
 		</section>
 
 		{#if selected}
-			<section class="mt-6 card-report" aria-label="{selected.symbol} details">
-				<div class="flex items-baseline justify-between gap-4">
-					<h2 bind:this={detailHeading} tabindex="-1" class="font-serif text-xl">
-						{selected.symbol} · {selected.name}
-					</h2>
-					<button type="button" class={button} onclick={close}>Close</button>
-				</div>
-				{#if form?.message && form !== formAtOpen}
-					<p class="mt-2 text-sm text-destructive" role="alert">{form.message}</p>
-				{/if}
-				{#if selected.thesis}<p class="mt-2 max-w-3xl font-serif leading-snug">
-						{selected.thesis}
-					</p>{/if}
-
-				<div class="mt-4 grid gap-6 lg:grid-cols-2">
-					<div>
-						<h3 class="text-xs text-muted-foreground">Transactions</h3>
-						<table class="mt-1 w-full text-sm tabular-nums [&_td+td]:pl-3">
-							<tbody>
-								{#each selected.transactions as tx (tx.id)}
-									<tr class="border-b border-border/50">
-										<td class="py-1">{tx.day}</td>
-										<td class="py-1">{kindLabel.get(tx.kind)}</td>
-										<td class="py-1 text-right">{n(tx.quantity)}</td>
-										<td class="py-1 text-right">{rs(tx.price)}</td>
-									</tr>
-								{:else}
-									<tr
-										><td class="py-1 text-muted-foreground"
-											>None recorded; this is a watched company.</td
-										></tr
-									>
-								{/each}
-							</tbody>
-						</table>
-						<form
-							method="POST"
-							action="?/transaction"
-							use:enhance
-							class="mt-3 flex flex-wrap items-center gap-2 text-sm"
-						>
-							<input type="hidden" name="symbol" value={selected.symbol} />
-							<input type="date" name="day" value={today} required class={field} />
-							<select name="kind" class={field}>
-								{#each kinds as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-							</select>
-							<input
-								type="number"
-								name="quantity"
-								min="1"
-								step="1"
-								required
-								aria-label="Quantity"
-								placeholder="Shares"
-								class="{field} w-24"
-							/>
-							<input
-								type="number"
-								name="price"
-								min="0"
-								step="0.01"
-								required
-								aria-label="Price per share"
-								placeholder="Rs a share"
-								class="{field} w-28"
-							/>
-							<button type="submit" class={button}>Record</button>
-						</form>
-					</div>
-
-					<div>
-						<h3 class="text-xs text-muted-foreground">Notes</h3>
-						<ul class="mt-1 space-y-1 text-sm">
-							{#each selected.notes as note (note.id)}
-								<li>
-									<span class="text-muted-foreground tabular-nums">{note.day}</span>
-									{note.text}
-								</li>
-							{:else}
-								<li class="text-muted-foreground">No notes yet.</li>
-							{/each}
-						</ul>
-						<form
-							method="POST"
-							action="?/note"
-							use:enhance
-							class="mt-3 flex flex-wrap gap-2 text-sm"
-						>
-							<input type="hidden" name="symbol" value={selected.symbol} />
-							<input type="date" name="day" value={today} required class={field} />
-							<input
-								type="text"
-								name="text"
-								required
-								aria-label="Note"
-								placeholder="Note"
-								class="{field} min-w-64 flex-1"
-							/>
-							<button type="submit" class={button}>Add</button>
-						</form>
-					</div>
-				</div>
-
-				{#if !selected.isFund}
-					<div class="mt-6">
-						<Gates symbol={selected.symbol} gates={selected.gates} />
-					</div>
-				{/if}
-
-				<h3 class="mt-6 font-serif text-lg">Edit {selected.symbol}</h3>
-				{@render holdingForm(selected)}
-
-				<button
-					type="button"
-					class="mt-6 py-1 text-xs text-destructive underline underline-offset-2"
-					onclick={() => {
-						lossError = '';
-						removing = true;
-					}}>Remove {selected.symbol} and its rows</button
+			{#key selected.symbol}
+				<!-- A stored transaction, note or gate resets its own form, so a reset is a save. -->
+				<section
+					class="mt-6 card-report"
+					aria-label="{selected.symbol} details"
+					oninput={markEdited}
+					onreset={(e) => edited.delete(e.target as HTMLFormElement)}
 				>
-			</section>
+					<div class="flex items-baseline justify-between gap-4">
+						<h2 bind:this={detailHeading} tabindex="-1" class="font-serif text-xl">
+							{selected.symbol} · {selected.name}
+						</h2>
+						<button type="button" class={button} onclick={close}>Close</button>
+					</div>
+					{#if form?.message && form !== formAtOpen}
+						<p class="mt-2 text-sm text-destructive" role="alert">{form.message}</p>
+					{/if}
+					{#if selected.thesis}<p class="mt-2 max-w-3xl font-serif leading-snug">
+							{selected.thesis}
+						</p>{/if}
+
+					<div class="mt-4 grid gap-6 lg:grid-cols-2">
+						<div>
+							<h3 class="text-xs text-muted-foreground">Transactions</h3>
+							<table class="mt-1 w-full text-sm tabular-nums [&_td+td]:pl-3">
+								<tbody>
+									{#each selected.transactions as tx (tx.id)}
+										<tr class="border-b border-border/50">
+											<td class="py-1">{tx.day}</td>
+											<td class="py-1">{kindLabel.get(tx.kind)}</td>
+											<td class="py-1 text-right">{n(tx.quantity)}</td>
+											<td class="py-1 text-right">{rs(tx.price)}</td>
+										</tr>
+									{:else}
+										<tr
+											><td class="py-1 text-muted-foreground"
+												>None recorded; this is a watched company.</td
+											></tr
+										>
+									{/each}
+								</tbody>
+							</table>
+							<form
+								method="POST"
+								action="?/transaction"
+								use:enhance
+								class="mt-3 flex flex-wrap items-center gap-2 text-sm"
+							>
+								<input type="hidden" name="symbol" value={selected.symbol} />
+								<input type="date" name="day" defaultValue={today} required class={field} />
+								<select name="kind" class={field}>
+									{#each kinds as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+								</select>
+								<input
+									type="number"
+									name="quantity"
+									min="1"
+									step="1"
+									required
+									aria-label="Quantity"
+									placeholder="Shares"
+									class="{field} w-24"
+								/>
+								<input
+									type="number"
+									name="price"
+									min="0"
+									step="0.01"
+									required
+									aria-label="Price per share"
+									placeholder="Rs a share"
+									class="{field} w-28"
+								/>
+								<button type="submit" class={button}>Record</button>
+							</form>
+						</div>
+
+						<div>
+							<h3 class="text-xs text-muted-foreground">Notes</h3>
+							<ul class="mt-1 space-y-1 text-sm">
+								{#each selected.notes as note (note.id)}
+									<li>
+										<span class="text-muted-foreground tabular-nums">{note.day}</span>
+										{note.text}
+									</li>
+								{:else}
+									<li class="text-muted-foreground">No notes yet.</li>
+								{/each}
+							</ul>
+							<form
+								method="POST"
+								action="?/note"
+								use:enhance
+								class="mt-3 flex flex-wrap gap-2 text-sm"
+							>
+								<input type="hidden" name="symbol" value={selected.symbol} />
+								<input type="date" name="day" defaultValue={today} required class={field} />
+								<input
+									type="text"
+									name="text"
+									required
+									aria-label="Note"
+									placeholder="Note"
+									class="{field} min-w-64 flex-1"
+								/>
+								<button type="submit" class={button}>Add</button>
+							</form>
+						</div>
+					</div>
+
+					{#if !selected.isFund}
+						<div class="mt-6">
+							<Gates symbol={selected.symbol} gates={selected.gates} />
+						</div>
+					{/if}
+
+					<h3 class="mt-6 font-serif text-lg">Edit {selected.symbol}</h3>
+					{@render holdingForm(selected)}
+
+					<button
+						type="button"
+						class="mt-6 py-1 text-xs text-destructive underline underline-offset-2"
+						onclick={() => {
+							lossError = '';
+							removing = true;
+						}}>Remove {selected.symbol} and its rows</button
+					>
+				</section>
+			{/key}
 		{/if}
 
 		<section id="gates" class="mt-6 card-report" aria-label="Gates">
@@ -943,7 +1049,8 @@
 				<form
 					method="POST"
 					action="?/rules"
-					use:enhance
+					use:enhance={keep('rules')}
+					oninput={() => (saved = '')}
 					class="mt-3 grid gap-6 text-sm sm:grid-cols-2 lg:grid-cols-4"
 				>
 					{#each numberRules as group, i (ruleGroups[i])}
@@ -998,8 +1105,9 @@
 							{/if}
 						</div>
 					{/each}
-					<div class="flex items-end">
+					<div class="flex items-center gap-3 self-end">
 						<button type="submit" class={button}>Save rules</button>
+						{@render savedNote('rules')}
 					</div>
 				</form>
 			</details>
@@ -1046,6 +1154,25 @@
 			</div>
 			{#if form?.message}<p class="mt-2 text-sm text-destructive">{form.message}</p>{/if}
 		</details>
+
+		<Dialog.Root bind:open={() => !!leaving, (o) => !o && (leaving = undefined)}>
+			<Dialog.Content>
+				<Dialog.Header>
+					<Dialog.Title>Discard your edits to {editing}?</Dialog.Title>
+					<Dialog.Description>
+						What you typed for {editing} is not saved. {leaving?.to
+							? `Opening ${leaving.to} drops it.`
+							: 'Closing the card drops it.'}
+					</Dialog.Description>
+				</Dialog.Header>
+				<Dialog.Footer class="gap-2 sm:space-x-0">
+					<Button variant="outline" onclick={() => (leaving = undefined)}>Keep editing</Button>
+					<Button variant="destructive" class="text-negative-foreground" onclick={discard}
+						>Discard the edits</Button
+					>
+				</Dialog.Footer>
+			</Dialog.Content>
+		</Dialog.Root>
 
 		<Dialog.Root bind:open={removing}>
 			<Dialog.Content>

@@ -46,7 +46,7 @@
 </script>
 
 <header class="rounded-lg bg-card p-6 shadow-card sm:p-8">
-	<div class="grid gap-8 lg:grid-cols-[1fr_minmax(0,480px)]">
+	<div class="grid gap-8 xl:grid-cols-[1fr_minmax(0,480px)]">
 		<div class="min-w-0">
 			<p class="text-sm text-muted-foreground">
 				<a href="/company" class="hover:text-foreground">Stocks</a>
@@ -97,11 +97,18 @@
 		</div>
 
 		{#if quote}
-			<div class="flex flex-col lg:pt-1">
+			<div class="flex flex-col xl:pt-1">
 				<p class="flex items-center gap-2 text-sm text-muted-foreground">
 					<span class="size-2 rounded-full bg-primary" aria-hidden="true"></span> Share price
 				</p>
-				<p class="mt-1 font-serif text-3xl font-medium tabular-nums">Rs {fmt(quote.close)}</p>
+				<p class="mt-1 font-serif text-3xl font-medium tabular-nums">
+					Rs {fmt(quote.close)}
+					{#if quote.old}
+						<span class="font-sans text-sm font-normal text-muted-foreground"
+							>close of {quote.businessDate}</span
+						>
+					{/if}
+				</p>
 				{#if prices.length > 0}
 					<div class="mt-3 h-44">
 						<PriceChart {prices} events={story?.events ?? []} days={chartDays} class="h-44" />

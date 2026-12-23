@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/voidarchive/ntx/internal/database/sqlc"
+	"github.com/voidarchive/ntx/internal/fiscal"
 )
 
 func texts(s Story) []string {
@@ -227,6 +228,28 @@ func TestShortHistoryClaimsNoThreeYearMedian(t *testing.T) {
 	for _, text := range texts(s) {
 		if strings.Contains(text, "three-year median") {
 			t.Errorf("claimed %q from %d quarters", text, s.Strips[0].Own.Count)
+		}
+	}
+}
+
+func TestYearOnYearAcrossZero(t *testing.T) {
+	claim := func(_, text string, _ float64, _ string) Claim { return Claim{Text: text} }
+	for _, tc := range []struct {
+		before, now float64
+		want        string
+	}{
+		{9.7e6, -19.2e6, "From a profit of Rs 0.97 crore in Q1 2082/83 to a loss of Rs 1.92 crore."},
+		{-9.7e6, 19.2e6, "From a loss of Rs 0.97 crore in Q1 2082/83 to a profit of Rs 1.92 crore."},
+		{20e6, 10e6, "Down 50.0% on Q1 2082/83."},
+		{-20e6, -10e6, ""},
+	} {
+		cur := filing{period: period{fiscal.Year(2083), fiscal.Q1}, profit: &tc.now}
+		got := ""
+		for _, c := range yearOnYear(cur, map[fiscal.Year]float64{cur.year - 1: tc.before}, claim) {
+			got += c.Text
+		}
+		if got != tc.want {
+			t.Errorf("%v to %v: got %q, want %q", tc.before, tc.now, got, tc.want)
 		}
 	}
 }

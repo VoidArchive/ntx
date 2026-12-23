@@ -100,6 +100,7 @@ type Quote struct {
 	Change        *float64
 	ChangePercent *float64
 	Date, DateBS  string
+	Old           bool // from before the market's latest session, so it has no change for that day
 }
 
 type period struct {
@@ -380,7 +381,26 @@ func sameQuarter(q fiscal.Quarter, quarters []filing) map[fiscal.Year]float64 {
 
 func yearOnYear(cur filing, same map[fiscal.Year]float64, claim claimFn) []Claim {
 	prev, ok := same[cur.year-1]
-	if !ok || prev <= 0 {
+	if !ok {
+		return nil
+	}
+	before := period{cur.year - 1, cur.quarter}
+	// A percentage across zero says nothing, so a turn names both figures.
+	if prev > 0 && *cur.profit < 0 {
+		text := fmt.Sprintf(
+			"From a profit of Rs %s crore in %s to a loss of Rs %s crore.",
+			crore(prev), before, crore(*cur.profit),
+		)
+		return []Claim{claim("earnings", text, *cur.profit, "Rs")}
+	}
+	if prev < 0 && *cur.profit > 0 {
+		text := fmt.Sprintf(
+			"From a loss of Rs %s crore in %s to a profit of Rs %s crore.",
+			crore(prev), before, crore(*cur.profit),
+		)
+		return []Claim{claim("earnings", text, *cur.profit, "Rs")}
+	}
+	if prev <= 0 {
 		return nil
 	}
 	change := (*cur.profit - prev) / prev * 100
@@ -388,7 +408,7 @@ func yearOnYear(cur filing, same map[fiscal.Year]float64, claim claimFn) []Claim
 	if change < 0 {
 		dir = "Down"
 	}
-	text := fmt.Sprintf("%s %.1f%% on %s.", dir, math.Abs(change), period{cur.year - 1, cur.quarter})
+	text := fmt.Sprintf("%s %.1f%% on %s.", dir, math.Abs(change), before)
 	return []Claim{claim("earnings", text, change, "%")}
 }
 

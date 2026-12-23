@@ -666,11 +666,15 @@ export declare type Quote = Message<"ntx.v1.Quote"> & {
   close: number;
 
   /**
+   * unset when old
+   *
    * @generated from field: optional double change = 2;
    */
   change?: number;
 
   /**
+   * unset when old
+   *
    * @generated from field: optional double change_percent = 3;
    */
   changePercent?: number;
@@ -688,6 +692,13 @@ export declare type Quote = Message<"ntx.v1.Quote"> & {
    * @generated from field: string business_date_bs = 5;
    */
   businessDateBs: string;
+
+  /**
+   * the market has had a session since this close
+   *
+   * @generated from field: bool old = 6;
+   */
+  old: boolean;
 };
 
 /**

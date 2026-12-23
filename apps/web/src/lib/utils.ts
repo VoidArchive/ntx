@@ -24,26 +24,29 @@ export const sectorNames: Record<number, string> = {
 	[Sector.OTHERS]: 'Others'
 };
 
-// "NABIL, GBIME" lists exactly those companies. A comma search that names no known symbol, or that
-// a company's own name contains, stays a plain search and returns nothing here.
+// "NABIL, GBIME" lists exactly those companies, and so does "nabil gbime" when every word is a
+// symbol. A comma search that names no known symbol, or a search that a company's own name
+// contains, stays a plain search and returns nothing here.
 export function symbolList(
 	query: string,
 	companies: { symbol: string; name: string }[]
 ): { found: string[]; unknown: string[] } | undefined {
-	if (!query.includes(',')) return undefined;
 	const needle = query.trim().toLowerCase();
+	if (!/[\s,]/.test(needle)) return undefined;
 	if (companies.some((c) => c.name.toLowerCase().includes(needle))) return undefined;
 	const known = new Set(companies.map((c) => c.symbol));
 	const asked = [
 		...new Set(
 			query
-				.split(',')
-				.map((s) => s.trim().toUpperCase())
+				.toUpperCase()
+				.split(/[\s,]+/)
 				.filter(Boolean)
 		)
 	];
 	const found = asked.filter((s) => known.has(s));
-	return found.length ? { found, unknown: asked.filter((s) => !known.has(s)) } : undefined;
+	const unknown = asked.filter((s) => !known.has(s));
+	if (!found.length || (unknown.length && !query.includes(','))) return undefined;
+	return { found, unknown };
 }
 
 // The four sectors Nepal Rastra Bank licenses to lend (GLOSSARY: Lender).

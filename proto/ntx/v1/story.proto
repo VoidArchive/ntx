@@ -151,10 +151,11 @@ message Range {
 // The latest close and its change on the previous trading day.
 message Quote {
   double close = 1;
-  optional double change = 2;
-  optional double change_percent = 3;
+  optional double change = 2;         // unset when old
+  optional double change_percent = 3; // unset when old
   string business_date = 4;    // "2026-11-03"
   string business_date_bs = 5; // "Kartik 17, 2083"
+  bool old = 6;                // the market has had a session since this close
 }
 
 // One quarter's own result; stored profit is year-to-date, this is the difference.

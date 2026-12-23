@@ -179,6 +179,10 @@
 
 	// Taken from every row, not the filtered ones, so the line above the table stays put while filtering.
 	let common = $derived(usualDates(data.rows));
+	// Every row, like the line it stands in: a close from an earlier day than the common one.
+	let older = $derived(
+		data.rows.filter((r) => r.closeDate && r.closeDate < common.closeDate).map((r) => r.symbol)
+	);
 	// Banks and microfinance get their NPL at different quarters, so this one follows the picked sectors.
 	let nplPeriod = $derived(
 		usual(
@@ -301,7 +305,7 @@
 				<input
 					type="search"
 					placeholder="Name, or NABIL, GBIME"
-					aria-label="Search by name or symbol; commas separate several symbols"
+					aria-label="Search by name or symbol; commas or spaces separate several symbols"
 					value={q}
 					oninput={(e) => setParams({ q: e.currentTarget.value })}
 					class="{inputClass} w-full sm:w-56"
@@ -317,8 +321,8 @@
 						<option value={letter}>Rated {letter}</option>
 					{/each}
 				</select>
-				<!-- Below lg the list has no column heads to sort by. -->
-				<span class="flex items-center gap-1 lg:hidden">
+				<!-- Below 1360px the list has no column heads to sort by. -->
+				<span class="flex items-center gap-1 min-[1360px]:hidden">
 					<select
 						value={sortCol.param}
 						onchange={(e) => setParams({ sort: e.currentTarget.value, dir: '' })}
@@ -344,12 +348,12 @@
 					aria-controls="screener-sectors screener-ranges"
 					class={buttonClass}
 				>
-					<span class="lg:hidden"
+					<span class="min-[1360px]:hidden"
 						>Filters{sectorFilter.size + activeRanges.length
 							? ` (${sectorFilter.size + activeRanges.length})`
 							: ''}</span
 					>
-					<span class="max-lg:hidden"
+					<span class="max-[1360px]:hidden"
 						>More filters{activeRanges.length ? ` (${activeRanges.length})` : ''}</span
 					>
 				</button>
@@ -366,13 +370,15 @@
 				id="screener-sectors"
 				role="group"
 				aria-label="Sectors"
-				class="flex-wrap gap-1.5 lg:flex lg:gap-1 {showFilters ? 'flex' : 'hidden'}"
+				class="flex-wrap gap-1.5 min-[1360px]:flex min-[1360px]:gap-1 {showFilters
+					? 'flex'
+					: 'hidden'}"
 			>
 				{#each sectors as sector (sector.value)}
 					<button
 						onclick={() => toggleSector(sector.value)}
 						aria-pressed={sectorFilter.has(sector.value)}
-						class="rounded-full px-2.5 py-1 text-xs transition-colors lg:px-2 {sectorFilter.has(
+						class="rounded-full px-2.5 py-1 text-xs transition-colors min-[1360px]:px-2 {sectorFilter.has(
 							sector.value
 						)
 							? 'bg-foreground text-background'
@@ -421,6 +427,13 @@
 		<div class="text-xs text-muted-foreground tabular-nums">
 			Close of {common.closeDate || 'not recorded'}. PE, EPS and ROE: {basis(common.period)}, unless
 			the row says otherwise.
+			{#if older.length}
+				{older.length === 1 ? '1 company has' : `${older.length} companies have`} an older close:
+				{#each older.slice(0, 3) as symbol, i (symbol)}{i ? ', ' : ''}<a
+						href="/company/{symbol}"
+						class="underline underline-offset-2 hover:text-foreground">{symbol}</a
+					>{/each}{older.length > 3 ? ` and ${older.length - 3} more` : ''}.
+			{/if}
 			{#if showNpl}
 				NPL: {nplPeriod || 'quarter not recorded'}, from Nepal Rastra Bank.
 			{/if}
@@ -439,7 +452,7 @@
 			</details>
 		</div>
 
-		<ul class="mt-2 text-sm tabular-nums lg:hidden" aria-label="Companies">
+		<ul class="mt-2 text-sm tabular-nums min-[1360px]:hidden" aria-label="Companies">
 			{#each rows as r (r.symbol)}
 				{@const own = exception(r)}
 				<li class="border-b border-border/50">
@@ -475,14 +488,18 @@
 			{/each}
 		</ul>
 
-		<!-- The page scrolls the table once it fits, so its head can stick to the window. -->
-		<div class="table-scroll mt-3 hidden min-[1360px]:overflow-visible lg:block">
-			<table class="w-full text-sm whitespace-nowrap tabular-nums [&_td+td]:pl-3 [&_th+th]:pl-3">
-				<thead class="bg-card text-xs text-muted-foreground min-[1360px]:sticky min-[1360px]:top-0">
+		<!-- Shown only where every column fits, so the head can stick to the window. -->
+		<div class="mt-3 hidden min-[1360px]:block">
+			<table
+				class="w-full text-sm whitespace-nowrap tabular-nums [&_td+td]:pl-2 min-[1440px]:[&_td+td]:pl-3 [&_th+th]:pl-2 min-[1440px]:[&_th+th]:pl-3"
+			>
+				<thead class="sticky top-0 bg-card text-xs text-muted-foreground">
 					<tr class="border-b border-border">
 						{#each columns as col (col.key)}
 							<th
-								class="py-2 align-bottom font-normal whitespace-normal {col.key === 'symbol'
+								class="py-2 align-bottom font-normal whitespace-normal {col.label.includes(',')
+									? 'min-w-18'
+									: ''} {col.key === 'symbol'
 									? 'text-left'
 									: col.key === 'rating'
 										? 'text-center'
@@ -512,7 +529,9 @@
 							<th class="py-2 text-left align-bottom font-normal">Sector</th>
 						{/if}
 						{#if hasExceptions}
-							<th class="min-w-28 py-2 text-left align-bottom font-normal">Period if different</th>
+							<th class="min-w-28 py-2 text-left align-bottom font-normal"
+								>Date or period if different</th
+							>
 						{/if}
 					</tr>
 				</thead>

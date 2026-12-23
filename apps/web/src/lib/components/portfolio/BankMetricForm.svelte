@@ -29,13 +29,13 @@
 		type="text"
 		name="fiscal_year"
 		placeholder="2083/84"
-		value={fiscalYear}
+		defaultValue={fiscalYear}
 		required
 		aria-label="Fiscal year"
 		class="{field} w-24"
 	/>
-	<select name="quarter" aria-label="Quarter" value={quarter} class={field}>
-		{#each ['Q1', 'Q2', 'Q3', 'Q4'] as q (q)}<option>{q}</option>{/each}
+	<select name="quarter" aria-label="Quarter" class={field}>
+		{#each ['Q1', 'Q2', 'Q3', 'Q4'] as q (q)}<option selected={q === quarter}>{q}</option>{/each}
 	</select>
 	{#each bankColumns as [key, label] (key)}
 		<input

@@ -61,11 +61,12 @@ export const actions: Actions = {
 	holding: async ({ request, cookies }) => {
 		const form = await request.formData();
 		const symbol = str(form, 'symbol').toUpperCase();
-		// A symbol the API has never heard of would otherwise be stored as a priceless fund.
-		if (!(await isListed(symbol)))
-			return fail(400, { message: `${symbol} is not a listed company or fund.` });
-		return forward(cookies, (api) =>
-			api.upsertHolding({
+		if (!symbol) return fail(400, { message: 'Enter a symbol.' });
+		return forward(cookies, async (api) => {
+			// A symbol the API has never heard of would otherwise be stored as a priceless fund.
+			if (!(await isListed(symbol)))
+				throw new ConnectError(`${symbol} is not a listed company or fund.`, Code.InvalidArgument);
+			return api.upsertHolding({
 				symbol,
 				status: num(form, 'status') as HoldingStatus,
 				targetShares: BigInt(Math.trunc(num(form, 'target_shares'))),
@@ -78,8 +79,8 @@ export const actions: Actions = {
 				thesis: str(form, 'thesis'),
 				frozenReason: str(form, 'frozen_reason'),
 				reviewDate: str(form, 'review_date')
-			})
-		);
+			});
+		});
 	},
 	delete: async ({ request, cookies }) => {
 		const form = await request.formData();

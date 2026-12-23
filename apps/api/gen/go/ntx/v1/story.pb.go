@@ -1132,10 +1132,11 @@ func (x *Range) GetCount() int32 {
 type Quote struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Close          float64                `protobuf:"fixed64,1,opt,name=close,proto3" json:"close,omitempty"`
-	Change         *float64               `protobuf:"fixed64,2,opt,name=change,proto3,oneof" json:"change,omitempty"`
-	ChangePercent  *float64               `protobuf:"fixed64,3,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"`
-	BusinessDate   string                 `protobuf:"bytes,4,opt,name=business_date,json=businessDate,proto3" json:"business_date,omitempty"`         // "2026-11-03"
-	BusinessDateBs string                 `protobuf:"bytes,5,opt,name=business_date_bs,json=businessDateBs,proto3" json:"business_date_bs,omitempty"` // "Kartik 17, 2083"
+	Change         *float64               `protobuf:"fixed64,2,opt,name=change,proto3,oneof" json:"change,omitempty"`                                    // unset when old
+	ChangePercent  *float64               `protobuf:"fixed64,3,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"` // unset when old
+	BusinessDate   string                 `protobuf:"bytes,4,opt,name=business_date,json=businessDate,proto3" json:"business_date,omitempty"`            // "2026-11-03"
+	BusinessDateBs string                 `protobuf:"bytes,5,opt,name=business_date_bs,json=businessDateBs,proto3" json:"business_date_bs,omitempty"`    // "Kartik 17, 2083"
+	Old            bool                   `protobuf:"varint,6,opt,name=old,proto3" json:"old,omitempty"`                                                 // the market has had a session since this close
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1203,6 +1204,13 @@ func (x *Quote) GetBusinessDateBs() string {
 		return x.BusinessDateBs
 	}
 	return ""
+}
+
+func (x *Quote) GetOld() bool {
+	if x != nil {
+		return x.Old
+	}
+	return false
 }
 
 // One quarter's own result; stored profit is year-to-date, this is the difference.
@@ -1575,13 +1583,14 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"\x03low\x18\x01 \x01(\x01R\x03low\x12\x16\n" +
 	"\x06median\x18\x02 \x01(\x01R\x06median\x12\x12\n" +
 	"\x04high\x18\x03 \x01(\x01R\x04high\x12\x14\n" +
-	"\x05count\x18\x04 \x01(\x05R\x05count\"\xd3\x01\n" +
+	"\x05count\x18\x04 \x01(\x05R\x05count\"\xe5\x01\n" +
 	"\x05Quote\x12\x14\n" +
 	"\x05close\x18\x01 \x01(\x01R\x05close\x12\x1b\n" +
 	"\x06change\x18\x02 \x01(\x01H\x00R\x06change\x88\x01\x01\x12*\n" +
 	"\x0echange_percent\x18\x03 \x01(\x01H\x01R\rchangePercent\x88\x01\x01\x12#\n" +
 	"\rbusiness_date\x18\x04 \x01(\tR\fbusinessDate\x12(\n" +
-	"\x10business_date_bs\x18\x05 \x01(\tR\x0ebusinessDateBsB\t\n" +
+	"\x10business_date_bs\x18\x05 \x01(\tR\x0ebusinessDateBs\x12\x10\n" +
+	"\x03old\x18\x06 \x01(\bR\x03oldB\t\n" +
 	"\a_changeB\x11\n" +
 	"\x0f_change_percent\"\xe5\x02\n" +
 	"\aQuarter\x12\x16\n" +

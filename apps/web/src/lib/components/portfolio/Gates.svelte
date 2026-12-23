@@ -98,7 +98,7 @@
 			name="periods"
 			min="1"
 			step="1"
-			value="1"
+			defaultValue="1"
 			aria-label="Consecutive periods"
 			class="{field} w-20"
 		/>
@@ -111,7 +111,13 @@
 			placeholder="what would break the thesis"
 			class="{field} min-w-64 flex-1"
 		/>
-		<input type="date" name="checked_on" value={today} class={field} aria-label="Checked on" />
+		<input
+			type="date"
+			name="checked_on"
+			defaultValue={today}
+			class={field}
+			aria-label="Checked on"
+		/>
 	{/if}
 	<button type="submit" class={button}>Write</button>
 </form>

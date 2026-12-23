@@ -19,6 +19,16 @@ describe('symbolList', () => {
 		});
 	});
 
+	it('reads symbols split by spaces only when every word is one', () => {
+		expect(symbolList(' nabil  gbime ', companies)).toEqual({
+			found: ['NABIL', 'GBIME'],
+			unknown: []
+		});
+		expect(symbolList('nabil bank', companies)).toBeUndefined();
+		expect(symbolList('nabil gbimee', companies)).toBeUndefined();
+		expect(symbolList('nabil ', companies)).toBeUndefined();
+	});
+
 	it('leaves a plain search and a name with a comma alone', () => {
 		expect(symbolList('nabil', companies)).toBeUndefined();
 		expect(symbolList('alpha, beta', companies)).toBeUndefined();

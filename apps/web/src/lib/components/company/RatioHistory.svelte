@@ -18,6 +18,9 @@
 			.map((q) => ({ period: q.period, peRatio: q.trailingPe as number }))
 			.slice(-12)
 	);
+	// The bars can stop before the newest filing, and an old bar must not pass for today's PE.
+	let endsAt = $derived(rows.at(-1)?.period);
+	let upToDate = $derived(endsAt === quarters.at(-1)?.period);
 	let max = $derived(Math.max(...rows.map((r) => r.peRatio), median ?? 0) * 1.15);
 	const fmt = (v: number) => `${v.toLocaleString('en-NP', { maximumFractionDigits: 2 })}x`;
 </script>
@@ -35,7 +38,7 @@
 			{/if}
 			<div class="flex h-44 items-end gap-1">
 				{#each rows as r, i (r.period)}
-					{@const latest = i === rows.length - 1}
+					{@const latest = upToDate && i === rows.length - 1}
 					<div
 						class="h-full min-w-0 flex-1 flex-col items-center justify-end {i < rows.length - 6
 							? 'hidden sm:flex'
@@ -65,10 +68,14 @@
 			{/each}
 		</div>
 		<p class="mt-3 text-xs text-muted-foreground">
-			PE at each filing's price on the four quarters to it{#if current !== undefined}; at the latest
-				close it is {fmt(current)}{/if}.{median !== undefined
-				? ` The dashed line is the median, ${fmt(median)}.`
-				: ''}
+			PE at each filing's price on the four quarters to it{upToDate && current !== undefined
+				? `; at the latest close it is ${fmt(current)}`
+				: ''}.
+			{#if !upToDate}
+				The bars end at {endsAt}; no later filing has a four-quarter PE.
+				{#if current !== undefined}The check reads {fmt(current)}, the PE at the latest close.{/if}
+			{/if}
+			{median !== undefined ? `The dashed line is the median, ${fmt(median)}.` : ''}
 		</p>
 	</div>
 {:else}

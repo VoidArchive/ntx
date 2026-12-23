@@ -316,7 +316,7 @@
 							class="mt-3 flex flex-wrap gap-2 text-sm"
 						>
 							<input type="hidden" name="symbol" value={h.symbol} />
-							<input type="date" name="day" value={today} required class={field} />
+							<input type="date" name="day" defaultValue={today} required class={field} />
 							<input
 								type="text"
 								name="text"
