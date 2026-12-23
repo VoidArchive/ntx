@@ -102,7 +102,7 @@ The exchange's published quarterly EPS, scaled to a full year. A filed EPS that 
 ### Market
 
 **Payout**:
-A fiscal year's distribution to shareholders: bonus shares, cash dividend and rights, each as a percentage of par. A notice that carries no figure is "not recorded", never "no payout".
+A fiscal year's distribution to shareholders: bonus shares, cash dividend and rights, each as a percentage of par. A notice that carries no figure, and any year before the company's first stored notice, is "not recorded", never "no payout".
 _Avoid_: dividend (when bonus is included)
 
 **Bonus-adjusted return**:

@@ -56,7 +56,7 @@ func TestNabilPayout(t *testing.T) {
 	}
 }
 
-// A year counts as "no payout" only with a later notice, or its annual report once any notice exists; silence is "not recorded".
+// A silent year counts as "no payout" only after an earlier notice, with a later one or its annual report; else silence is "not recorded".
 func TestNoPayoutVersusNotRecorded(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -80,10 +80,16 @@ func TestNoPayoutVersusNotRecorded(t *testing.T) {
 			"not recorded",
 		},
 		{
-			"silent year before a later notice",
-			[]sqlc.CorporateAction{notice("2025-2026", 0, 5, 0, "")},
+			"silent year between two notices",
+			[]sqlc.CorporateAction{notice("2025-2026", 0, 5, 0, ""), notice("2022-2023", 0, 5, 0, "")},
 			"2080/81",
 			"none",
+		},
+		{
+			"silent year before the first notice",
+			[]sqlc.CorporateAction{notice("2025-2026", 0, 5, 0, "")},
+			"2080/81",
+			"not recorded",
 		},
 		{
 			"silent year with its annual report",

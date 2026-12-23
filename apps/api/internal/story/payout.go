@@ -25,8 +25,9 @@ func hasFigures(n sqlc.CorporateAction) bool {
 }
 
 // payoutStatus never treats a silent feed as a fact: a year without a notice is
-// "none" only when a later year has a notice, or the year's annual report is
-// filed and the company has at least one notice.
+// "none" only when an earlier year has one, and either a later year has one or
+// the year's annual report is filed. Before a company's first notice the feed
+// did not reach it: NABIL and UNL paid in years the feed has nothing for.
 // shortcut: "a fundamentals row for that year" (spec) is read as the annual report;
 // a quarterly row predates the payout decision.
 func payoutStatus(
@@ -43,14 +44,14 @@ func payoutStatus(
 		}
 		return "none"
 	}
-	// An annual report counts only once a stored Notice (GLOSSARY.md) shows the feed reaches this company.
-	if _, ok := annual[y]; ok && len(notices) > 0 {
-		return "none"
+	_, settled := annual[y]
+	reached := false
+	for other := range notices {
+		reached = reached || other < y
+		settled = settled || other > y
 	}
-	for later := range notices {
-		if later > y {
-			return "none"
-		}
+	if reached && settled {
+		return "none"
 	}
 	return "not recorded"
 }
