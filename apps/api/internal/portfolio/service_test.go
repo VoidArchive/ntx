@@ -487,7 +487,7 @@ func TestGateEditsAndTheBonusHint(t *testing.T) {
 	}
 	sahas, err := c.GetHoldingStory(ctx, connect.NewRequest(&ntxv1.GetHoldingStoryRequest{Symbol: "SAHAS"}))
 	must(t, err)
-	if sahas.Msg.GetBonusHint() != "A 10% bonus for FY 2082/83, published 2026-10-20, is not yet credited in the book." {
+	if sahas.Msg.GetBonusHint() != "A 10% bonus for FY 2082/83, approved 2026-10-20, is not yet credited in the book." {
 		t.Errorf("SAHAS hint %q", sahas.Msg.GetBonusHint())
 	}
 

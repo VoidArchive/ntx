@@ -591,12 +591,12 @@ func (s *Service) bonusHint(ctx context.Context, h *ntxv1.Holding) (string, erro
 	if y, err := fiscal.ParseYear(a.FiscalYear); err == nil {
 		fy = y.String()
 	}
-	published := ""
+	approved := ""
 	if a.SubmittedDate.String != "" {
-		published = ", published " + a.SubmittedDate.String
+		approved = ", approved " + a.SubmittedDate.String
 	}
 	return fmt.Sprintf(
 		"A %s%% bonus for FY %s%s, is not yet credited in the book.",
-		num(a.BonusPercentage.Float64), fy, published,
+		num(a.BonusPercentage.Float64), fy, approved,
 	), nil
 }

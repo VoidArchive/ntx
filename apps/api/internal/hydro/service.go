@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -76,7 +77,7 @@ func (s *Service) GetCompanyPlants(
 	}
 	res := &ntxv1.GetCompanyPlantsResponse{}
 	for _, p := range plants {
-		if p.Symbol == req.Msg.Symbol {
+		if strings.EqualFold(p.Symbol, req.Msg.Symbol) {
 			res.Plants = append(res.Plants, p)
 		}
 	}
