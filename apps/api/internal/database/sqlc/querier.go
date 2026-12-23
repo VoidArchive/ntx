@@ -11,8 +11,8 @@ import (
 type Querier interface {
 	// Compares each company's close with its own previous priced day, because
 	// backfilled rows carry no change fields and illiquid stocks skip sessions.
-	// A fall past 15.1% is a bonus or rights ex-date, not a decline: the exchange's
-	// limit is 15%. Evidence and the Go twin: maxDayFall in internal/story/story.go.
+	// A fall past 15.1% is read as a bonus or rights ex-date, not a decline.
+	// Evidence and the Go twin: maxDayFall in internal/story/story.go.
 	CountBreadth(ctx context.Context, businessDate string) (CountBreadthRow, error)
 	// Listed companies without a rating from the current rule set: every one after a
 	// deploy that changed the rules, the remainder after a sync that stopped part-way.

@@ -20,11 +20,11 @@ export const GET: RequestHandler = async () => {
 		page_url: `${SITE_URL}/screener`,
 		fields: {
 			ratio_period:
-				'The filing behind pe, pb, eps_rs and roe_percent. When it starts "4Q to", pe and eps_rs use trailing four-quarter EPS; otherwise the annualized EPS as filed.',
-			roe_percent: 'Annualized EPS over book value per share, both from the latest filing.',
+				'The filing behind pe, pb, eps_rs and roe_percent. When it starts "4Q to", pe, eps_rs and roe_percent use trailing four-quarter EPS; otherwise the annualized EPS as filed.',
+			roe_percent: 'EPS of ratio_period over book value per share in the latest filing.',
 			close_date: 'The trading day of close_rs, market_cap_rs and turnover_rs.',
 			dividend_yield_percent:
-				'Cash dividend over close_rs. Its fiscal year is not recorded here; see company_url.',
+				'Cash dividend over close_rs. Its fiscal year is not recorded here; see company_url. Null when the latest notice gives no figure.',
 			rating: 'A to D from the share of published checks that hold. Not a recommendation.',
 			company_url: 'Append .json or .md for the full record with filing URLs.',
 			null: 'Not recorded, or not defined, such as pe when EPS is not positive.'

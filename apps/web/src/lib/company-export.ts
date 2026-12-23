@@ -33,7 +33,8 @@ const RATIOS: Record<string, { name: string; unit: string; basis: string }> = {
 	eps: {
 		name: 'EPS',
 		unit: 'Rs',
-		basis: 'As filed for the quarter; the exchange scales quarterly EPS to a full year.'
+		basis:
+			'As filed for the quarter, scaled to a full year by the exchange. No value when the filing was not scaled.'
 	},
 	yield: {
 		name: 'Dividend yield',

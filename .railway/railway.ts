@@ -10,7 +10,8 @@ export default defineRailway(() => {
     healthcheck: "/health",
     healthcheckTimeout: 100,
     replicas: { "asia-southeast1-eqsg3a": 1 },
-    deploy: { restartPolicyType: "ON_FAILURE" },
+    // The API finishes open requests on SIGTERM; Railway's default kills it at once.
+    deploy: { restartPolicyType: "ON_FAILURE", drainingSeconds: 30 },
     // SQLite lives on this volume (NTX_DB_PATH=/data/market.db in the Dockerfile)
     volumeMounts: { "/data": volume("fearless-adaptation-volume", { sizeMB: 5000, region: "asia-southeast1-eqsg3a" }) },
   });

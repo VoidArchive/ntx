@@ -227,10 +227,8 @@ func lastFiling(quarters []filing, annual map[fiscal.Year]sqlc.Fundamental) stri
 	return latest.String()
 }
 
-// maxDayFall is the largest one-session fall, in %, read as a price move. The
-// exchange stops trading 15% below the last close, however old that close is,
-// and closes from 2025-11 to 2026-11 bear it out: many falls end at 15.0% and
-// the next is 15.5%. The six beyond (BNHC 34.5%, NRN 21.7%, HPPL, MEN twice,
+// maxDayFall is the largest one-session fall, in %, read as a price move. In
+// closes from 2025-11 to 2026-11 many falls end at 15.0% and the next is 15.5%. The six beyond (BNHC 34.5%, NRN 21.7%, HPPL, MEN twice,
 // SAHAS) are read as bonus or rights ex-dates, which the feed does not date.
 // The 0.1 is price rounding. CountBreadth repeats the figure in SQL.
 // shortcut: a bonus that takes off less than 15% still reads as a fall; use book-close dates when the feed carries them.

@@ -385,8 +385,8 @@
 				</dl>
 				<p class="mt-2 text-xs text-muted-foreground">
 					From {story.lastFiling || 'the latest filing'} and the latest close; PE is on trailing four-quarter
-					EPS where four consecutive quarters exist, EPS is annualized as filed. Sector medians are over
-					each sector company's latest filed quarter.
+					EPS where four consecutive quarters exist, EPS is annualized as filed, and — where the filing
+					is not annualized. Sector medians are over each sector company's latest filed quarter.
 				</p>
 			{/if}
 

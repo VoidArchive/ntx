@@ -17,6 +17,7 @@ import (
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
 	"github.com/voidarchive/ntx/internal/database/sqlc"
 	"github.com/voidarchive/ntx/internal/fiscal"
+	"github.com/voidarchive/ntx/internal/story"
 )
 
 // rows is what one company's metric gates read (ADR 0001: evaluated in the request, nothing stored).
@@ -175,7 +176,9 @@ func everyYear(byYear map[fiscal.Year]point) []point {
 
 func quarterly(rows []sqlc.Fundamental, metric string) []point {
 	byRank := map[int]point{}
+	var upTo []sqlc.Fundamental
 	for _, f := range filings(rows) {
+		upTo = append(upTo, f.row)
 		if f.quarter == fiscal.Annual {
 			continue
 		}
@@ -186,8 +189,9 @@ func quarterly(rows []sqlc.Fundamental, metric string) []point {
 		case "pe":
 			v = f.row.PeRatio
 		case "roe":
-			if f.row.Eps.Valid && f.row.BookValue.Valid && f.row.BookValue.Float64 > 0 {
-				v = sql.NullFloat64{Float64: f.row.Eps.Float64 * 100 / f.row.BookValue.Float64, Valid: true}
+			// The EPS the screener's ROE uses, as of this filing (GLOSSARY: ROE).
+			if e, ok := story.LatestEarnings(upTo); ok && f.row.BookValue.Float64 > 0 {
+				v = sql.NullFloat64{Float64: e.EPS * 100 / f.row.BookValue.Float64, Valid: true}
 			}
 		}
 		byRank[f.rank()] = pointOf(v, f.period(), f.row.SourceUrl.String)

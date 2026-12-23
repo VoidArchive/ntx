@@ -16,8 +16,7 @@
 		{ days: 30, label: '1M' },
 		{ days: 90, label: '3M' },
 		{ days: 180, label: '6M' },
-		{ days: 365, label: '1YR' },
-		{ days: 0, label: 'All' }
+		{ days: 365, label: '1YR' }
 	];
 
 	let { ranges = defaultRanges, selected, onSelect }: Props = $props();
