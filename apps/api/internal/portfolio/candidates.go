@@ -407,7 +407,7 @@ func sectorMedians(rows []sqlc.ListScreenerRow, pes map[int64]priced) map[string
 // candidatesOpening states the owner's standing rule from the note, then each verdict's count.
 func candidatesOpening(cands []*ntxv1.Candidate, p *ntxv1.GetPortfolioResponse, r sqlc.Rule) string {
 	head := fmt.Sprintf(
-		"Positions stand at %d of %d; a new scrip needs a sale first.",
+		"Your rule: a new company needs a sale first. You hold %d of %d positions.",
 		p.GetPositions(),
 		r.MaxPositions,
 	)

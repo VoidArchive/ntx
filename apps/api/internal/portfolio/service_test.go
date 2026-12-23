@@ -685,7 +685,7 @@ func TestCandidatesOnTheBook(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("candidates %q, want %q", got, want)
 	}
-	if res.Msg.GetCandidatesOpening() != "Positions stand at 1 of 8; a new scrip needs a sale first. 2 companies pass the rules and 3 are turned away." {
+	if res.Msg.GetCandidatesOpening() != "Your rule: a new company needs a sale first. You hold 1 of 8 positions. 2 companies pass the rules and 3 are turned away." {
 		t.Errorf("opening %q", res.Msg.GetCandidatesOpening())
 	}
 }

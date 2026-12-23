@@ -7,6 +7,7 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	import { basis, differs, usual, usualDates } from '#lib/as-of.js';
+	import { compareHref, MOST } from '#lib/compare.js';
 	import { isLender, sectorNames, symbolList } from '#lib/utils.js';
 
 	let { data }: { data: PageData } = $props();
@@ -332,6 +333,11 @@
 		<p class="mt-2 max-w-3xl font-serif text-xl leading-snug" aria-live="polite">
 			{#if hasFilters}
 				{rows.length} of {data.rows.length} companies: {filterText}.
+				{#if picked && picked.found.length > 1 && picked.found.length <= MOST}
+					<a href={compareHref(picked.found)} class="underline underline-offset-2"
+						>Compare side by side</a
+					>
+				{/if}
 			{:else}
 				{data.rows.length} companies listed on NEPSE.
 			{/if}

@@ -269,7 +269,7 @@ func TestLendersWithoutFiguresNeedData(t *testing.T) {
 	if c := find(got, "GLBSL"); c.GetVerdict() != TurnedAway {
 		t.Errorf("GLBSL: %s", c.GetVerdict())
 	}
-	if want := "Positions stand at 2 of 8; a new scrip needs a sale first. None passes the rules, 7 lenders need data and 5 are turned away."; candidatesOpening(
+	if want := "Your rule: a new company needs a sale first. You hold 2 of 8 positions. None passes the rules, 7 lenders need data and 5 are turned away."; candidatesOpening(
 		got,
 		held,
 		rules,
@@ -327,10 +327,10 @@ func TestCandidatesOpeningStatesTheStandingRule(t *testing.T) {
 		res   *ntxv1.GetPortfolioResponse
 		cands []*ntxv1.Candidate
 	}{
-		"Positions stand at 2 of 8; a new scrip needs a sale first. 3 companies pass the rules.":                                       {&ntxv1.GetPortfolioResponse{Positions: 2}, verdicts(Passes, Passes, Passes)},
-		"Positions stand at 8 of 8; a new scrip needs a sale first. 1 company passes the rules and 1 is turned away.":                  {full, verdicts(Passes, TurnedAway)},
-		"Positions stand at 0 of 8; a new scrip needs a sale first. None passes the rules.":                                            {&ntxv1.GetPortfolioResponse{}, nil},
-		"Positions stand at 0 of 8; a new scrip needs a sale first. None passes the rules, 1 lender needs data and 2 are turned away.": {&ntxv1.GetPortfolioResponse{}, verdicts(NeedsData, TurnedAway, TurnedAway)},
+		"Your rule: a new company needs a sale first. You hold 2 of 8 positions. 3 companies pass the rules.":                                       {&ntxv1.GetPortfolioResponse{Positions: 2}, verdicts(Passes, Passes, Passes)},
+		"Your rule: a new company needs a sale first. You hold 8 of 8 positions. 1 company passes the rules and 1 is turned away.":                  {full, verdicts(Passes, TurnedAway)},
+		"Your rule: a new company needs a sale first. You hold 0 of 8 positions. None passes the rules.":                                            {&ntxv1.GetPortfolioResponse{}, nil},
+		"Your rule: a new company needs a sale first. You hold 0 of 8 positions. None passes the rules, 1 lender needs data and 2 are turned away.": {&ntxv1.GetPortfolioResponse{}, verdicts(NeedsData, TurnedAway, TurnedAway)},
 	} {
 		if got := candidatesOpening(p.cands, p.res, r); got != want {
 			t.Errorf("got %q, want %q", got, want)
