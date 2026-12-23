@@ -224,7 +224,7 @@ func lenderRows() []sqlc.ListBankMetricsRow {
 // lender rule, GLBSL by price, and MFIL still needs its Q4 figures.
 func TestLendersPassOnlyWithTheirFigures(t *testing.T) {
 	held, rows, pes, rules := lenders()
-	got := candidates(rows, pes, held, rules, nil, lenderRows(), day)
+	got := candidates(rows, pes, held, rules, nil, bankQuarters(lenderRows(), nil), day)
 	// Both B; ICFC sits nearer its sector median than SANIMA does.
 	if want := []string{"ICFC", "SANIMA"}; !slices.Equal(passing(got), want) {
 		t.Fatalf("passing %v, want %v", passing(got), want)
@@ -245,7 +245,8 @@ func TestLendersPassOnlyWithTheirFigures(t *testing.T) {
 		}
 	}
 	sanima := find(got, "SANIMA")
-	if sanima.GetNplPercent() != 1.08 || sanima.GetMetricsPeriod() != "Q1 2083/84" || sanima.GetMetricsSource() == "" {
+	if sanima.GetNplPercent() != 1.08 || sanima.GetMetricsPeriod() != "Q1 2083/84" || len(sanima.GetFigures()) != 3 ||
+		sanima.GetFigures()[0].GetSourceUrl() == "" {
 		t.Errorf("SANIMA figures %v", sanima)
 	}
 }
@@ -283,7 +284,7 @@ func TestLendersWithoutFiguresNeedData(t *testing.T) {
 // quarter that has not ended does not count as the sector's newest.
 func TestCandidatesShowTheLatestQuarterAndWhoIsBehind(t *testing.T) {
 	held, rows, pes, rules := lenders()
-	got := candidates(rows, pes, held, rules, nil, lenderRows(), day)
+	got := candidates(rows, pes, held, rules, nil, bankQuarters(lenderRows(), nil), day)
 	czbil := find(got, "CZBIL")
 	if pe := czbil.GetAnnualizedPe(); pe < 83.5 || pe > 83.6 || czbil.GetAnnualizedPeriod() != "Q1 2083/84" ||
 		czbil.GetBehind() != "" {

@@ -21,6 +21,7 @@ const (
 type point struct {
 	Value          float64
 	Period, Source string
+	SourceName     string // who gave a bank figure
 	Missing        bool
 }
 
@@ -28,6 +29,7 @@ type verdict struct {
 	Verdict        string
 	Value, Prior   *float64
 	Period, Source string
+	SourceName     string
 }
 
 // metrics is the fixed list a metric gate may name. per is the row cadence the
@@ -80,7 +82,7 @@ func evaluate(direction string, threshold float64, periods int, series []point) 
 		return v
 	}
 	last := series[len(series)-1]
-	v.Period, v.Source = last.Period, last.Source
+	v.Period, v.Source, v.SourceName = last.Period, last.Source, last.SourceName
 	if !last.Missing {
 		v.Value = &last.Value
 	}

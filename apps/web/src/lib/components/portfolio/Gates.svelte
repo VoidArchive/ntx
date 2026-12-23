@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ActionForm from './ActionForm.svelte';
+	import GatePeriod from './GatePeriod.svelte';
 	import { GateDirection, GateKind, type Gate } from '#lib/gen/ntx/v1/portfolio_pb.js';
 	import { byVerdict, directions, figure, isEvent, metrics, verdictOf } from './gates.js';
 
@@ -40,11 +41,7 @@
 				</td>
 				<td class="py-1 text-xs text-muted-foreground max-sm:empty:hidden">
 					{#if !isEvent(g)}
-						{#if g.source}<a
-								href={g.source}
-								class="underline max-sm:inline-block max-sm:py-1"
-								rel="noreferrer">{g.period}</a
-							>{:else}{g.period || 'no period'}{/if}
+						<GatePeriod gate={g} />
 					{/if}
 				</td>
 				<td class="py-1 font-medium max-sm:-order-1 max-sm:empty:hidden">{verdictOf(g)}</td>

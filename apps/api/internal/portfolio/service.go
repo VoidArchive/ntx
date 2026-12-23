@@ -108,12 +108,17 @@ func (s *Service) portfolio(ctx context.Context, navs map[string]float64) (*ntxv
 			h.WeightPercent = 100 * h.GetValue() / res.TotalValue
 		}
 	}
+	profitTotal(res)
 	rules, err := s.queries.GetRules(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	res.Rules = rulesToProto(rules)
-	if err := s.judge(ctx, holdings); err != nil {
+	bank, err := s.bankQuarters(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if err := s.judge(ctx, holdings, bank); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	plants, err := s.queries.ListAllHydroPlants(ctx)
@@ -129,7 +134,7 @@ func (s *Service) portfolio(ctx context.Context, navs map[string]float64) (*ntxv
 	res.OrderSheet = sheet(month(today), rules, index, holdings)
 	res.Calendar = calendar(today, holdings)
 	res.CalendarOpening = calendarOpening(res.Calendar)
-	if res.Candidates, err = s.candidates(ctx, res, rules, plants, today); err != nil {
+	if res.Candidates, err = s.candidates(ctx, res, rules, plants, bank, today); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	res.CandidatesOpening = candidatesOpening(res.Candidates, res, rules)
@@ -181,6 +186,7 @@ func (s *Service) candidates(
 	res *ntxv1.GetPortfolioResponse,
 	rules sqlc.Rule,
 	plants []sqlc.HydroPlant,
+	bank map[int64][]bankQuarter,
 	today time.Time,
 ) ([]*ntxv1.Candidate, error) {
 	rows, err := s.queries.ListScreener(ctx, story.RatingVersion)
@@ -188,10 +194,6 @@ func (s *Service) candidates(
 		return nil, err
 	}
 	earningsRows, err := s.queries.ListEarningsRows(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	bank, err := s.queries.ListBankMetrics(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -360,6 +362,7 @@ func (s *Service) load(ctx context.Context, navs map[string]float64) ([]*ntxv1.H
 		if h.Close != nil {
 			h.Value = float64(qty) * *h.Close
 		}
+		profit(h)
 		for _, tx := range byHolding[r.ID] {
 			h.Transactions = append(h.Transactions, &ntxv1.Transaction{
 				Id: tx.ID, Day: tx.Day, Kind: kindFrom(tx.Kind), Quantity: tx.Quantity, Price: tx.Price,

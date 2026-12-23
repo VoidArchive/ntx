@@ -46,6 +46,42 @@ func (q *Queries) InsertLenderMetric(ctx context.Context, arg InsertLenderMetric
 	return err
 }
 
+const listLenderMetrics = `-- name: ListLenderMetrics :many
+SELECT id, company_id, fiscal_year, quarter, npl_percent, car_percent, published_date, source_url FROM lender_metrics ORDER BY company_id, fiscal_year, quarter
+`
+
+func (q *Queries) ListLenderMetrics(ctx context.Context) ([]LenderMetric, error) {
+	rows, err := q.db.QueryContext(ctx, listLenderMetrics)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LenderMetric
+	for rows.Next() {
+		var i LenderMetric
+		if err := rows.Scan(
+			&i.ID,
+			&i.CompanyID,
+			&i.FiscalYear,
+			&i.Quarter,
+			&i.NplPercent,
+			&i.CarPercent,
+			&i.PublishedDate,
+			&i.SourceUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSectorLenderMetrics = `-- name: ListSectorLenderMetrics :many
 SELECT m.id, m.company_id, m.fiscal_year, m.quarter, m.npl_percent, m.car_percent, m.published_date, m.source_url, c.status FROM lender_metrics m
 JOIN companies c ON c.id = m.company_id

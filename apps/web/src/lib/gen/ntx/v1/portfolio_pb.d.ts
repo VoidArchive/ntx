@@ -279,7 +279,7 @@ export declare type Candidate = Message<"ntx.v1.Candidate"> & {
   behind: string;
 
   /**
-   * A lender's figures from the owner's bank row for its latest filed quarter, with provenance.
+   * A lender's figures for metrics_period, the quarter its rules are judged on.
    *
    * @generated from field: optional double npl_percent = 20;
    */
@@ -301,9 +301,12 @@ export declare type Candidate = Message<"ntx.v1.Candidate"> & {
   metricsPeriod: string;
 
   /**
-   * @generated from field: string metrics_source = 24;
+   * Every figure known, each with its own period and source; one from an older quarter is
+   * shown but never judged.
+   *
+   * @generated from field: repeated ntx.v1.BankFigure figures = 25;
    */
-  metricsSource: string;
+  figures: BankFigure[];
 };
 
 /**
@@ -311,6 +314,69 @@ export declare type Candidate = Message<"ntx.v1.Candidate"> & {
  * Use `create(CandidateSchema)` to create a new message.
  */
 export declare const CandidateSchema: GenMessage<Candidate>;
+
+/**
+ * BankFigure is one figure of a lender for one quarter: typed by the owner, or published by
+ * Nepal Rastra Bank where the owner typed none for that quarter.
+ *
+ * @generated from message ntx.v1.BankFigure
+ */
+export declare type BankFigure = Message<"ntx.v1.BankFigure"> & {
+  /**
+   * npl_percent, car_percent, loan_growth_percent or distributable_profit.
+   *
+   * @generated from field: string metric = 1;
+   */
+  metric: string;
+
+  /**
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * @generated from field: double value = 3;
+   */
+  value: number;
+
+  /**
+   * @generated from field: string unit = 4;
+   */
+  unit: string;
+
+  /**
+   * @generated from field: string period = 5;
+   */
+  period: string;
+
+  /**
+   * @generated from field: string published_date = 6;
+   */
+  publishedDate: string;
+
+  /**
+   * "Nepal Rastra Bank" or "you typed".
+   *
+   * @generated from field: string source_name = 7;
+   */
+  sourceName: string;
+
+  /**
+   * @generated from field: string source_url = 8;
+   */
+  sourceUrl: string;
+
+  /**
+   * @generated from field: bool typed = 9;
+   */
+  typed: boolean;
+};
+
+/**
+ * Describes the message ntx.v1.BankFigure.
+ * Use `create(BankFigureSchema)` to create a new message.
+ */
+export declare const BankFigureSchema: GenMessage<BankFigure>;
 
 /**
  * GoalPoint is one month of the goal chart: the book's value and what was paid in to
@@ -558,6 +624,20 @@ export declare type Gate = Message<"ntx.v1.Gate"> & {
    * @generated from field: string unit = 16;
    */
   unit: string;
+
+  /**
+   * Who gave a bank figure: "Nepal Rastra Bank" or "you typed"; empty for the exchange's own.
+   *
+   * @generated from field: string source_name = 17;
+   */
+  sourceName: string;
+
+  /**
+   * The newest bank figure there is, when the quarter being judged has none.
+   *
+   * @generated from field: ntx.v1.BankFigure last_known = 18;
+   */
+  lastKnown?: BankFigure;
 };
 
 /**
@@ -883,6 +963,24 @@ export declare type Holding = Message<"ntx.v1.Holding"> & {
    * @generated from field: string cap_verdict = 22;
    */
   capVerdict: string;
+
+  /**
+   * Paper profit or loss on the shares held: value less quantity at wac, in rupees and as a
+   * percentage of that cost. Unset without shares, a price or a cost; profit_note says which.
+   *
+   * @generated from field: optional double profit_rs = 23;
+   */
+  profitRs?: number;
+
+  /**
+   * @generated from field: optional double profit_percent = 24;
+   */
+  profitPercent?: number;
+
+  /**
+   * @generated from field: string profit_note = 25;
+   */
+  profitNote: string;
 };
 
 /**
@@ -992,6 +1090,25 @@ export declare type GetPortfolioResponse = Message<"ntx.v1.GetPortfolioResponse"
    * @generated from field: ntx.v1.Goal goal = 13;
    */
   goal?: Goal;
+
+  /**
+   * Over the holdings that have both a price and a cost; unset when none does.
+   *
+   * @generated from field: optional double profit_rs = 14;
+   */
+  profitRs?: number;
+
+  /**
+   * @generated from field: optional double profit_percent = 15;
+   */
+  profitPercent?: number;
+
+  /**
+   * The total in one sentence, with how many holdings it leaves out (ADR 0001).
+   *
+   * @generated from field: string profit_opening = 16;
+   */
+  profitOpening: string;
 };
 
 /**

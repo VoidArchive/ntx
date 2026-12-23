@@ -95,12 +95,31 @@ message Candidate {
   string annualized_period = 18;
   // Set when the latest filing is older than the newest quarter the sector has filed (GLOSSARY: Behind).
   string behind = 19;
-  // A lender's figures from the owner's bank row for its latest filed quarter, with provenance.
+  // A lender's figures for metrics_period, the quarter its rules are judged on.
   optional double npl_percent = 20;
   optional double car_percent = 21;
   optional double distributable_profit = 22;
   string metrics_period = 23;
-  string metrics_source = 24;
+  reserved 24;
+  // Every figure known, each with its own period and source; one from an older quarter is
+  // shown but never judged.
+  repeated BankFigure figures = 25;
+}
+
+// BankFigure is one figure of a lender for one quarter: typed by the owner, or published by
+// Nepal Rastra Bank where the owner typed none for that quarter.
+message BankFigure {
+  // npl_percent, car_percent, loan_growth_percent or distributable_profit.
+  string metric = 1;
+  string label = 2;
+  double value = 3;
+  string unit = 4;
+  string period = 5;
+  string published_date = 6;
+  // "Nepal Rastra Bank" or "you typed".
+  string source_name = 7;
+  string source_url = 8;
+  bool typed = 9;
 }
 
 // GoalPoint is one month of the goal chart: the book's value and what was paid in to
@@ -181,6 +200,10 @@ message Gate {
   string source = 15;
   // How value and prior print: "%", "x" or "Rs".
   string unit = 16;
+  // Who gave a bank figure: "Nepal Rastra Bank" or "you typed"; empty for the exchange's own.
+  string source_name = 17;
+  // The newest bank figure there is, when the quarter being judged has none.
+  BankFigure last_known = 18;
 }
 
 // Cap is one portfolio rule's verdict: "holds", "watch" or "triggered", with the figures.
@@ -272,6 +295,11 @@ message Holding {
   repeated Gate gates = 21;
   // The holding against the soft and hard caps: "holds", "watch", "triggered"; empty without shares.
   string cap_verdict = 22;
+  // Paper profit or loss on the shares held: value less quantity at wac, in rupees and as a
+  // percentage of that cost. Unset without shares, a price or a cost; profit_note says which.
+  optional double profit_rs = 23;
+  optional double profit_percent = 24;
+  string profit_note = 25;
 }
 
 message GetPortfolioRequest {
@@ -301,6 +329,11 @@ message GetPortfolioResponse {
   // The owner's standing rule, then the count of each verdict.
   string candidates_opening = 12;
   Goal goal = 13;
+  // Over the holdings that have both a price and a cost; unset when none does.
+  optional double profit_rs = 14;
+  optional double profit_percent = 15;
+  // The total in one sentence, with how many holdings it leaves out (ADR 0001).
+  string profit_opening = 16;
 }
 
 message UpsertHoldingRequest {
