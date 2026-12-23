@@ -16,6 +16,8 @@
 		.map(([value, label]) => ({ value: Number(value), label }))
 		.filter((s) => s.value !== Sector.MUTUAL_FUND);
 
+	const lenders = sectors.map((s) => s.value).filter(isLender);
+
 	// Range filters, read from `<key>_min` and `<key>_max`; `value` is the row's figure in the input's unit.
 	type Range = {
 		key: string;
@@ -83,6 +85,7 @@
 	let sectorFilter = $derived(
 		new SvelteSet((params.get('sector') ?? '').split(',').filter(Boolean).map(Number))
 	);
+	let allLenders = $derived(lenders.every((v) => sectorFilter.has(v)));
 	let ratingFilter = $derived(params.get('rating') ?? '');
 	let sortCol = $derived(
 		allColumns.find((c) => c.param === params.get('sort')) ??
@@ -126,6 +129,11 @@
 		if (next.has(value)) next.delete(value);
 		if (!next.has(value) && !sectorFilter.has(value)) next.add(value);
 		setParams({ sector: [...next].join(',') });
+	}
+
+	function toggleLenders() {
+		const rest = [...sectorFilter].filter((v) => !isLender(v));
+		setParams({ sector: (allLenders ? rest : [...lenders, ...rest]).join(',') });
 	}
 
 	function sortBy(col: (typeof allColumns)[number]) {
@@ -206,7 +214,12 @@
 	let filterText = $derived(
 		[
 			picked ? pickedText(picked) : q.trim() && `matching “${q.trim()}”`,
-			[...sectorFilter].map((v) => sectorNames[v] ?? 'Others').join(' or '),
+			[
+				...(allLenders ? ['Lenders'] : []),
+				...[...sectorFilter]
+					.filter((v) => !allLenders || !isLender(v))
+					.map((v) => sectorNames[v] ?? 'Others')
+			].join(' or '),
 			ratingFilter && `rated ${ratingFilter}`,
 			...activeRanges.map(rangeText)
 		]
@@ -226,16 +239,24 @@
 		return min ? `${f.label} at least ${amount(min)}` : `${f.label} at most ${amount(max)}`;
 	}
 
-	// A phone row always has these four; the sorted or filtered figure joins when it is another one.
+	// A phone row always has these four; NPL and the sorted or filtered figure join when shown.
 	const phoneKeys: SortKey[] = ['pe', 'pb', 'roe', 'yield'];
 	const onFirstLine: SortKey[] = ['symbol', 'rating', 'close', 'changePercent'];
 	const rangeColumn: Record<string, SortKey> = { cap: 'marketCap', npl: 'nplPercent' };
 	let phoneColumns = $derived.by(() => {
-		const wanted = [sortCol.key, ...activeRanges.map((f) => rangeColumn[f.key] ?? f.key)];
+		const wanted = [
+			sortCol.key,
+			...(showNpl ? (['nplPercent'] as const) : []),
+			...activeRanges.map((f) => rangeColumn[f.key] ?? f.key)
+		];
 		return allColumns.filter(
 			(c) => phoneKeys.includes(c.key) || (wanted.includes(c.key) && !onFirstLine.includes(c.key))
 		);
 	});
+	// A figure from outside the four that sorts the list shares the name's line, which saves a line.
+	let besideName = $derived(
+		phoneColumns.find((c) => c.key === sortCol.key && !phoneKeys.includes(c.key))
+	);
 
 	function rank(rating: string): string {
 		return rating || (sortDesc ? '' : 'Z');
@@ -287,6 +308,23 @@
 <svelte:head>
 	<title>Screener · NTX</title>
 </svelte:head>
+
+{#snippet figureOf(r: ScreenerRow, col: (typeof allColumns)[number])}
+	<span><span class="text-muted-foreground">{col.label}</span> {cell(r, col.key)}</span>
+{/snippet}
+
+{#snippet chip(label: string, on: boolean, toggle: () => void, title?: string)}
+	<button
+		onclick={toggle}
+		aria-pressed={on}
+		{title}
+		class="rounded-full px-2.5 py-1 text-xs transition-colors min-[1360px]:px-1.5 {on
+			? 'bg-foreground text-background'
+			: 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground'}"
+	>
+		{label}
+	</button>
+{/snippet}
 
 <div class="mx-auto min-h-screen max-w-7xl px-4 py-6">
 	<header class="card-report">
@@ -374,18 +412,14 @@
 					? 'flex'
 					: 'hidden'}"
 			>
-				{#each sectors as sector (sector.value)}
-					<button
-						onclick={() => toggleSector(sector.value)}
-						aria-pressed={sectorFilter.has(sector.value)}
-						class="rounded-full px-2.5 py-1 text-xs transition-colors min-[1360px]:px-2 {sectorFilter.has(
-							sector.value
-						)
-							? 'bg-foreground text-background'
-							: 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground'}"
-					>
-						{sector.label}
-					</button>
+				{@render chip(
+					'Lenders',
+					allLenders,
+					toggleLenders,
+					'All four lender sectors; also shows NPL, their non-performing loans'
+				)}
+				{#each sectors as s (s.value)}
+					{@render chip(s.label, sectorFilter.has(s.value), () => toggleSector(s.value))}
 				{/each}
 			</div>
 			<div
@@ -469,13 +503,13 @@
 							<span class="w-16 text-right {tone(r.changePercent)}">{cell(r, 'changePercent')}</span
 							>
 						</span>
-						<span class="block truncate text-xs text-muted-foreground">{r.name}</span>
+						<span class="flex gap-3 text-xs">
+							<span class="min-w-0 flex-1 truncate text-muted-foreground">{r.name}</span>
+							{#if besideName}{@render figureOf(r, besideName)}{/if}
+						</span>
 						<span class="flex flex-wrap gap-x-3 text-xs">
-							{#each phoneColumns as col (col.key)}
-								<span
-									><span class="text-muted-foreground">{col.label}</span>
-									{cell(r, col.key)}</span
-								>
+							{#each phoneColumns.filter((c) => c !== besideName) as col (col.key)}
+								{@render figureOf(r, col)}
 							{/each}
 							{#if own}<span class="text-muted-foreground">{own}</span>{/if}
 						</span>
