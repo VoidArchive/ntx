@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -505,6 +506,36 @@ func (s *Service) AddTransaction(
 	return connect.NewResponse(&ntxv1.AddTransactionResponse{Transaction: &ntxv1.Transaction{
 		Id: tx.ID, Day: tx.Day, Kind: kindFrom(tx.Kind), Quantity: tx.Quantity, Price: tx.Price,
 	}}), nil
+}
+
+// DeleteTransaction refuses to take away shares a later sale needs. Removing a sale is always
+// let in: it can only raise the count.
+func (s *Service) DeleteTransaction(
+	ctx context.Context,
+	req *connect.Request[ntxv1.DeleteTransactionRequest],
+) (*connect.Response[ntxv1.DeleteTransactionResponse], error) {
+	id := req.Msg.GetId()
+	tx, err := s.queries.GetTransaction(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("this transaction is already removed"))
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if !isSale(tx) {
+		txs, err := s.queries.ListTransactionsByHolding(ctx, tx.HoldingID)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		rest := slices.DeleteFunc(txs, func(t sqlc.Transaction) bool { return t.ID == id })
+		if err := oversold(rest); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("without it %w", err))
+		}
+	}
+	if err := s.queries.DeleteTransaction(ctx, id); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&ntxv1.DeleteTransactionResponse{}), nil
 }
 
 func (s *Service) AddNote(

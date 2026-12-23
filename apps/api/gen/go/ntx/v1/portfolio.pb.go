@@ -948,13 +948,15 @@ type Goal struct {
 	ValueRs       float64                `protobuf:"fixed64,2,opt,name=value_rs,json=valueRs,proto3" json:"value_rs,omitempty"`
 	MonthlyRs     float64                `protobuf:"fixed64,3,opt,name=monthly_rs,json=monthlyRs,proto3" json:"monthly_rs,omitempty"`
 	ContributedRs float64                `protobuf:"fixed64,4,opt,name=contributed_rs,json=contributedRs,proto3" json:"contributed_rs,omitempty"`
-	ReturnPercent *float64               `protobuf:"fixed64,5,opt,name=return_percent,json=returnPercent,proto3,oneof" json:"return_percent,omitempty"`
-	Since         string                 `protobuf:"bytes,6,opt,name=since,proto3" json:"since,omitempty"`
-	FlatMonth     string                 `protobuf:"bytes,7,opt,name=flat_month,json=flatMonth,proto3" json:"flat_month,omitempty"`
-	ReturnMonth   string                 `protobuf:"bytes,8,opt,name=return_month,json=returnMonth,proto3" json:"return_month,omitempty"`
-	Opening       string                 `protobuf:"bytes,9,opt,name=opening,proto3" json:"opening,omitempty"`
-	Series        []*GoalPoint           `protobuf:"bytes,10,rep,name=series,proto3" json:"series,omitempty"`
-	Band          []*GoalPoint           `protobuf:"bytes,11,rep,name=band,proto3" json:"band,omitempty"`
+	// Unset until the money paid in has been invested for a year on average, and with it
+	// return_month and band.
+	ReturnPercent *float64     `protobuf:"fixed64,5,opt,name=return_percent,json=returnPercent,proto3,oneof" json:"return_percent,omitempty"`
+	Since         string       `protobuf:"bytes,6,opt,name=since,proto3" json:"since,omitempty"`
+	FlatMonth     string       `protobuf:"bytes,7,opt,name=flat_month,json=flatMonth,proto3" json:"flat_month,omitempty"`
+	ReturnMonth   string       `protobuf:"bytes,8,opt,name=return_month,json=returnMonth,proto3" json:"return_month,omitempty"`
+	Opening       string       `protobuf:"bytes,9,opt,name=opening,proto3" json:"opening,omitempty"`
+	Series        []*GoalPoint `protobuf:"bytes,10,rep,name=series,proto3" json:"series,omitempty"`
+	Band          []*GoalPoint `protobuf:"bytes,11,rep,name=band,proto3" json:"band,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2784,6 +2786,87 @@ func (x *UpsertGateResponse) GetGate() *Gate {
 	return nil
 }
 
+// Refused with INVALID_ARGUMENT when a later sale would be left larger than the shares held then.
+type DeleteTransactionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTransactionRequest) Reset() {
+	*x = DeleteTransactionRequest{}
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTransactionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTransactionRequest) ProtoMessage() {}
+
+func (x *DeleteTransactionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTransactionRequest.ProtoReflect.Descriptor instead.
+func (*DeleteTransactionRequest) Descriptor() ([]byte, []int) {
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *DeleteTransactionRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+type DeleteTransactionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTransactionResponse) Reset() {
+	*x = DeleteTransactionResponse{}
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTransactionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTransactionResponse) ProtoMessage() {}
+
+func (x *DeleteTransactionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTransactionResponse.ProtoReflect.Descriptor instead.
+func (*DeleteTransactionResponse) Descriptor() ([]byte, []int) {
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{26}
+}
+
 type DeleteGateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2793,7 +2876,7 @@ type DeleteGateRequest struct {
 
 func (x *DeleteGateRequest) Reset() {
 	*x = DeleteGateRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[25]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2805,7 +2888,7 @@ func (x *DeleteGateRequest) String() string {
 func (*DeleteGateRequest) ProtoMessage() {}
 
 func (x *DeleteGateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[25]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2818,7 +2901,7 @@ func (x *DeleteGateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGateRequest.ProtoReflect.Descriptor instead.
 func (*DeleteGateRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{25}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeleteGateRequest) GetId() int64 {
@@ -2836,7 +2919,7 @@ type DeleteGateResponse struct {
 
 func (x *DeleteGateResponse) Reset() {
 	*x = DeleteGateResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[26]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2848,7 +2931,7 @@ func (x *DeleteGateResponse) String() string {
 func (*DeleteGateResponse) ProtoMessage() {}
 
 func (x *DeleteGateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[26]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2861,7 +2944,7 @@ func (x *DeleteGateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGateResponse.ProtoReflect.Descriptor instead.
 func (*DeleteGateResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{26}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{28}
 }
 
 type UpdateRulesRequest struct {
@@ -2873,7 +2956,7 @@ type UpdateRulesRequest struct {
 
 func (x *UpdateRulesRequest) Reset() {
 	*x = UpdateRulesRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[27]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2885,7 +2968,7 @@ func (x *UpdateRulesRequest) String() string {
 func (*UpdateRulesRequest) ProtoMessage() {}
 
 func (x *UpdateRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[27]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2898,7 +2981,7 @@ func (x *UpdateRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRulesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRulesRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{27}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateRulesRequest) GetRules() *Rules {
@@ -2917,7 +3000,7 @@ type UpdateRulesResponse struct {
 
 func (x *UpdateRulesResponse) Reset() {
 	*x = UpdateRulesResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[28]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2929,7 +3012,7 @@ func (x *UpdateRulesResponse) String() string {
 func (*UpdateRulesResponse) ProtoMessage() {}
 
 func (x *UpdateRulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[28]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2942,7 +3025,7 @@ func (x *UpdateRulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRulesResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRulesResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{28}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UpdateRulesResponse) GetRules() *Rules {
@@ -2962,7 +3045,7 @@ type GetHoldingStoryRequest struct {
 
 func (x *GetHoldingStoryRequest) Reset() {
 	*x = GetHoldingStoryRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[29]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2974,7 +3057,7 @@ func (x *GetHoldingStoryRequest) String() string {
 func (*GetHoldingStoryRequest) ProtoMessage() {}
 
 func (x *GetHoldingStoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[29]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2987,7 +3070,7 @@ func (x *GetHoldingStoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHoldingStoryRequest.ProtoReflect.Descriptor instead.
 func (*GetHoldingStoryRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{29}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetHoldingStoryRequest) GetSymbol() string {
@@ -3018,7 +3101,7 @@ type GetHoldingStoryResponse struct {
 
 func (x *GetHoldingStoryResponse) Reset() {
 	*x = GetHoldingStoryResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[30]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3030,7 +3113,7 @@ func (x *GetHoldingStoryResponse) String() string {
 func (*GetHoldingStoryResponse) ProtoMessage() {}
 
 func (x *GetHoldingStoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[30]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3043,7 +3126,7 @@ func (x *GetHoldingStoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHoldingStoryResponse.ProtoReflect.Descriptor instead.
 func (*GetHoldingStoryResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{30}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetHoldingStoryResponse) GetHolding() *Holding {
@@ -3086,7 +3169,7 @@ type BankMetric struct {
 
 func (x *BankMetric) Reset() {
 	*x = BankMetric{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[31]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3098,7 +3181,7 @@ func (x *BankMetric) String() string {
 func (*BankMetric) ProtoMessage() {}
 
 func (x *BankMetric) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[31]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3111,7 +3194,7 @@ func (x *BankMetric) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BankMetric.ProtoReflect.Descriptor instead.
 func (*BankMetric) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{31}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *BankMetric) GetSymbol() string {
@@ -3186,7 +3269,7 @@ type UpsertBankMetricRequest struct {
 
 func (x *UpsertBankMetricRequest) Reset() {
 	*x = UpsertBankMetricRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[32]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3198,7 +3281,7 @@ func (x *UpsertBankMetricRequest) String() string {
 func (*UpsertBankMetricRequest) ProtoMessage() {}
 
 func (x *UpsertBankMetricRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[32]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3211,7 +3294,7 @@ func (x *UpsertBankMetricRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertBankMetricRequest.ProtoReflect.Descriptor instead.
 func (*UpsertBankMetricRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{32}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *UpsertBankMetricRequest) GetMetric() *BankMetric {
@@ -3230,7 +3313,7 @@ type UpsertBankMetricResponse struct {
 
 func (x *UpsertBankMetricResponse) Reset() {
 	*x = UpsertBankMetricResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[33]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3242,7 +3325,7 @@ func (x *UpsertBankMetricResponse) String() string {
 func (*UpsertBankMetricResponse) ProtoMessage() {}
 
 func (x *UpsertBankMetricResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[33]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3255,7 +3338,7 @@ func (x *UpsertBankMetricResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertBankMetricResponse.ProtoReflect.Descriptor instead.
 func (*UpsertBankMetricResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{33}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UpsertBankMetricResponse) GetMetric() *BankMetric {
@@ -3275,7 +3358,7 @@ type MarkMonthExecutedRequest struct {
 
 func (x *MarkMonthExecutedRequest) Reset() {
 	*x = MarkMonthExecutedRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[34]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3287,7 +3370,7 @@ func (x *MarkMonthExecutedRequest) String() string {
 func (*MarkMonthExecutedRequest) ProtoMessage() {}
 
 func (x *MarkMonthExecutedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[34]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3300,7 +3383,7 @@ func (x *MarkMonthExecutedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkMonthExecutedRequest.ProtoReflect.Descriptor instead.
 func (*MarkMonthExecutedRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{34}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MarkMonthExecutedRequest) GetCarries() map[string]float64 {
@@ -3318,7 +3401,7 @@ type MarkMonthExecutedResponse struct {
 
 func (x *MarkMonthExecutedResponse) Reset() {
 	*x = MarkMonthExecutedResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[35]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3330,7 +3413,7 @@ func (x *MarkMonthExecutedResponse) String() string {
 func (*MarkMonthExecutedResponse) ProtoMessage() {}
 
 func (x *MarkMonthExecutedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[35]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3343,7 +3426,7 @@ func (x *MarkMonthExecutedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkMonthExecutedResponse.ProtoReflect.Descriptor instead.
 func (*MarkMonthExecutedResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{35}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{37}
 }
 
 type ExportPersonalRequest struct {
@@ -3354,7 +3437,7 @@ type ExportPersonalRequest struct {
 
 func (x *ExportPersonalRequest) Reset() {
 	*x = ExportPersonalRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[36]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3366,7 +3449,7 @@ func (x *ExportPersonalRequest) String() string {
 func (*ExportPersonalRequest) ProtoMessage() {}
 
 func (x *ExportPersonalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[36]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3379,7 +3462,7 @@ func (x *ExportPersonalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportPersonalRequest.ProtoReflect.Descriptor instead.
 func (*ExportPersonalRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{36}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{38}
 }
 
 type ExportPersonalResponse struct {
@@ -3391,7 +3474,7 @@ type ExportPersonalResponse struct {
 
 func (x *ExportPersonalResponse) Reset() {
 	*x = ExportPersonalResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[37]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3403,7 +3486,7 @@ func (x *ExportPersonalResponse) String() string {
 func (*ExportPersonalResponse) ProtoMessage() {}
 
 func (x *ExportPersonalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[37]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3416,7 +3499,7 @@ func (x *ExportPersonalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportPersonalResponse.ProtoReflect.Descriptor instead.
 func (*ExportPersonalResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{37}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ExportPersonalResponse) GetJson() []byte {
@@ -3435,7 +3518,7 @@ type ImportPersonalRequest struct {
 
 func (x *ImportPersonalRequest) Reset() {
 	*x = ImportPersonalRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[38]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3447,7 +3530,7 @@ func (x *ImportPersonalRequest) String() string {
 func (*ImportPersonalRequest) ProtoMessage() {}
 
 func (x *ImportPersonalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[38]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3460,7 +3543,7 @@ func (x *ImportPersonalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPersonalRequest.ProtoReflect.Descriptor instead.
 func (*ImportPersonalRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{38}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ImportPersonalRequest) GetJson() []byte {
@@ -3478,7 +3561,7 @@ type ImportPersonalResponse struct {
 
 func (x *ImportPersonalResponse) Reset() {
 	*x = ImportPersonalResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[39]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3490,7 +3573,7 @@ func (x *ImportPersonalResponse) String() string {
 func (*ImportPersonalResponse) ProtoMessage() {}
 
 func (x *ImportPersonalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[39]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3503,7 +3586,7 @@ func (x *ImportPersonalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPersonalResponse.ProtoReflect.Descriptor instead.
 func (*ImportPersonalResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{39}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{41}
 }
 
 var File_ntx_v1_portfolio_proto protoreflect.FileDescriptor
@@ -3790,7 +3873,10 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\n" +
 	"checked_on\x18\t \x01(\tR\tcheckedOn\"6\n" +
 	"\x12UpsertGateResponse\x12 \n" +
-	"\x04gate\x18\x01 \x01(\v2\f.ntx.v1.GateR\x04gate\"#\n" +
+	"\x04gate\x18\x01 \x01(\v2\f.ntx.v1.GateR\x04gate\"*\n" +
+	"\x18DeleteTransactionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"\x1b\n" +
+	"\x19DeleteTransactionResponse\"#\n" +
 	"\x11DeleteGateRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"\x14\n" +
 	"\x12DeleteGateResponse\"9\n" +
@@ -3865,7 +3951,7 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x15TRANSACTION_KIND_SELL\x10\x02\x12\x1a\n" +
 	"\x16TRANSACTION_KIND_BONUS\x10\x03\x12\x1b\n" +
 	"\x17TRANSACTION_KIND_RIGHTS\x10\x04\x12\x18\n" +
-	"\x14TRANSACTION_KIND_IPO\x10\x052\xff\a\n" +
+	"\x14TRANSACTION_KIND_IPO\x10\x052\xd9\b\n" +
 	"\x10PortfolioService\x12I\n" +
 	"\fGetPortfolio\x12\x1b.ntx.v1.GetPortfolioRequest\x1a\x1c.ntx.v1.GetPortfolioResponse\x12L\n" +
 	"\rUpsertHolding\x12\x1c.ntx.v1.UpsertHoldingRequest\x1a\x1d.ntx.v1.UpsertHoldingResponse\x12L\n" +
@@ -3873,7 +3959,8 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x0eAddTransaction\x12\x1d.ntx.v1.AddTransactionRequest\x1a\x1e.ntx.v1.AddTransactionResponse\x12:\n" +
 	"\aAddNote\x12\x16.ntx.v1.AddNoteRequest\x1a\x17.ntx.v1.AddNoteResponse\x12C\n" +
 	"\n" +
-	"UpsertGate\x12\x19.ntx.v1.UpsertGateRequest\x1a\x1a.ntx.v1.UpsertGateResponse\x12C\n" +
+	"UpsertGate\x12\x19.ntx.v1.UpsertGateRequest\x1a\x1a.ntx.v1.UpsertGateResponse\x12X\n" +
+	"\x11DeleteTransaction\x12 .ntx.v1.DeleteTransactionRequest\x1a!.ntx.v1.DeleteTransactionResponse\x12C\n" +
 	"\n" +
 	"DeleteGate\x12\x19.ntx.v1.DeleteGateRequest\x1a\x1a.ntx.v1.DeleteGateResponse\x12F\n" +
 	"\vUpdateRules\x12\x1a.ntx.v1.UpdateRulesRequest\x1a\x1b.ntx.v1.UpdateRulesResponse\x12R\n" +
@@ -3896,7 +3983,7 @@ func file_ntx_v1_portfolio_proto_rawDescGZIP() []byte {
 }
 
 var file_ntx_v1_portfolio_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_ntx_v1_portfolio_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_ntx_v1_portfolio_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_ntx_v1_portfolio_proto_goTypes = []any{
 	(GateKind)(0),                     // 0: ntx.v1.GateKind
 	(GateDirection)(0),                // 1: ntx.v1.GateDirection
@@ -3927,24 +4014,26 @@ var file_ntx_v1_portfolio_proto_goTypes = []any{
 	(*AddNoteResponse)(nil),           // 26: ntx.v1.AddNoteResponse
 	(*UpsertGateRequest)(nil),         // 27: ntx.v1.UpsertGateRequest
 	(*UpsertGateResponse)(nil),        // 28: ntx.v1.UpsertGateResponse
-	(*DeleteGateRequest)(nil),         // 29: ntx.v1.DeleteGateRequest
-	(*DeleteGateResponse)(nil),        // 30: ntx.v1.DeleteGateResponse
-	(*UpdateRulesRequest)(nil),        // 31: ntx.v1.UpdateRulesRequest
-	(*UpdateRulesResponse)(nil),       // 32: ntx.v1.UpdateRulesResponse
-	(*GetHoldingStoryRequest)(nil),    // 33: ntx.v1.GetHoldingStoryRequest
-	(*GetHoldingStoryResponse)(nil),   // 34: ntx.v1.GetHoldingStoryResponse
-	(*BankMetric)(nil),                // 35: ntx.v1.BankMetric
-	(*UpsertBankMetricRequest)(nil),   // 36: ntx.v1.UpsertBankMetricRequest
-	(*UpsertBankMetricResponse)(nil),  // 37: ntx.v1.UpsertBankMetricResponse
-	(*MarkMonthExecutedRequest)(nil),  // 38: ntx.v1.MarkMonthExecutedRequest
-	(*MarkMonthExecutedResponse)(nil), // 39: ntx.v1.MarkMonthExecutedResponse
-	(*ExportPersonalRequest)(nil),     // 40: ntx.v1.ExportPersonalRequest
-	(*ExportPersonalResponse)(nil),    // 41: ntx.v1.ExportPersonalResponse
-	(*ImportPersonalRequest)(nil),     // 42: ntx.v1.ImportPersonalRequest
-	(*ImportPersonalResponse)(nil),    // 43: ntx.v1.ImportPersonalResponse
-	nil,                               // 44: ntx.v1.GetPortfolioRequest.FundNavsEntry
-	nil,                               // 45: ntx.v1.GetHoldingStoryRequest.FundNavsEntry
-	nil,                               // 46: ntx.v1.MarkMonthExecutedRequest.CarriesEntry
+	(*DeleteTransactionRequest)(nil),  // 29: ntx.v1.DeleteTransactionRequest
+	(*DeleteTransactionResponse)(nil), // 30: ntx.v1.DeleteTransactionResponse
+	(*DeleteGateRequest)(nil),         // 31: ntx.v1.DeleteGateRequest
+	(*DeleteGateResponse)(nil),        // 32: ntx.v1.DeleteGateResponse
+	(*UpdateRulesRequest)(nil),        // 33: ntx.v1.UpdateRulesRequest
+	(*UpdateRulesResponse)(nil),       // 34: ntx.v1.UpdateRulesResponse
+	(*GetHoldingStoryRequest)(nil),    // 35: ntx.v1.GetHoldingStoryRequest
+	(*GetHoldingStoryResponse)(nil),   // 36: ntx.v1.GetHoldingStoryResponse
+	(*BankMetric)(nil),                // 37: ntx.v1.BankMetric
+	(*UpsertBankMetricRequest)(nil),   // 38: ntx.v1.UpsertBankMetricRequest
+	(*UpsertBankMetricResponse)(nil),  // 39: ntx.v1.UpsertBankMetricResponse
+	(*MarkMonthExecutedRequest)(nil),  // 40: ntx.v1.MarkMonthExecutedRequest
+	(*MarkMonthExecutedResponse)(nil), // 41: ntx.v1.MarkMonthExecutedResponse
+	(*ExportPersonalRequest)(nil),     // 42: ntx.v1.ExportPersonalRequest
+	(*ExportPersonalResponse)(nil),    // 43: ntx.v1.ExportPersonalResponse
+	(*ImportPersonalRequest)(nil),     // 44: ntx.v1.ImportPersonalRequest
+	(*ImportPersonalResponse)(nil),    // 45: ntx.v1.ImportPersonalResponse
+	nil,                               // 46: ntx.v1.GetPortfolioRequest.FundNavsEntry
+	nil,                               // 47: ntx.v1.GetHoldingStoryRequest.FundNavsEntry
+	nil,                               // 48: ntx.v1.MarkMonthExecutedRequest.CarriesEntry
 }
 var file_ntx_v1_portfolio_proto_depIdxs = []int32{
 	2,  // 0: ntx.v1.OrderLine.status:type_name -> ntx.v1.HoldingStatus
@@ -3961,7 +4050,7 @@ var file_ntx_v1_portfolio_proto_depIdxs = []int32{
 	14, // 11: ntx.v1.Holding.transactions:type_name -> ntx.v1.Transaction
 	15, // 12: ntx.v1.Holding.notes:type_name -> ntx.v1.Note
 	11, // 13: ntx.v1.Holding.gates:type_name -> ntx.v1.Gate
-	44, // 14: ntx.v1.GetPortfolioRequest.fund_navs:type_name -> ntx.v1.GetPortfolioRequest.FundNavsEntry
+	46, // 14: ntx.v1.GetPortfolioRequest.fund_navs:type_name -> ntx.v1.GetPortfolioRequest.FundNavsEntry
 	16, // 15: ntx.v1.GetPortfolioResponse.holdings:type_name -> ntx.v1.Holding
 	12, // 16: ntx.v1.GetPortfolioResponse.caps:type_name -> ntx.v1.Cap
 	13, // 17: ntx.v1.GetPortfolioResponse.rules:type_name -> ntx.v1.Rules
@@ -3979,40 +4068,42 @@ var file_ntx_v1_portfolio_proto_depIdxs = []int32{
 	11, // 29: ntx.v1.UpsertGateResponse.gate:type_name -> ntx.v1.Gate
 	13, // 30: ntx.v1.UpdateRulesRequest.rules:type_name -> ntx.v1.Rules
 	13, // 31: ntx.v1.UpdateRulesResponse.rules:type_name -> ntx.v1.Rules
-	45, // 32: ntx.v1.GetHoldingStoryRequest.fund_navs:type_name -> ntx.v1.GetHoldingStoryRequest.FundNavsEntry
+	47, // 32: ntx.v1.GetHoldingStoryRequest.fund_navs:type_name -> ntx.v1.GetHoldingStoryRequest.FundNavsEntry
 	16, // 33: ntx.v1.GetHoldingStoryResponse.holding:type_name -> ntx.v1.Holding
 	7,  // 34: ntx.v1.GetHoldingStoryResponse.bank_figures:type_name -> ntx.v1.BankFigure
-	35, // 35: ntx.v1.UpsertBankMetricRequest.metric:type_name -> ntx.v1.BankMetric
-	35, // 36: ntx.v1.UpsertBankMetricResponse.metric:type_name -> ntx.v1.BankMetric
-	46, // 37: ntx.v1.MarkMonthExecutedRequest.carries:type_name -> ntx.v1.MarkMonthExecutedRequest.CarriesEntry
+	37, // 35: ntx.v1.UpsertBankMetricRequest.metric:type_name -> ntx.v1.BankMetric
+	37, // 36: ntx.v1.UpsertBankMetricResponse.metric:type_name -> ntx.v1.BankMetric
+	48, // 37: ntx.v1.MarkMonthExecutedRequest.carries:type_name -> ntx.v1.MarkMonthExecutedRequest.CarriesEntry
 	17, // 38: ntx.v1.PortfolioService.GetPortfolio:input_type -> ntx.v1.GetPortfolioRequest
 	19, // 39: ntx.v1.PortfolioService.UpsertHolding:input_type -> ntx.v1.UpsertHoldingRequest
 	21, // 40: ntx.v1.PortfolioService.DeleteHolding:input_type -> ntx.v1.DeleteHoldingRequest
 	23, // 41: ntx.v1.PortfolioService.AddTransaction:input_type -> ntx.v1.AddTransactionRequest
 	25, // 42: ntx.v1.PortfolioService.AddNote:input_type -> ntx.v1.AddNoteRequest
 	27, // 43: ntx.v1.PortfolioService.UpsertGate:input_type -> ntx.v1.UpsertGateRequest
-	29, // 44: ntx.v1.PortfolioService.DeleteGate:input_type -> ntx.v1.DeleteGateRequest
-	31, // 45: ntx.v1.PortfolioService.UpdateRules:input_type -> ntx.v1.UpdateRulesRequest
-	33, // 46: ntx.v1.PortfolioService.GetHoldingStory:input_type -> ntx.v1.GetHoldingStoryRequest
-	38, // 47: ntx.v1.PortfolioService.MarkMonthExecuted:input_type -> ntx.v1.MarkMonthExecutedRequest
-	36, // 48: ntx.v1.PortfolioService.UpsertBankMetric:input_type -> ntx.v1.UpsertBankMetricRequest
-	40, // 49: ntx.v1.PortfolioService.ExportPersonal:input_type -> ntx.v1.ExportPersonalRequest
-	42, // 50: ntx.v1.PortfolioService.ImportPersonal:input_type -> ntx.v1.ImportPersonalRequest
-	18, // 51: ntx.v1.PortfolioService.GetPortfolio:output_type -> ntx.v1.GetPortfolioResponse
-	20, // 52: ntx.v1.PortfolioService.UpsertHolding:output_type -> ntx.v1.UpsertHoldingResponse
-	22, // 53: ntx.v1.PortfolioService.DeleteHolding:output_type -> ntx.v1.DeleteHoldingResponse
-	24, // 54: ntx.v1.PortfolioService.AddTransaction:output_type -> ntx.v1.AddTransactionResponse
-	26, // 55: ntx.v1.PortfolioService.AddNote:output_type -> ntx.v1.AddNoteResponse
-	28, // 56: ntx.v1.PortfolioService.UpsertGate:output_type -> ntx.v1.UpsertGateResponse
-	30, // 57: ntx.v1.PortfolioService.DeleteGate:output_type -> ntx.v1.DeleteGateResponse
-	32, // 58: ntx.v1.PortfolioService.UpdateRules:output_type -> ntx.v1.UpdateRulesResponse
-	34, // 59: ntx.v1.PortfolioService.GetHoldingStory:output_type -> ntx.v1.GetHoldingStoryResponse
-	39, // 60: ntx.v1.PortfolioService.MarkMonthExecuted:output_type -> ntx.v1.MarkMonthExecutedResponse
-	37, // 61: ntx.v1.PortfolioService.UpsertBankMetric:output_type -> ntx.v1.UpsertBankMetricResponse
-	41, // 62: ntx.v1.PortfolioService.ExportPersonal:output_type -> ntx.v1.ExportPersonalResponse
-	43, // 63: ntx.v1.PortfolioService.ImportPersonal:output_type -> ntx.v1.ImportPersonalResponse
-	51, // [51:64] is the sub-list for method output_type
-	38, // [38:51] is the sub-list for method input_type
+	29, // 44: ntx.v1.PortfolioService.DeleteTransaction:input_type -> ntx.v1.DeleteTransactionRequest
+	31, // 45: ntx.v1.PortfolioService.DeleteGate:input_type -> ntx.v1.DeleteGateRequest
+	33, // 46: ntx.v1.PortfolioService.UpdateRules:input_type -> ntx.v1.UpdateRulesRequest
+	35, // 47: ntx.v1.PortfolioService.GetHoldingStory:input_type -> ntx.v1.GetHoldingStoryRequest
+	40, // 48: ntx.v1.PortfolioService.MarkMonthExecuted:input_type -> ntx.v1.MarkMonthExecutedRequest
+	38, // 49: ntx.v1.PortfolioService.UpsertBankMetric:input_type -> ntx.v1.UpsertBankMetricRequest
+	42, // 50: ntx.v1.PortfolioService.ExportPersonal:input_type -> ntx.v1.ExportPersonalRequest
+	44, // 51: ntx.v1.PortfolioService.ImportPersonal:input_type -> ntx.v1.ImportPersonalRequest
+	18, // 52: ntx.v1.PortfolioService.GetPortfolio:output_type -> ntx.v1.GetPortfolioResponse
+	20, // 53: ntx.v1.PortfolioService.UpsertHolding:output_type -> ntx.v1.UpsertHoldingResponse
+	22, // 54: ntx.v1.PortfolioService.DeleteHolding:output_type -> ntx.v1.DeleteHoldingResponse
+	24, // 55: ntx.v1.PortfolioService.AddTransaction:output_type -> ntx.v1.AddTransactionResponse
+	26, // 56: ntx.v1.PortfolioService.AddNote:output_type -> ntx.v1.AddNoteResponse
+	28, // 57: ntx.v1.PortfolioService.UpsertGate:output_type -> ntx.v1.UpsertGateResponse
+	30, // 58: ntx.v1.PortfolioService.DeleteTransaction:output_type -> ntx.v1.DeleteTransactionResponse
+	32, // 59: ntx.v1.PortfolioService.DeleteGate:output_type -> ntx.v1.DeleteGateResponse
+	34, // 60: ntx.v1.PortfolioService.UpdateRules:output_type -> ntx.v1.UpdateRulesResponse
+	36, // 61: ntx.v1.PortfolioService.GetHoldingStory:output_type -> ntx.v1.GetHoldingStoryResponse
+	41, // 62: ntx.v1.PortfolioService.MarkMonthExecuted:output_type -> ntx.v1.MarkMonthExecutedResponse
+	39, // 63: ntx.v1.PortfolioService.UpsertBankMetric:output_type -> ntx.v1.UpsertBankMetricResponse
+	43, // 64: ntx.v1.PortfolioService.ExportPersonal:output_type -> ntx.v1.ExportPersonalResponse
+	45, // 65: ntx.v1.PortfolioService.ImportPersonal:output_type -> ntx.v1.ImportPersonalResponse
+	52, // [52:66] is the sub-list for method output_type
+	38, // [38:52] is the sub-list for method input_type
 	38, // [38:38] is the sub-list for extension type_name
 	38, // [38:38] is the sub-list for extension extendee
 	0,  // [0:38] is the sub-list for field type_name
@@ -4031,14 +4122,14 @@ func file_ntx_v1_portfolio_proto_init() {
 	file_ntx_v1_portfolio_proto_msgTypes[12].OneofWrappers = []any{}
 	file_ntx_v1_portfolio_proto_msgTypes[14].OneofWrappers = []any{}
 	file_ntx_v1_portfolio_proto_msgTypes[15].OneofWrappers = []any{}
-	file_ntx_v1_portfolio_proto_msgTypes[31].OneofWrappers = []any{}
+	file_ntx_v1_portfolio_proto_msgTypes[33].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ntx_v1_portfolio_proto_rawDesc), len(file_ntx_v1_portfolio_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   43,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

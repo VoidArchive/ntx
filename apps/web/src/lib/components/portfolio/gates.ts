@@ -21,7 +21,9 @@ export const byVerdict = (a: { verdict: string }, b: { verdict: string }) =>
 	(RANK[a.verdict] ?? 4) - (RANK[b.verdict] ?? 4);
 
 // An event gate has no verdict; a metric gate without one was not run (its switch is off).
-export const verdictOf = (g: Gate) => VERDICT[g.verdict] ?? (isEvent(g) ? '' : 'Not run');
+// A gate is a warning, so one that has not fired is not said to hold.
+export const verdictOf = (g: Gate) =>
+	g.verdict === 'holds' ? 'Not triggered' : (VERDICT[g.verdict] ?? (isEvent(g) ? '' : 'Not run'));
 
 export const isEvent = (g: Gate) => g.kind === GateKind.EVENT;
 

@@ -16,9 +16,12 @@ import (
 // lot is NEPSE's minimum purchase; below it an order is an odd lot that rarely fills.
 const lot = 10
 
-// minCloses is the fewest closes that can place the index in a year: a lone close
-// sits at both ends of its own range.
-const minCloses = 4
+// The index has a year to be placed in only when its closes span one, a holiday week short of
+// the 52-week window, and few trading days are missing (NEPSE has about 230 a year).
+const (
+	yearSpan  = 350 * 24 * time.Hour
+	minCloses = 200
+)
 
 // filingGrace is the days after a quarter end a company has to publish its results.
 const filingGrace = 30
@@ -39,10 +42,12 @@ func sheet(month string, r sqlc.Rule, index []sqlc.ListIndexClosesRow, holdings 
 		}
 		slices.Sort(values)
 		s.RangeLow, s.RangeHigh, s.RangeMedian = values[0], values[len(values)-1], median(values)
-		band, s.Multiplier = place(latest.IndexClose, values, s.RangeMedian, r)
+		if fullYear(index) {
+			band, s.Multiplier = place(latest.IndexClose, values, s.RangeMedian, r)
+		}
 	}
 	s.BudgetRs = r.MonthlyBudgetRs * s.Multiplier
-	s.Opening = sheetOpening(s, r, band, len(index))
+	s.Opening = sheetOpening(s, r, band, index)
 	for _, h := range holdings {
 		if l := line(h, s.BudgetRs); l != nil {
 			s.Lines = append(s.Lines, l)
@@ -51,12 +56,19 @@ func sheet(month string, r sqlc.Rule, index []sqlc.ListIndexClosesRow, holdings 
 	return s
 }
 
-// place reads the latest close against the year's quartiles: the bottom quarter and
-// below the median scale the budget up; too few closes leave it alone.
-func place(latest float64, sorted []float64, med float64, r sqlc.Rule) (string, float64) {
-	if len(sorted) < minCloses {
-		return "", 1
+// fullYear reports whether the closes, oldest first, cover about a year by span and by count.
+func fullYear(index []sqlc.ListIndexClosesRow) bool {
+	first, err := time.Parse(time.DateOnly, index[0].BusinessDate)
+	if err != nil {
+		return false
 	}
+	last, err := time.Parse(time.DateOnly, index[len(index)-1].BusinessDate)
+	return err == nil && len(index) >= minCloses && last.Sub(first) >= yearSpan
+}
+
+// place reads the latest close against the year's quartiles: the bottom quarter and
+// below the median scale the budget up.
+func place(latest float64, sorted []float64, med float64, r sqlc.Rule) (string, float64) {
 	switch {
 	case latest <= sorted[len(sorted)/4]:
 		return "in the bottom quarter", r.MultiplierBottomQuarter
@@ -113,18 +125,16 @@ func line(h *ntxv1.Holding, budget float64) *ntxv1.OrderLine {
 }
 
 // sheetOpening states the budget, the index, its range and the multiplier (ADR 0002).
-func sheetOpening(s *ntxv1.OrderSheet, r sqlc.Rule, band string, closes int) string {
-	head := fmt.Sprintf("Your budget for %s is Rs %s", s.GetMonth(), rupees(s.GetBudgetRs()))
-	if s.IndexClose == nil {
-		return head + ". No index close is recorded, so the budget is unchanged."
-	}
+func sheetOpening(s *ntxv1.OrderSheet, r sqlc.Rule, band string, index []sqlc.ListIndexClosesRow) string {
+	budget := rupees(s.GetBudgetRs())
 	if band == "" {
-		return fmt.Sprintf(
-			"%s. The last 52 weeks have only %s, so the budget is unchanged.",
-			head,
-			plural(closes, "index close"),
-		)
+		have := "no index closes yet"
+		if len(index) > 0 {
+			have = plural(len(index), "index close") + ", since " + index[0].BusinessDate
+		}
+		return fmt.Sprintf("NTX has %s. The budget stays at Rs %s until it has a full year.", have, budget)
 	}
+	head := fmt.Sprintf("Your budget for %s is Rs %s", s.GetMonth(), budget)
 	if s.Multiplier != 1 {
 		head += fmt.Sprintf(", %gx the usual Rs %s", s.Multiplier, rupees(r.MonthlyBudgetRs))
 	}

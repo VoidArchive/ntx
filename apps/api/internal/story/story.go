@@ -609,7 +609,7 @@ func valuation(cur filing, q *Quote, strips []Strip) []Claim {
 			out,
 			claim(
 				fmt.Sprintf(
-					"PE is %.2fx at Rs %.2f, against a sector median of %.2fx (%d profitable).",
+					"PE is %.2fx at Rs %.2f, against a sector median of %.2fx (%d with a PE).",
 					*pe.Value,
 					q.Close,
 					pe.Sector.Median,

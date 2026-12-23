@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ActionForm from './ActionForm.svelte';
+	import ConfirmRemove from './ConfirmRemove.svelte';
 	import GatePeriod from './GatePeriod.svelte';
 	import { GateDirection, GateKind, type Gate } from '#lib/gen/ntx/v1/portfolio_pb.js';
 	import { byVerdict, directions, figure, isEvent, metrics, verdictOf } from './gates.js';
@@ -62,14 +63,7 @@
 							>
 						</ActionForm>
 					{/if}
-					<ActionForm action="?/deleteGate" class="inline">
-						<input type="hidden" name="id" value={g.id} />
-						<button
-							type="submit"
-							class="text-xs text-muted-foreground underline underline-offset-2 max-sm:py-1"
-							>Remove</button
-						>
-					</ActionForm>
+					<ConfirmRemove action="?/deleteGate" id={g.id} what={`the ${symbol} gate “${g.label}”`} />
 				</td>
 			</tr>
 		{:else}

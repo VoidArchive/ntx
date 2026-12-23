@@ -29,7 +29,7 @@ func TestGetCompanyStory(t *testing.T) {
 	if got := m.GetClaims()[0].GetText(); got != "Net profit for Q1 2083/84 was Rs 255.51 crore." {
 		t.Errorf("first claim = %q", got)
 	}
-	if got := m.GetClaims()[4].GetText(); got != "PE is 17.16x at Rs 552.00, against a sector median of 17.16x (1 profitable)." {
+	if got := m.GetClaims()[4].GetText(); got != "PE is 17.16x at Rs 552.00, against a sector median of 17.16x (1 with a PE)." {
 		t.Errorf("pe claim = %q", got)
 	}
 	pb := m.GetStrips()[1]

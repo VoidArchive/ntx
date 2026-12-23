@@ -99,7 +99,7 @@ func TestQuarterOnlyFiler(t *testing.T) {
 		"Down 15.9% on Q1 2082/83.",
 		// 274 is the quarter's own EPS, so it is not called annualized.
 		"EPS was Rs 273.98 for the quarter and Rs 1660.96 over the last four quarters.",
-		"PE is 28.00x at Rs 46500.00, against a sector median of 25.00x (2 profitable).",
+		"PE is 28.00x at Rs 46500.00, against a sector median of 25.00x (2 with a PE).",
 	} {
 		if !slices.Contains(texts(s), want) {
 			t.Errorf("want %q in %q", want, texts(s))

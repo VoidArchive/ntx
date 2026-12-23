@@ -1,9 +1,10 @@
 import { PlantState } from '#lib/gen/ntx/v1/hydro_pb.js';
 
 // Quiet grey-blue: on most days every mark on the map has this colour, so it must not alarm.
-const CALM = 'light-dark(oklch(0.52 0.05 245), oklch(0.66 0.05 240))';
-// The page's amber is too pale for a small mark on a light card.
-const AMBER = 'light-dark(oklch(0.6 0.13 70), var(--color-caution))';
+const CALM = 'light-dark(oklch(0.49 0.05 245), oklch(0.66 0.05 240))';
+// The page's amber and red are too pale for a small mark on a light chip (4.5:1).
+const AMBER = 'light-dark(oklch(0.49 0.11 70), var(--color-caution))';
+const RED = 'light-dark(oklch(0.5 0.18 25), var(--color-negative))';
 
 // A state is carried by a glyph and a label as well as a colour, in rows and in the legend.
 export const STATE: Record<
@@ -32,7 +33,7 @@ export const STATE: Record<
 		key: 'high_discharge',
 		label: 'high discharge',
 		glyph: '▲',
-		color: 'var(--color-negative)'
+		color: RED
 	}
 };
 

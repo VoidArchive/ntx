@@ -41,7 +41,7 @@ func TestNabilStory(t *testing.T) {
 		"Up 45.4% on Q1 2082/83.",
 		"Best Q1 in five years.",
 		"EPS was Rs 9.44 for the quarter, Rs 33.89 annualized and Rs 32.17 over the last four quarters.",
-		"PE is 17.16x at Rs 552.00, against a sector median of 18.52x (19 profitable).",
+		"PE is 17.16x at Rs 552.00, against a sector median of 18.52x (19 with a PE).",
 		// 19.705 in binary floating point sits just below the half.
 		"Its three-year median PE is 18.18x.",
 		"PB is 2.36x, against a sector median of 1.56x.",

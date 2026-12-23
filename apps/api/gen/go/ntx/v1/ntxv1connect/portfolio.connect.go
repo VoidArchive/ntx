@@ -51,6 +51,9 @@ const (
 	// PortfolioServiceUpsertGateProcedure is the fully-qualified name of the PortfolioService's
 	// UpsertGate RPC.
 	PortfolioServiceUpsertGateProcedure = "/ntx.v1.PortfolioService/UpsertGate"
+	// PortfolioServiceDeleteTransactionProcedure is the fully-qualified name of the PortfolioService's
+	// DeleteTransaction RPC.
+	PortfolioServiceDeleteTransactionProcedure = "/ntx.v1.PortfolioService/DeleteTransaction"
 	// PortfolioServiceDeleteGateProcedure is the fully-qualified name of the PortfolioService's
 	// DeleteGate RPC.
 	PortfolioServiceDeleteGateProcedure = "/ntx.v1.PortfolioService/DeleteGate"
@@ -82,6 +85,7 @@ type PortfolioServiceClient interface {
 	AddTransaction(context.Context, *connect.Request[v1.AddTransactionRequest]) (*connect.Response[v1.AddTransactionResponse], error)
 	AddNote(context.Context, *connect.Request[v1.AddNoteRequest]) (*connect.Response[v1.AddNoteResponse], error)
 	UpsertGate(context.Context, *connect.Request[v1.UpsertGateRequest]) (*connect.Response[v1.UpsertGateResponse], error)
+	DeleteTransaction(context.Context, *connect.Request[v1.DeleteTransactionRequest]) (*connect.Response[v1.DeleteTransactionResponse], error)
 	DeleteGate(context.Context, *connect.Request[v1.DeleteGateRequest]) (*connect.Response[v1.DeleteGateResponse], error)
 	UpdateRules(context.Context, *connect.Request[v1.UpdateRulesRequest]) (*connect.Response[v1.UpdateRulesResponse], error)
 	// GetHoldingStory is the "Your thesis" section of a held company's page.
@@ -144,6 +148,12 @@ func NewPortfolioServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(portfolioServiceMethods.ByName("UpsertGate")),
 			connect.WithClientOptions(opts...),
 		),
+		deleteTransaction: connect.NewClient[v1.DeleteTransactionRequest, v1.DeleteTransactionResponse](
+			httpClient,
+			baseURL+PortfolioServiceDeleteTransactionProcedure,
+			connect.WithSchema(portfolioServiceMethods.ByName("DeleteTransaction")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteGate: connect.NewClient[v1.DeleteGateRequest, v1.DeleteGateResponse](
 			httpClient,
 			baseURL+PortfolioServiceDeleteGateProcedure,
@@ -197,6 +207,7 @@ type portfolioServiceClient struct {
 	addTransaction    *connect.Client[v1.AddTransactionRequest, v1.AddTransactionResponse]
 	addNote           *connect.Client[v1.AddNoteRequest, v1.AddNoteResponse]
 	upsertGate        *connect.Client[v1.UpsertGateRequest, v1.UpsertGateResponse]
+	deleteTransaction *connect.Client[v1.DeleteTransactionRequest, v1.DeleteTransactionResponse]
 	deleteGate        *connect.Client[v1.DeleteGateRequest, v1.DeleteGateResponse]
 	updateRules       *connect.Client[v1.UpdateRulesRequest, v1.UpdateRulesResponse]
 	getHoldingStory   *connect.Client[v1.GetHoldingStoryRequest, v1.GetHoldingStoryResponse]
@@ -234,6 +245,11 @@ func (c *portfolioServiceClient) AddNote(ctx context.Context, req *connect.Reque
 // UpsertGate calls ntx.v1.PortfolioService.UpsertGate.
 func (c *portfolioServiceClient) UpsertGate(ctx context.Context, req *connect.Request[v1.UpsertGateRequest]) (*connect.Response[v1.UpsertGateResponse], error) {
 	return c.upsertGate.CallUnary(ctx, req)
+}
+
+// DeleteTransaction calls ntx.v1.PortfolioService.DeleteTransaction.
+func (c *portfolioServiceClient) DeleteTransaction(ctx context.Context, req *connect.Request[v1.DeleteTransactionRequest]) (*connect.Response[v1.DeleteTransactionResponse], error) {
+	return c.deleteTransaction.CallUnary(ctx, req)
 }
 
 // DeleteGate calls ntx.v1.PortfolioService.DeleteGate.
@@ -279,6 +295,7 @@ type PortfolioServiceHandler interface {
 	AddTransaction(context.Context, *connect.Request[v1.AddTransactionRequest]) (*connect.Response[v1.AddTransactionResponse], error)
 	AddNote(context.Context, *connect.Request[v1.AddNoteRequest]) (*connect.Response[v1.AddNoteResponse], error)
 	UpsertGate(context.Context, *connect.Request[v1.UpsertGateRequest]) (*connect.Response[v1.UpsertGateResponse], error)
+	DeleteTransaction(context.Context, *connect.Request[v1.DeleteTransactionRequest]) (*connect.Response[v1.DeleteTransactionResponse], error)
 	DeleteGate(context.Context, *connect.Request[v1.DeleteGateRequest]) (*connect.Response[v1.DeleteGateResponse], error)
 	UpdateRules(context.Context, *connect.Request[v1.UpdateRulesRequest]) (*connect.Response[v1.UpdateRulesResponse], error)
 	// GetHoldingStory is the "Your thesis" section of a held company's page.
@@ -337,6 +354,12 @@ func NewPortfolioServiceHandler(svc PortfolioServiceHandler, opts ...connect.Han
 		connect.WithSchema(portfolioServiceMethods.ByName("UpsertGate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	portfolioServiceDeleteTransactionHandler := connect.NewUnaryHandler(
+		PortfolioServiceDeleteTransactionProcedure,
+		svc.DeleteTransaction,
+		connect.WithSchema(portfolioServiceMethods.ByName("DeleteTransaction")),
+		connect.WithHandlerOptions(opts...),
+	)
 	portfolioServiceDeleteGateHandler := connect.NewUnaryHandler(
 		PortfolioServiceDeleteGateProcedure,
 		svc.DeleteGate,
@@ -393,6 +416,8 @@ func NewPortfolioServiceHandler(svc PortfolioServiceHandler, opts ...connect.Han
 			portfolioServiceAddNoteHandler.ServeHTTP(w, r)
 		case PortfolioServiceUpsertGateProcedure:
 			portfolioServiceUpsertGateHandler.ServeHTTP(w, r)
+		case PortfolioServiceDeleteTransactionProcedure:
+			portfolioServiceDeleteTransactionHandler.ServeHTTP(w, r)
 		case PortfolioServiceDeleteGateProcedure:
 			portfolioServiceDeleteGateHandler.ServeHTTP(w, r)
 		case PortfolioServiceUpdateRulesProcedure:
@@ -438,6 +463,10 @@ func (UnimplementedPortfolioServiceHandler) AddNote(context.Context, *connect.Re
 
 func (UnimplementedPortfolioServiceHandler) UpsertGate(context.Context, *connect.Request[v1.UpsertGateRequest]) (*connect.Response[v1.UpsertGateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ntx.v1.PortfolioService.UpsertGate is not implemented"))
+}
+
+func (UnimplementedPortfolioServiceHandler) DeleteTransaction(context.Context, *connect.Request[v1.DeleteTransactionRequest]) (*connect.Response[v1.DeleteTransactionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ntx.v1.PortfolioService.DeleteTransaction is not implemented"))
 }
 
 func (UnimplementedPortfolioServiceHandler) DeleteGate(context.Context, *connect.Request[v1.DeleteGateRequest]) (*connect.Response[v1.DeleteGateResponse], error) {

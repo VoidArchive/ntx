@@ -21,6 +21,7 @@ type Querier interface {
 	DeleteGate(ctx context.Context, id int64) error
 	DeleteHolding(ctx context.Context, symbol string) error
 	DeleteLenderMetrics(ctx context.Context) error
+	DeleteTransaction(ctx context.Context, id int64) error
 	// The owner's personal tables as one file (issue #62). Rows are exported and
 	// imported with their ids so holding_id references survive; bank rows travel by
 	// symbol, since company ids are the exchange's.
@@ -44,6 +45,7 @@ type Querier interface {
 	// Stored profit is year-to-date (quarter-only for a few companies), so a quarter's figure is comparable with the same quarter's a year earlier.
 	GetSectorProfitYoY(ctx context.Context, sector string) (GetSectorProfitYoYRow, error)
 	GetSectorStats(ctx context.Context, sector string) (GetSectorStatsRow, error)
+	GetTransaction(ctx context.Context, id int64) (Transaction, error)
 	ImportBankMetric(ctx context.Context, arg ImportBankMetricParams) error
 	ImportGate(ctx context.Context, arg ImportGateParams) error
 	ImportHolding(ctx context.Context, arg ImportHoldingParams) error

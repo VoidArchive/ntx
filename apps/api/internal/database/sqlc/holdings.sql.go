@@ -20,6 +20,15 @@ func (q *Queries) DeleteHolding(ctx context.Context, symbol string) error {
 	return err
 }
 
+const deleteTransaction = `-- name: DeleteTransaction :exec
+DELETE FROM transactions WHERE id = ?
+`
+
+func (q *Queries) DeleteTransaction(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteTransaction, id)
+	return err
+}
+
 const getHolding = `-- name: GetHolding :one
 SELECT id, symbol, status, target_shares, allocation_percent, carry_rs, drawdown_gate, thesis, frozen_reason, review_date, created_at FROM holdings WHERE symbol = ?
 `
@@ -39,6 +48,24 @@ func (q *Queries) GetHolding(ctx context.Context, symbol string) (Holding, error
 		&i.FrozenReason,
 		&i.ReviewDate,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getTransaction = `-- name: GetTransaction :one
+SELECT id, holding_id, day, kind, quantity, price FROM transactions WHERE id = ?
+`
+
+func (q *Queries) GetTransaction(ctx context.Context, id int64) (Transaction, error) {
+	row := q.db.QueryRowContext(ctx, getTransaction, id)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.HoldingID,
+		&i.Day,
+		&i.Kind,
+		&i.Quantity,
+		&i.Price,
 	)
 	return i, err
 }

@@ -14,6 +14,7 @@ service PortfolioService {
   rpc AddTransaction(AddTransactionRequest) returns (AddTransactionResponse);
   rpc AddNote(AddNoteRequest) returns (AddNoteResponse);
   rpc UpsertGate(UpsertGateRequest) returns (UpsertGateResponse);
+  rpc DeleteTransaction(DeleteTransactionRequest) returns (DeleteTransactionResponse);
   rpc DeleteGate(DeleteGateRequest) returns (DeleteGateResponse);
   rpc UpdateRules(UpdateRulesRequest) returns (UpdateRulesResponse);
   // GetHoldingStory is the "Your thesis" section of a held company's page.
@@ -142,6 +143,8 @@ message Goal {
   double value_rs = 2;
   double monthly_rs = 3;
   double contributed_rs = 4;
+  // Unset until the money paid in has been invested for a year on average, and with it
+  // return_month and band.
   optional double return_percent = 5;
   string since = 6;
   string flat_month = 7;
@@ -393,6 +396,11 @@ message UpsertGateRequest {
 }
 
 message UpsertGateResponse { Gate gate = 1; }
+
+// Refused with INVALID_ARGUMENT when a later sale would be left larger than the shares held then.
+message DeleteTransactionRequest { int64 id = 1; }
+
+message DeleteTransactionResponse {}
 
 message DeleteGateRequest { int64 id = 1; }
 

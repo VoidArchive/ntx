@@ -45,6 +45,12 @@ export const holdingActions = {
 			})
 		);
 	},
+	deleteTransaction: async ({ request, cookies }: { request: Request; cookies: Cookies }) => {
+		const form = await request.formData();
+		return forward(cookies, (api) =>
+			api.deleteTransaction({ id: BigInt(Math.trunc(num(form, 'id'))) })
+		);
+	},
 	note: async ({ request, cookies }: { request: Request; cookies: Cookies }) => {
 		const form = await request.formData();
 		return forward(cookies, (api) =>

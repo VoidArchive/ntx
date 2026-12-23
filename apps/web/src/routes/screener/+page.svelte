@@ -88,6 +88,8 @@
 		new SvelteSet((params.get('sector') ?? '').split(',').filter(Boolean).map(Number))
 	);
 	let allLenders = $derived(lenders.every((v) => sectorFilter.has(v)));
+	// The Lenders chip picks four sectors but is one filter.
+	let sectorCount = $derived(sectorFilter.size - (allLenders ? lenders.length - 1 : 0));
 	let ratingFilter = $derived(params.get('rating') ?? '');
 	let sortCol = $derived(
 		allColumns.find((c) => c.param === params.get('sort')) ??
@@ -407,8 +409,8 @@
 					class={buttonClass}
 				>
 					<span class="min-[1360px]:hidden"
-						>Filters{sectorFilter.size + activeRanges.length
-							? ` (${sectorFilter.size + activeRanges.length})`
+						>Filters{sectorCount + activeRanges.length
+							? ` (${sectorCount + activeRanges.length})`
 							: ''}</span
 					>
 					<span class="max-[1360px]:hidden"

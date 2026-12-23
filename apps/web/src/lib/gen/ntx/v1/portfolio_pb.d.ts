@@ -455,6 +455,9 @@ export declare type Goal = Message<"ntx.v1.Goal"> & {
   contributedRs: number;
 
   /**
+   * Unset until the money paid in has been invested for a year on average, and with it
+   * return_month and band.
+   *
    * @generated from field: optional double return_percent = 5;
    */
   returnPercent?: number;
@@ -1404,6 +1407,36 @@ export declare type UpsertGateResponse = Message<"ntx.v1.UpsertGateResponse"> & 
 export declare const UpsertGateResponseSchema: GenMessage<UpsertGateResponse>;
 
 /**
+ * Refused with INVALID_ARGUMENT when a later sale would be left larger than the shares held then.
+ *
+ * @generated from message ntx.v1.DeleteTransactionRequest
+ */
+export declare type DeleteTransactionRequest = Message<"ntx.v1.DeleteTransactionRequest"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+};
+
+/**
+ * Describes the message ntx.v1.DeleteTransactionRequest.
+ * Use `create(DeleteTransactionRequestSchema)` to create a new message.
+ */
+export declare const DeleteTransactionRequestSchema: GenMessage<DeleteTransactionRequest>;
+
+/**
+ * @generated from message ntx.v1.DeleteTransactionResponse
+ */
+export declare type DeleteTransactionResponse = Message<"ntx.v1.DeleteTransactionResponse"> & {
+};
+
+/**
+ * Describes the message ntx.v1.DeleteTransactionResponse.
+ * Use `create(DeleteTransactionResponseSchema)` to create a new message.
+ */
+export declare const DeleteTransactionResponseSchema: GenMessage<DeleteTransactionResponse>;
+
+/**
  * @generated from message ntx.v1.DeleteGateRequest
  */
 export declare type DeleteGateRequest = Message<"ntx.v1.DeleteGateRequest"> & {
@@ -1885,6 +1918,14 @@ export declare const PortfolioService: GenService<{
     methodKind: "unary";
     input: typeof UpsertGateRequestSchema;
     output: typeof UpsertGateResponseSchema;
+  },
+  /**
+   * @generated from rpc ntx.v1.PortfolioService.DeleteTransaction
+   */
+  deleteTransaction: {
+    methodKind: "unary";
+    input: typeof DeleteTransactionRequestSchema;
+    output: typeof DeleteTransactionResponseSchema;
   },
   /**
    * @generated from rpc ntx.v1.PortfolioService.DeleteGate

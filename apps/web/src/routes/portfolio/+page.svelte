@@ -12,6 +12,7 @@
 	import GoalChart from '#lib/components/charts/GoalChart.svelte';
 	import BankMetricForm from '#lib/components/portfolio/BankMetricForm.svelte';
 	import CapBars from '#lib/components/portfolio/CapBars.svelte';
+	import ConfirmRemove from '#lib/components/portfolio/ConfirmRemove.svelte';
 	import GatePeriod from '#lib/components/portfolio/GatePeriod.svelte';
 	import Gates from '#lib/components/portfolio/Gates.svelte';
 	import {
@@ -42,6 +43,13 @@
 		{ value: TransactionKind.IPO, label: 'IPO' }
 	];
 	const kindLabel = new Map(kinds.map((k) => [k.value, k.label]));
+	const kindNoun = new Map([
+		[TransactionKind.BUY, 'purchase'],
+		[TransactionKind.SELL, 'sale'],
+		[TransactionKind.BONUS, 'bonus'],
+		[TransactionKind.RIGHTS, 'rights purchase'],
+		[TransactionKind.IPO, 'IPO allotment']
+	]);
 
 	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
 	const button = 'h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent';
@@ -619,7 +627,7 @@
 									{:else}
 										<tbody>
 											<tr
-												><td colspan="6" class="py-3 text-muted-foreground"
+												><td colspan="6" class="py-3 whitespace-normal text-muted-foreground"
 													>You have no Build or Frozen holdings, so there is nothing to propose this
 													month.</td
 												></tr
@@ -704,12 +712,12 @@
 			<section id="goal" class="mt-6 card-report" aria-label="Goal">
 				<h2 class="font-serif text-xl">Goal</h2>
 				<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">{goal.opening}</p>
-				{#if goal.series.length > 1 || goal.band.length > 1}
+				{#if goal.series.length > 1}
 					<GoalChart {goal} class="mt-4 h-56" />
 					<p class="mt-2 text-xs text-muted-foreground">
 						The line is your value at each month's last close. The thinner line is what you paid in.
-						Fund units count at cost until the latest month, because past NAVs are not stored. The
-						band runs from today's prices to the return you have had so far.
+						Fund units count at cost until the latest month, because past NAVs are not stored. {#if goal.band.length}The
+							band runs from today's prices to the return you have had so far.{/if}
 					</p>
 				{/if}
 			</section>
@@ -802,7 +810,7 @@
 							<th class="{th} text-left">Symbol</th>
 							<th class="{th} text-left">Status</th>
 							<th class="{th} text-right">Shares</th>
-							<th class="{th} text-right">WAC</th>
+							<th class="{th} text-right">Average cost</th>
 							<th class="{th} text-right">Close</th>
 							<th class="{th} text-right">Value</th>
 							<th class="{th} text-right">Profit or loss</th>
@@ -916,6 +924,13 @@
 											<td class="py-1">{kindLabel.get(tx.kind)}</td>
 											<td class="py-1 text-right">{n(tx.quantity)}</td>
 											<td class="py-1 text-right">{rs(tx.price)}</td>
+											<td class="py-1 text-right">
+												<ConfirmRemove
+													action="?/deleteTransaction"
+													id={tx.id}
+													what={`the ${kindNoun.get(tx.kind)} of ${n(tx.quantity)} ${selected.symbol} on ${tx.day}`}
+												/>
+											</td>
 										</tr>
 									{:else}
 										<tr
@@ -1306,7 +1321,7 @@
 					id="import-form"
 					bind:this={importForm}
 					use:enhance={submitLoss}
-					class="flex flex-wrap items-center gap-2"
+					class="flex max-w-full min-w-0 flex-wrap items-center gap-2"
 				>
 					<input
 						type="file"
@@ -1315,7 +1330,7 @@
 						required
 						bind:files
 						aria-label="NTX personal file"
-						class={field}
+						class="{field} max-w-full"
 					/>
 					<button
 						type="button"

@@ -81,23 +81,23 @@ A company whose latest filing is older than the newest quarter its sector has fi
 _Avoid_: stale, outdated, late
 
 **Goal**:
-The rupee amount in Rules the book is measured against. Shown with a projected range, from contributions at flat prices to contributions plus the book's own money-weighted return since its first transaction, assumptions stated. Arithmetic, never a forecast.
+The rupee amount in Rules the book is measured against. Shown with a projected range, from contributions at flat prices to contributions plus the book's own money-weighted return since its first transaction, assumptions stated. The return, its date and the band wait until the money paid in is a year old on average. Arithmetic, never a forecast.
 _Avoid_: target, forecast, projection (as the display word), expected date
 
 **Triggered / Holds / Needs data**:
-The three verdicts of a Gate. Triggered means the owner's condition is met for the required consecutive periods, against a fixed threshold or against the previous period's own figure (a ratchet); Holds means it is not; Needs data means the figure or its provenance is missing. Every verdict names the period it was evaluated against.
+The three verdicts of a Gate. Triggered means the owner's condition is met for the required consecutive periods, against a fixed threshold or against the previous period's own figure (a ratchet); Holds, shown as "Not triggered", means it is not; Needs data means the figure or its provenance is missing. Every verdict names the period it was evaluated against.
 _Avoid_: fired, breached, sell, pass, fail
 
 **Holding**:
 A company or mutual fund the owner tracks, with its thesis, gates and dated notes, in one of three states: Build toward a target, Hold, or Frozen with a reason and a review date. A watched company is a Holding with no shares.
+_Avoid_: position (as the stored concept), watchlist item, portfolio entry
 
 **Profit or loss**:
 What the shares still held are worth at the latest close, or a fund's units at its NAV, less what they cost at the weighted average cost. In rupees and as a percentage of that cost. Bonus shares recorded at no price lower the average cost, so they count. Past sales, cash dividends, and the fee and tax on a future sale are not in it. Without a price or a cost it is not shown as zero: the reason stands in its place.
 _Avoid_: return, gain (as the display word), performance
-_Avoid_: position (as the stored concept), watchlist item, portfolio entry
 
 **Order sheet**:
-The month's proposed purchases: the budget scaled by where the index sits in its own year, split across Build holdings under their caps, in whole lots of ten, with the remainder carried. A proposal the owner confirms, never an order placed.
+The month's proposed purchases: the budget scaled by where the index sits in its own year (once its closes cover one), split across Build holdings under their caps, in whole lots of ten, with the remainder carried. A proposal the owner confirms, never an order placed.
 _Avoid_: trade list, buy list, plan (for the month's sheet)
 
 ### Periods

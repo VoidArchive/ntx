@@ -1,3 +1,8 @@
+<script module lang="ts">
+	// The form sent last on this page. Only its refusal shows, so a later save clears an older one.
+	const sent = $state({ by: '' });
+</script>
+
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { HTMLFormAttributes } from 'svelte/elements';
@@ -12,11 +17,13 @@
 	}
 	let { children, reset = true, onHeld, onSaved, ...rest }: Props = $props();
 
+	const uid = $props.id();
 	let message = $state('');
 	let held = $state('');
 	let refusal = $state<HTMLElement | undefined>();
 	const submit: SubmitFunction = ({ formData, formElement }) => {
 		message = '';
+		sent.by = uid;
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
 				message = String(result.data?.message ?? 'Not saved.');
@@ -33,7 +40,7 @@
 
 <form method="POST" {...rest} use:enhance={submit}>
 	{@render children?.()}
-	{#if message}
+	{#if message && sent.by === uid}
 		<p
 			bind:this={refusal}
 			tabindex="-1"

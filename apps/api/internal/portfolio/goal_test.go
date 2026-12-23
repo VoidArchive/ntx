@@ -148,3 +148,20 @@ func TestGoalSeriesEndsWithAFutureFirstTransaction(t *testing.T) {
 		t.Errorf("a return of %v on money not yet paid", g.GetReturnPercent())
 	}
 }
+
+// Most of the money went in weeks ago, so its return is not a yearly rate: one date, no
+// band, and the reason. The first purchase being a year old does not change that.
+func TestGoalKeepsAYoungReturnOffTheYearlyRate(t *testing.T) {
+	today, r, p := goalBook(10000)
+	p.Holdings[0].Transactions = append(p.Holdings[0].Transactions, &ntxv1.Transaction{
+		Day: "2026-09-10", Kind: ntxv1.TransactionKind_TRANSACTION_KIND_BUY, Quantity: 500, Price: 680,
+	})
+	g := goal(today, r, p, nil)
+	want := "You have Rs 3.74 lakh of your Rs 5.00 lakh goal. If you add Rs 16,000 a month (Rs 12,000 of shares, " +
+		"Rs 4,000 of fund units), you reach it around June 2027 at today's prices. A yearly return is shown once your " +
+		"money has been invested for a year on average. Arithmetic on the latest close, not a forecast."
+	if g.GetOpening() != want || g.ReturnPercent != nil || g.GetReturnMonth() != "" || len(g.GetBand()) != 0 ||
+		g.GetFlatMonth() != "June 2027" {
+		t.Errorf("goal %v", g)
+	}
+}

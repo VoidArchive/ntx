@@ -109,6 +109,10 @@ func TestEveryMethodRefusesWithoutTheToken(t *testing.T) {
 				_, err := c.UpsertGate(ctx, connect.NewRequest(&ntxv1.UpsertGateRequest{Symbol: "MEN"}))
 				return err
 			},
+			"DeleteTransaction": func() error {
+				_, err := c.DeleteTransaction(ctx, connect.NewRequest(&ntxv1.DeleteTransactionRequest{Id: 1}))
+				return err
+			},
 			"DeleteGate": func() error {
 				_, err := c.DeleteGate(ctx, connect.NewRequest(&ntxv1.DeleteGateRequest{Id: 1}))
 				return err
@@ -282,6 +286,39 @@ func TestAddingAHeldSymbolIsRefused(t *testing.T) {
 	must(t, err)
 	if h := edit.Msg.GetHolding(); h.GetThesis() != "second" || h.GetCarryRs() != 0 {
 		t.Errorf("edit stored %v", h)
+	}
+}
+
+// A purchase a later sale needs stays; the sale can go, and then the purchase can.
+func TestRemovingATransaction(t *testing.T) {
+	c := client(t, testToken)
+	book(t, c)
+	ctx := context.Background()
+	sale, err := c.AddTransaction(ctx, connect.NewRequest(&ntxv1.AddTransactionRequest{
+		Symbol: "MEN", Day: "2026-11-09", Kind: ntxv1.TransactionKind_TRANSACTION_KIND_SELL, Quantity: 50, Price: 700,
+	}))
+	must(t, err)
+	men := func() *ntxv1.Holding {
+		res, err := c.GetPortfolio(ctx, connect.NewRequest(&ntxv1.GetPortfolioRequest{}))
+		must(t, err)
+		return res.Msg.GetHoldings()[0]
+	}
+	remove := func(id int64) string {
+		if _, err := c.DeleteTransaction(ctx, connect.NewRequest(&ntxv1.DeleteTransactionRequest{Id: id})); err != nil {
+			return err.Error()
+		}
+		return ""
+	}
+	bought := men().GetTransactions()[0].GetId()
+	want := "invalid_argument: without it you held 24 shares on 2026-11-09, 26 fewer than the sale of 50"
+	if got := remove(bought); got != want || men().GetQuantity() != 94 {
+		t.Fatalf("purchase under a sale: %q, %d shares", got, men().GetQuantity())
+	}
+	if got := remove(sale.Msg.GetTransaction().GetId()) + remove(bought); got != "" || men().GetQuantity() != 24 {
+		t.Fatalf("sale then purchase: %q, %d shares", got, men().GetQuantity())
+	}
+	if got := remove(bought); got != "not_found: this transaction is already removed" {
+		t.Errorf("twice: %q", got)
 	}
 }
 
@@ -583,10 +620,9 @@ func TestOrderSheetAndCalendarOnTheBook(t *testing.T) {
 	c, q := clientAndDB(t, testToken)
 	book(t, c)
 	ctx := context.Background()
-	for i, close := range []float64{2000, 2300, 2600, 2900, 3000, 2050} {
+	for _, row := range closes(2050) {
 		must(t, q.UpsertMarketDay(ctx, sqlc.UpsertMarketDayParams{
-			BusinessDate: time.Date(2026, time.June+time.Month(i), 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly),
-			IndexClose:   close,
+			BusinessDate: row.BusinessDate, IndexClose: row.IndexClose,
 		}))
 	}
 	gate(t, c, &ntxv1.UpsertGateRequest{
@@ -602,7 +638,7 @@ func TestOrderSheetAndCalendarOnTheBook(t *testing.T) {
 		sh.GetLines()[0].GetNote() != "over the soft cap" {
 		t.Errorf("sheet %v", sh)
 	}
-	want := "Your budget for Kartik is Rs 24,000, 2x the usual Rs 12,000. The index closed at 2050.00 on 2026-11-01, " +
+	want := "Your budget for Kartik is Rs 24,000, 2x the usual Rs 12,000. The index closed at 2050.00 on 2026-11-09, " +
 		"in the bottom quarter of its 52-week closes, which run from 2000.00 to 3000.00."
 	if sh.GetOpening() != want || strings.Contains(res.Msg.GetOpening(), "Your budget") {
 		t.Errorf("sheet opening %q\nlede %q", sh.GetOpening(), res.Msg.GetOpening())
