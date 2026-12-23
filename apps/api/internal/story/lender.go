@@ -39,31 +39,42 @@ func ownMetric(rows []sqlc.ListSectorLenderMetricsRow, companyID int64) *sqlc.Li
 // nonPerformingLoans trusts a low figure only while it is recent: the table is updated by
 // hand, and an old NPL must not keep holding up a letter. A high one stands until a newer
 // figure clears it, or going stale would lift the cap on the letter.
-func nonPerformingLoans(in Input) string {
+func nonPerformingLoans(in Input) (string, string) {
 	own := ownMetric(in.LenderMetrics, in.Company.ID)
 	if own == nil {
-		return NeedsHistory
+		return NeedsHistory, ""
 	}
 	if own.NplPercent >= nplCeiling {
-		return Watch
+		return Watch, fmt.Sprintf(
+			"Non-performing loans were %.*f%% of total loans in %s %s, %s; a lender at %d%% or more is rated C at best.",
+			places(
+				own.NplPercent,
+				nplCeiling,
+			),
+			own.NplPercent,
+			own.Quarter,
+			own.FiscalYear,
+			overLine(own.NplPercent, nplCeiling),
+			nplCeiling,
+		)
 	}
 	quarters, _ := parse(in.Fundamentals)
 	if len(quarters) == 0 {
-		return NeedsHistory
+		return NeedsHistory, ""
 	}
 	year, err := fiscal.ParseYear(own.FiscalYear)
 	if err != nil {
-		return NeedsHistory
+		return NeedsHistory, ""
 	}
 	quarter, err := fiscal.ParseQuarter(own.Quarter)
 	if err != nil {
-		return NeedsHistory
+		return NeedsHistory, ""
 	}
 	filed := quarters[len(quarters)-1]
 	if 4*int(filed.year-year)+int(filed.quarter-quarter) > nplMaxLag {
-		return NeedsHistory
+		return NeedsHistory, ""
 	}
-	return Holds
+	return Holds, ""
 }
 
 // CapReason says why a lender's letter is lower than its checks alone would give; "" when

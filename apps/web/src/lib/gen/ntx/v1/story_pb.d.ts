@@ -369,6 +369,13 @@ export declare type Check = Message<"ntx.v1.Check"> & {
    * @generated from field: string axis = 4;
    */
   axis: string;
+
+  /**
+   * why it is on watch, one sentence with its figures and period; empty for any other verdict
+   *
+   * @generated from field: string finding = 5;
+   */
+  finding: string;
 };
 
 /**

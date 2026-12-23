@@ -124,6 +124,26 @@ describe('formats', () => {
 	});
 });
 
+describe('checks', () => {
+	it('gives the finding of a check on watch and a dash for the rest', () => {
+		const finding = 'PB is 1.69x, above the sector median of 1.56x (Q1 2083/84).';
+		const checks = [
+			{ name: 'PB', rule: 'Below median.', verdict: 'watch', axis: 'value', finding },
+			{ name: 'PE', rule: 'Below median.', verdict: 'holds', axis: 'value' }
+		];
+		const d = buildCompanyExport(
+			company,
+			[],
+			create(GetCompanyStoryResponseSchema, { checks }),
+			[]
+		);
+		expect(d.checks.map((c) => c.finding)).toEqual([finding, null]);
+		expect(toMarkdown(d)).toContain(
+			`| PB | watch | ${finding} | Below median. |\n| PE | holds | — | Below median. |`
+		);
+	});
+});
+
 describe('lender health', () => {
 	const bare = create(GetCompanyStoryResponseSchema);
 

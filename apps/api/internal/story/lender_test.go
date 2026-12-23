@@ -87,7 +87,8 @@ func TestBadLoansCapTheLetter(t *testing.T) {
 	} {
 		checks := []Check{{Name: nplCheck, Verdict: tc.npl}}
 		for i := range 10 {
-			checks = append(checks, Check{Verdict: verdictOf(i < tc.others)})
+			v, _ := verdictOf(i < tc.others, "")
+			checks = append(checks, Check{Verdict: v})
 		}
 		r := rating(checks)
 		if r.Letter != tc.want {

@@ -582,6 +582,7 @@ type Check struct {
 	Rule          string                 `protobuf:"bytes,2,opt,name=rule,proto3" json:"rule,omitempty"`       // the sentence, threshold included
 	Verdict       string                 `protobuf:"bytes,3,opt,name=verdict,proto3" json:"verdict,omitempty"` // holds | watch | needs more history
 	Axis          string                 `protobuf:"bytes,4,opt,name=axis,proto3" json:"axis,omitempty"`       // value | past | health | dividend | ownership: its snowflake axis and page section
+	Finding       string                 `protobuf:"bytes,5,opt,name=finding,proto3" json:"finding,omitempty"` // why it is on watch, one sentence with its figures and period; empty for any other verdict
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -640,6 +641,13 @@ func (x *Check) GetVerdict() string {
 func (x *Check) GetAxis() string {
 	if x != nil {
 		return x.Axis
+	}
+	return ""
+}
+
+func (x *Check) GetFinding() string {
+	if x != nil {
+		return x.Finding
 	}
 	return ""
 }
@@ -1522,12 +1530,13 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"\tevaluated\x18\x03 \x01(\x05R\tevaluated\x12\x14\n" +
 	"\x05total\x18\x04 \x01(\x05R\x05total\x12\x1d\n" +
 	"\n" +
-	"cap_reason\x18\x05 \x01(\tR\tcapReason\"]\n" +
+	"cap_reason\x18\x05 \x01(\tR\tcapReason\"w\n" +
 	"\x05Check\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04rule\x18\x02 \x01(\tR\x04rule\x12\x18\n" +
 	"\averdict\x18\x03 \x01(\tR\averdict\x12\x12\n" +
-	"\x04axis\x18\x04 \x01(\tR\x04axis\"\xac\x03\n" +
+	"\x04axis\x18\x04 \x01(\tR\x04axis\x12\x18\n" +
+	"\afinding\x18\x05 \x01(\tR\afinding\"\xac\x03\n" +
 	"\n" +
 	"FiscalYear\x12\x12\n" +
 	"\x04year\x18\x01 \x01(\tR\x04year\x12\x15\n" +

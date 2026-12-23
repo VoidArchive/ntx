@@ -123,8 +123,14 @@ func TestChecks(t *testing.T) {
 		{"Book value growth", short, NeedsHistory},
 	}
 	for _, tc := range tests {
-		if got := verdict(Build(tc.in), tc.check); got != tc.want {
+		s := Build(tc.in)
+		if got := verdict(s, tc.check); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.check, got, tc.want)
+		}
+		for _, c := range s.Checks {
+			if (c.Finding != "") != (c.Verdict == Watch) {
+				t.Errorf("%s is %q with finding %q", c.Name, c.Verdict, c.Finding)
+			}
 		}
 	}
 }
@@ -135,7 +141,7 @@ func TestEPSGrowthLoss(t *testing.T) {
 	for i, eps := range []float64{-1, -2, -3, -4, -5} {
 		s.FiscalYears = append(s.FiscalYears, FiscalYear{Year: fiscal.Year(2082 - i), EPS: ptr(eps)})
 	}
-	if got := epsGrowth(s, Input{}); got != Watch {
+	if got, _ := epsGrowth(s, Input{}); got != Watch {
 		t.Errorf("shrinking loss = %q, want %q", got, Watch)
 	}
 }
@@ -222,7 +228,8 @@ func TestRating(t *testing.T) {
 	} {
 		checks := make([]Check, 0, 10)
 		for i := range tc.evaluated {
-			checks = append(checks, Check{Verdict: verdictOf(i < tc.holds)})
+			v, _ := verdictOf(i < tc.holds, "")
+			checks = append(checks, Check{Verdict: v})
 		}
 		for len(checks) < 10 {
 			checks = append(checks, Check{Verdict: NeedsHistory})

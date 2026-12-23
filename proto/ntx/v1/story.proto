@@ -91,6 +91,7 @@ message Check {
   string rule = 2;    // the sentence, threshold included
   string verdict = 3; // holds | watch | needs more history
   string axis = 4;    // value | past | health | dividend | ownership: its snowflake axis and page section
+  string finding = 5; // why it is on watch, one sentence with its figures and period; empty for any other verdict
 }
 
 // One fiscal year's results and payout (GLOSSARY: Payout, Bonus-adjusted return).

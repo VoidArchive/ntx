@@ -18,6 +18,10 @@ _Avoid_: test, rule (for the verdict), score, pass/fail, signal
 The two verdicts of a Check. Holds means the rule is satisfied; Watch means it is not. Neither is a recommendation.
 _Avoid_: pass, fail, buy, sell, bullish, bearish
 
+**Finding**:
+The one sentence that says why a Check is on Watch, with the figure, what it was compared with and the period: "PB is 1.69x, above the sector median of 1.56x (Q1 2083/84)." A Check that holds or needs more history has none.
+_Avoid_: reason, failure, warning
+
 **Rating**:
 One letter, A to D, summarising a company's Checks: the share of Holds among all the published Checks that apply to it (ten, and an eleventh on NPL for a Lender, ADR 0007), so a Check without history counts as not holding (A at 85% or more, B at 60%, C at 35%, else D). Unrated when fewer than four Checks evaluate; never A while any Check lacks history, and never above C for a Lender whose NPL is 5% or more. Shown with its coverage, "B · 6 of 10 hold, 9 evaluated". A summary of published rules, not a recommendation (ADR 0005).
 _Avoid_: score, grade, signal, buy, sell

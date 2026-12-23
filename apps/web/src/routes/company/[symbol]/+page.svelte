@@ -84,8 +84,8 @@
 		);
 	}
 
-	// The API words a rule as the case that holds, so one on watch needs saying so.
-	const ruleText = (c: Check) => (c.verdict === 'watch' ? `Not met: ${c.rule}` : c.rule);
+	// An API older than the finding sends only the rule, worded as the case that holds.
+	const watchText = (c: Check) => c.finding || `Not met: ${c.rule}`;
 
 	const VERDICT: Record<string, string> = {
 		holds: 'Holds',
@@ -160,8 +160,13 @@
 					<span>
 						<span class="font-medium">{check.name}</span>
 						<span class="text-muted-foreground"> · {VERDICT[check.verdict]}</span>
-						{#if check.verdict !== 'needs more history'}
-							<span class="block text-xs text-muted-foreground">{ruleText(check)}</span>
+						{#if check.verdict === 'watch'}
+							<span class="block">{watchText(check)}</span>
+						{/if}
+						{#if check.verdict === 'holds' || check.finding}
+							<span class="block text-xs text-muted-foreground"
+								>{check.finding ? 'Rule: ' : ''}{check.rule}</span
+							>
 						{/if}
 					</span>
 				</li>
@@ -214,7 +219,7 @@
 							{#each watch as check (check.name)}
 								<li class="flex gap-2.5">
 									{@render icon(check.verdict)}
-									<span>{ruleText(check)}</span>
+									<span>{watchText(check)}</span>
 								</li>
 							{/each}
 						</ul>
