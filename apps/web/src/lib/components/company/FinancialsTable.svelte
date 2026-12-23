@@ -29,7 +29,7 @@
 </script>
 
 <details class={className}>
-	<summary class="cursor-pointer py-1 text-sm font-medium hover:underline"
+	<summary class="cursor-pointer py-2.5 text-sm font-medium hover:underline sm:py-1"
 		>Rows as filed{rows.length > 0 ? `, newest ${rows[0].period}` : ''}</summary
 	>
 	<!-- The id sits inside, so a link to it opens the details in the browser. -->

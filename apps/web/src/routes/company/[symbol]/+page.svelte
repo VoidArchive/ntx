@@ -9,13 +9,16 @@
 		FiscalYears,
 		PayoutBars,
 		OwnershipHistory,
-		Snowflake
+		Snowflake,
+		Fold
 	} from '#lib/components/company/index.js';
 	import { checksFor, score, type AxisId } from '#lib/components/company/snowflake.js';
+	import { unrepeated } from '#lib/components/company/claims.js';
 	import { EarningsChart } from '#lib/components/charts/index.js';
 	import CompanyPlants from '#lib/components/hydro/CompanyPlants.svelte';
 	import Gates from '#lib/components/portfolio/Gates.svelte';
 	import { enhance } from '$app/forms';
+	import { onMount } from 'svelte';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import CircleDashed from '@lucide/svelte/icons/circle-dashed';
@@ -58,6 +61,8 @@
 			.filter((c): c is Claim => !!c)
 	);
 
+	let pbPeers = $derived((story?.peers ?? []).filter((p) => p.pb !== undefined).length);
+
 	const strip = (ratio: string) => story?.strips.find((x) => x.ratio === ratio);
 	const RATIO: Record<string, string> = {
 		pe: 'PE',
@@ -73,7 +78,10 @@
 	const percent = (v: number) => `${v.toLocaleString('en-NP', { maximumFractionDigits: 2 })}%`;
 
 	function claims(...kinds: string[]): Claim[] {
-		return (story?.claims ?? []).filter((c) => kinds.includes(c.kind));
+		return unrepeated(
+			(story?.claims ?? []).filter((c) => kinds.includes(c.kind)),
+			watch
+		);
 	}
 
 	// A section shows the checks its snowflake axis reads (GLOSSARY: Check), unmet ones first.
@@ -87,12 +95,51 @@
 	// An API older than the finding sends only the rule, worded as the case that holds.
 	const watchText = (c: Check) => c.finding || `Not met: ${c.rule}`;
 
+	const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+	// "2 checks hold, 1 needs more history"
+	function restLabel(rest: Check[]): string {
+		const held = rest.filter((c) => c.verdict === 'holds').length;
+		const short = rest.length - held;
+		const parts = held ? [plural(held, 'check holds', 'checks hold')] : [];
+		if (short)
+			parts.push(
+				held
+					? plural(short, 'needs more history', 'need more history')
+					: plural(short, 'check needs more history', 'checks need more history')
+			);
+		return parts.join(', ');
+	}
+
+	// A link to a section opens the charts and tables folded in it; a link to something inside
+	// a fold opens that fold. Before the browser scrolls, so it lands in the right place.
+	function reveal(hash: string): Element | null {
+		const target = hash.length > 1 ? document.getElementById(hash.slice(1)) : null;
+		if (!target) return null;
+		for (let fold = target.closest('details'); fold;) {
+			fold.open = true;
+			fold = fold.parentElement?.closest('details') ?? null;
+		}
+		for (const fold of target.querySelectorAll<HTMLDetailsElement>('details[data-evidence]'))
+			fold.open = true;
+		return target;
+	}
+	function revealLinked(event: MouseEvent) {
+		const link = event.target instanceof Element ? event.target.closest('a') : null;
+		if (link?.hash && link.pathname === location.pathname) reveal(link.hash);
+	}
+	onMount(() => {
+		reveal(location.hash)?.scrollIntoView();
+	});
+
 	const VERDICT: Record<string, string> = {
 		holds: 'Holds',
 		watch: 'Watch',
 		'needs more history': 'Needs more history'
 	};
 </script>
+
+<svelte:window onclickcapture={revealLinked} onhashchange={() => reveal(location.hash)} />
 
 {#snippet icon(verdict: string)}
 	{#if verdict === 'holds'}
@@ -136,7 +183,14 @@
 {/snippet}
 
 <!-- A section opens with its number and name, its chip, the sentence the filings support, then its checks. -->
-{#snippet head(n: number, title: string, sentences: Claim[], verdicts: Check[], empty: string)}
+{#snippet head(
+	n: number,
+	title: string,
+	sentences: Claim[],
+	verdicts: Check[],
+	empty: string,
+	folded = false // the empty sentence only describes what a phone keeps in a fold
+)}
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h2 class="font-serif text-2xl font-medium">
 			<span class="mr-2 text-muted-foreground">{n}</span>{title}
@@ -144,7 +198,7 @@
 		{@render chip(verdicts)}
 	</div>
 	{#if sentences.length > 0 || empty}
-		<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
+		<p class="mt-3 max-w-3xl font-serif text-xl leading-snug {folded ? 'max-sm:hidden' : ''}">
 			{#if sentences.length > 0}
 				<ClaimText claims={sentences} />
 			{:else}
@@ -153,26 +207,42 @@
 		</p>
 	{/if}
 	{#if verdicts.length > 0}
-		<ul class="mt-5 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2" aria-label="Checks">
-			{#each verdicts as check (check.name)}
-				<li class="flex gap-2.5">
-					{@render icon(check.verdict)}
-					<span>
-						<span class="font-medium">{check.name}</span>
-						<span class="text-muted-foreground"> · {VERDICT[check.verdict]}</span>
-						{#if check.verdict === 'watch'}
-							<span class="block">{watchText(check)}</span>
-						{/if}
-						{#if check.verdict === 'holds' || check.finding}
-							<span class="block text-xs text-muted-foreground"
-								>{check.finding ? 'Rule: ' : ''}{check.rule}</span
-							>
-						{/if}
-					</span>
-				</li>
-			{/each}
-		</ul>
+		{@const failed = verdicts.filter((c) => c.verdict === 'watch')}
+		{@const rest = verdicts.filter((c) => c.verdict !== 'watch')}
+		<div class="mt-3 text-sm sm:mt-5 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:gap-y-3">
+			{#if failed.length > 0}
+				{@render checkList(failed, 'Checks not met')}
+			{/if}
+			{#if rest.length > 0}
+				<Fold summary={restLabel(rest)} inline>
+					{@render checkList(rest, 'Other checks')}
+				</Fold>
+			{/if}
+		</div>
 	{/if}
+{/snippet}
+
+{#snippet checkList(checks: Check[], label: string)}
+	<!-- role, because display: contents can cost a list its semantics -->
+	<ul class="space-y-3 sm:contents" role="list" aria-label={label}>
+		{#each checks as check (check.name)}
+			<li class="flex gap-2.5">
+				{@render icon(check.verdict)}
+				<span>
+					<span class="font-medium">{check.name}</span>
+					<span class="text-muted-foreground"> · {VERDICT[check.verdict]}</span>
+					{#if check.verdict === 'watch'}
+						<span class="block">{watchText(check)}</span>
+					{/if}
+					{#if check.verdict === 'holds' || check.finding}
+						<span class="block text-xs text-muted-foreground"
+							>{check.finding ? 'Rule: ' : ''}{check.rule}</span
+						>
+					{/if}
+				</span>
+			</li>
+		{/each}
+	</ul>
 {/snippet}
 
 <svelte:head>
@@ -197,14 +267,14 @@
 
 		<!-- Overview: the sentences, the lists, the snowflake -->
 		<section id="overview" class="mt-6 card-report">
-			<div class="grid gap-8 lg:grid-cols-[1fr_340px]">
+			<div class="grid gap-3 sm:gap-8 lg:grid-cols-[1fr_340px]">
 				<div class="min-w-0">
 					<h2 class="font-serif text-2xl font-medium">{company.symbol} Stock Overview</h2>
 					<p class="mt-3 max-w-3xl text-lg leading-relaxed">
 						{#if lede.length === 0}
 							Not enough filings to say anything yet. {lastFiling}
 						{:else}
-							<ClaimText claims={lede} />
+							<ClaimText claims={unrepeated(lede, watch)} />
 						{/if}
 					</p>
 
@@ -258,8 +328,12 @@
 				</div>
 
 				<div class="flex flex-col items-center lg:items-start">
-					<Snowflake checks={allChecks} />
-					<p class="mt-2 font-medium">Snowflake</p>
+					<Fold summary="Snowflake, the checks drawn by section" class="w-full">
+						<div class="flex flex-col items-center lg:items-start">
+							<Snowflake checks={allChecks} />
+							<p class="mt-2 font-medium">Snowflake</p>
+						</div>
+					</Fold>
 					<p class="mt-1 text-sm text-muted-foreground">
 						{#if story?.rating?.letter}
 							Rating {story.rating.letter}: {story.rating.holds} of {story.rating.total} checks hold,
@@ -392,7 +466,7 @@
 				story?.strips.length ? '' : `No ratios recorded. ${lastFiling}`
 			)}
 			{#if story?.strips.length}
-				<dl class="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+				<dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:mt-8 sm:grid-cols-4">
 					{#each story.strips as st (st.ratio)}
 						<div>
 							<dt class="text-xs text-muted-foreground">{RATIO[st.ratio] ?? st.ratio}</dt>
@@ -410,38 +484,49 @@
 					{/each}
 				</dl>
 				<p class="mt-2 text-xs text-muted-foreground">
-					From {story.lastFiling || 'the latest filing'} and the latest close; PE is on trailing four-quarter
-					EPS where four consecutive quarters exist, EPS is annualized as filed, and — where the filing
-					is not annualized. Sector medians are over each sector company's latest filed quarter.
+					From {story.lastFiling || 'the latest filing'} and the latest close.
 				</p>
+				<Fold summary="How these figures are worked out">
+					<p class="text-xs text-muted-foreground">
+						PE is on trailing four-quarter EPS where four consecutive quarters exist, EPS is
+						annualized as filed, and — where the filing is not annualized. Sector medians are over
+						each sector company's latest filed quarter.
+					</p>
+				</Fold>
 			{/if}
 
-			<div class="mt-10 grid gap-10 lg:grid-cols-2">
+			<div class="grid sm:mt-10 sm:gap-10 lg:grid-cols-2">
 				<!-- Each chart answers one check; its verdict stands in the list above. -->
-				<div id="strip-pe" class="min-w-0 scroll-mt-6">
-					<h3 class="font-serif text-lg font-medium">Is the PE below its own three-year median?</h3>
-					<RatioHistory
-						quarters={story?.quarters ?? []}
-						median={strip('pe')?.own?.median}
-						current={strip('pe')?.value}
-						class="mt-6"
-					/>
-				</div>
-				<div id="strip-pb" class="min-w-0 scroll-mt-6">
-					<h3 class="font-serif text-lg font-medium">Is the PB below the sector median?</h3>
-					<PeerBars
-						peers={story?.peers ?? []}
-						metric="pb"
-						symbol={company.symbol}
-						median={strip('pb')?.sector?.median}
-						period={story?.lastFiling ?? ''}
-						class="mt-6"
-					/>
-				</div>
+				<Fold evidence summary="PE history by quarter" class="min-w-0">
+					<div id="strip-pe" class="scroll-mt-24 lg:scroll-mt-6">
+						<h3 class="font-serif text-lg font-medium">
+							Is the PE below its own three-year median?
+						</h3>
+						<RatioHistory
+							quarters={story?.quarters ?? []}
+							median={strip('pe')?.own?.median}
+							current={strip('pe')?.value}
+							class="mt-6"
+						/>
+					</div>
+				</Fold>
+				<Fold evidence summary="PB of {plural(pbPeers, 'peer')}" class="min-w-0">
+					<div id="strip-pb" class="scroll-mt-24 lg:scroll-mt-6">
+						<h3 class="font-serif text-lg font-medium">Is the PB below the sector median?</h3>
+						<PeerBars
+							peers={story?.peers ?? []}
+							metric="pb"
+							symbol={company.symbol}
+							median={strip('pb')?.sector?.median}
+							period={story?.lastFiling ?? ''}
+							class="mt-6"
+						/>
+					</div>
+				</Fold>
 			</div>
 		</section>
 
-		<!-- 2. Past performance: quarter-only bars, hydro EPS line, rows as filed -->
+		<!-- 2. Past performance: quarter-only bars, rows as filed -->
 		<section id="earnings" class="mt-6 card-report">
 			{@render head(
 				2,
@@ -450,21 +535,17 @@
 				axis('past'),
 				`No quarterly filings. ${lastFiling}`
 			)}
-			{#if story?.hydroEps}
-				{@const h = story.hydroEps}
-				<p class="mt-6 text-xs text-muted-foreground tabular-nums">
-					EPS Rs {h.quarter.toFixed(2)} quarter · Rs {h.annualized.toFixed(2)} annualized · Rs
-					{h.fullYear.toFixed(2)}
-					{h.fullYearPeriod}
-				</p>
-			{/if}
 			{#if story?.quarters.length}
-				<div class="mt-6">
+				<Fold
+					evidence
+					summary="Net profit chart, {plural(Math.min(story.quarters.length, 4), 'quarter')}"
+					class="sm:mt-6"
+				>
 					<EarningsChart quarters={story.quarters} />
-				</div>
+				</Fold>
 			{/if}
 			{#if fundamentalsHistory.some((f) => !!f.quarter)}
-				<FinancialsTable fundamentals={fundamentalsHistory} class="mt-6" />
+				<FinancialsTable fundamentals={fundamentalsHistory} class="sm:mt-6" />
 			{/if}
 		</section>
 
@@ -477,11 +558,12 @@
 				axis('health'),
 				story?.fiscalYears.length
 					? `Book value, profit and shares per fiscal year, from full-year filings${isLender(company.sector) ? '; NPL and capital ratio, from Nepal Rastra Bank' : ''}.`
-					: `No full-year filings. ${lastFiling}`
+					: `No full-year filings. ${lastFiling}`,
+				!!story?.fiscalYears.length
 			)}
 			{#if isLender(company.sector)}
 				{@const lender = story?.lenderHealth}
-				<dl class="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+				<dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:mt-8 sm:grid-cols-4">
 					{#each [['NPL', lender?.nplPercent, lender?.nplSector], ['Capital ratio', lender?.carPercent, lender?.carSector]] as const as [label, value, sector] (label)}
 						<div>
 							<dt class="text-xs text-muted-foreground">{label}</dt>
@@ -494,25 +576,33 @@
 						</div>
 					{/each}
 				</dl>
-				<p class="mt-2 text-xs text-muted-foreground">
-					{#if lender}
+				{#if lender}
+					<p class="mt-2 text-xs text-muted-foreground">
 						{lender.period}, from
 						<a href={lender.sourceUrl} class="underline hover:text-foreground" rel="noreferrer"
 							>Nepal Rastra Bank's table</a
 						>
 						published {lender.publishedDate}; medians cover {lender.nplSector?.count ?? 0} listed lenders
 						at that quarter.
-					{/if}
-					NPL is the share of loans that borrowers have stopped repaying; at 5% or more a lender is rated
-					C at best. The capital ratio is the lender's own capital against its loans and other assets,
-					weighted by risk; no check reads it. Nepal Rastra Bank's figures are provisional and can trail
-					the latest filing.
-				</p>
+					</p>
+				{/if}
+				<Fold summary="What NPL and capital ratio mean">
+					<p class="text-xs text-muted-foreground">
+						NPL is the share of loans that borrowers have stopped repaying; at 5% or more a lender
+						is rated C at best. The capital ratio is the lender's own capital against its loans and
+						other assets, weighted by risk; no check reads it. Nepal Rastra Bank's figures are
+						provisional and can trail the latest filing.
+					</p>
+				</Fold>
 			{/if}
 			{#if story?.fiscalYears.length}
-				<div class="mt-6">
+				<Fold
+					evidence
+					summary="{plural(story.fiscalYears.length, 'fiscal year')} and growth per year"
+					class="sm:mt-6"
+				>
 					<FiscalYears years={story.fiscalYears} growth={story.growth} />
-				</div>
+				</Fold>
 			{/if}
 		</section>
 
@@ -529,7 +619,13 @@
 			)}
 			<!-- Bars only once a notice has arrived; a chart of gaps says nothing. -->
 			{#if story?.fiscalYears.some((y) => y.payout !== 'not recorded')}
-				<PayoutBars years={story.fiscalYears} class="mt-6" />
+				<Fold
+					evidence
+					summary="Dividend chart, {plural(Math.min(story.fiscalYears.length, 8), 'fiscal year')}"
+					class="sm:mt-6"
+				>
+					<PayoutBars years={story.fiscalYears} />
+				</Fold>
 			{/if}
 		</section>
 
@@ -543,9 +639,13 @@
 				'No shareholding observations recorded.'
 			)}
 			{#if story?.ownership.length}
-				<div class="mt-6">
+				<Fold
+					evidence
+					summary="Promoter and public split, {plural(story.ownership.length, 'date')}"
+					class="sm:mt-6"
+				>
 					<OwnershipHistory observations={story.ownership} />
-				</div>
+				</Fold>
 			{/if}
 		</section>
 
@@ -559,9 +659,9 @@
 				`No open-ended fund lists it in the NAV reports for ${data.navMonths || 'no month on file'}.`
 			)}
 			{#if fundHoldings.length > 0}
-				<div class="mt-6">
+				<Fold evidence summary={plural(fundHoldings.length, 'fund')} class="sm:mt-6">
 					<MutualFundHoldings holdings={fundHoldings} />
-				</div>
+				</Fold>
 			{/if}
 		</section>
 
@@ -575,9 +675,9 @@
 					{@render chip([])}
 				</div>
 				<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">{data.plantsOpening}</p>
-				<div class="mt-6">
+				<Fold evidence summary={plural(plants.length, 'plant')} class="sm:mt-6">
 					<CompanyPlants {plants} />
-				</div>
+				</Fold>
 			</section>
 		{/if}
 

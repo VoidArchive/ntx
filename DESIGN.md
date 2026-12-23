@@ -331,6 +331,9 @@ A 224px column on the ground colour with a right hairline. Wordmark "NTX" in ser
 ### Overview lists
 "WATCH: n RULES NOT MET" in `list-label` heads an open, plain list, 8px apart, each item a 16px verdict icon beside the finding at `body`, one sentence with its figures and period. "HOLDS: n RULES MET" follows as the summary of a closed `details` with the rule sentences in the same list form. In a section's own check list the finding sits under the check's name, with the rule below it in `muted-foreground` at 12px. Pending checks are summarised in one `body` muted sentence below, not listed. "Rows as filed" in Past Performance is a closed `details` too; its summary names the newest filing.
 
+### Fold (`Fold.svelte`)
+On phone, a closed `details` for what a section does not need in order to answer: held and pending checks, charts, long tables, the snowflake and notes on method. The summary is `body` weight 500 with 10px vertical padding and says what is inside ("5 fiscal years and growth per year", "PB of 49 peers"). From `sm` the summary is gone and the content stands in the layout as if there were no fold; the content is in the page once. A link to a section opens the charts and tables folded in it. A failed check, a rating's reason, a period and a source stay outside. A section sentence whose every figure a failed check's finding states is left out.
+
 ### Motion
 Route changes cross-fade through the View Transitions API (150ms ease-out out, 150ms ease-in in with a 50ms delay) and are disabled under `prefers-reduced-motion`. Interactive colour changes use Tailwind's default `transition-colors`. Nothing else animates.
 

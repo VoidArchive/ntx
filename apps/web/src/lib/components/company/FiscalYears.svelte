@@ -45,7 +45,7 @@
 	}
 </script>
 
-<section id="fiscal-years" class="grid gap-8 xl:grid-cols-12">
+<section id="fiscal-years" class="grid scroll-mt-24 gap-8 lg:scroll-mt-6 xl:grid-cols-12">
 	<div class="min-w-0 xl:col-span-8">
 		<h3 class="mb-4 font-serif text-base font-medium">Fiscal years</h3>
 		{#if years.length === 0}

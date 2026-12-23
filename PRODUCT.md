@@ -64,7 +64,7 @@ Decided 2026-11-10: sub-project 3, the personal rules layer, is specified (docs/
 
 ## Product Principles
 
-1. One page, whole story. A company page answers the question without a second click. What it does not need for that, the rules already met and the rows as filed, may start folded on the same page (owner's decision, 2026-12-23).
+1. One page, whole story. A company page answers the question without a second click. What it does not need for that, the rules already met and the rows as filed, may start folded on the same page; on a phone so do the long tables, the charts under the price chart and the notes on method. A failed check, the reason for a rating, a period and a source are never folded away from their figure (owner's decision, 2026-12-23).
 2. Numbers first, opinions never. Show the data and the derived ratios; never a buy/sell call.
 3. Fast and free with no walls. Public data stays public and loads instantly.
 4. Nepali context is native. NPR, Lakh/Crore, Bikram Sambat fiscal periods, and NEPSE sectors are the defaults, not localisation.
