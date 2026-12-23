@@ -19,7 +19,7 @@
 	let copied = $state(false);
 
 	function fmt(value: number | undefined): string {
-		if (value === undefined) return '—';
+		if (value === undefined) return 'not recorded';
 		return value.toLocaleString('en-NP', { maximumFractionDigits: 2 });
 	}
 
@@ -86,22 +86,22 @@ Cite the filing or page for every figure you use, and say "not found" where you 
 				AI Research Prompt
 			</Dialog.Title>
 			<Dialog.Description>
-				Copy this prompt and paste it into your preferred AI assistant (ChatGPT, Claude, etc.) to
-				check what the filings say.
+				Paste this prompt into an AI assistant such as ChatGPT or Claude to check what the filings
+				say.
 			</Dialog.Description>
 		</Dialog.Header>
-		<div class="relative">
-			<pre
-				class="max-h-[400px] overflow-auto rounded-lg bg-muted p-4 text-sm whitespace-pre-wrap">{prompt}</pre>
-			<Button variant="secondary" size="sm" class="absolute top-2 right-2" onclick={copyPrompt}>
+		<div class="flex min-w-0 flex-col gap-2">
+			<Button variant="secondary" size="sm" class="self-end" onclick={copyPrompt}>
 				{#if copied}
 					<Check class="size-4" />
-					Copied!
+					Copied
 				{:else}
 					<Copy class="size-4" />
 					Copy
 				{/if}
 			</Button>
+			<pre
+				class="max-h-[400px] overflow-auto rounded-lg bg-muted p-4 text-sm whitespace-pre-wrap">{prompt}</pre>
 		</div>
 		<Dialog.Footer>
 			<Button variant="outline" onclick={() => (dialogOpen = false)}>Close</Button>

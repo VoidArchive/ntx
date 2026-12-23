@@ -134,7 +134,13 @@ export function buildCompanyExport(
 		}),
 		// Undefined for a company that does not lend, which leaves the key out of the JSON.
 		lender_health: isLender(company.sector) ? lenderHealth(story.lenderHealth) : undefined,
-		checks: story.checks.map(({ name, rule, verdict, axis }) => ({ name, rule, verdict, axis })),
+		checks: story.checks.map(({ name, rule, verdict, axis, finding }) => ({
+			name,
+			rule,
+			verdict,
+			axis,
+			finding: finding || null
+		})),
 		fiscal_years: story.fiscalYears.map((y) => {
 			// The engine takes the annual filing and falls back to Q4, so its source follows that order.
 			const filing = filings.get(`FY ${y.year}`) ?? filings.get(`Q4 ${y.year}`);
@@ -161,7 +167,7 @@ export function buildCompanyExport(
 				quarter_only_net_profit_rs: q.profit,
 				quarter_only_eps_rs: q.eps ?? null,
 				annualized_eps_as_filed_rs: q.annualizedEps ?? null,
-				annualized_eps_overstates_year: q.isMonsoon,
+				annualized_eps_overstates_year: q.isMonsoon && (q.annualizedEps ?? 0) > 0,
 				published_date: recorded(q.publishedAt),
 				source_url: recorded(q.sourceUrl)
 			})),
@@ -315,8 +321,8 @@ ${d.ratios.map((r) => `- ${r.name}: ${r.basis}`).join('\n')}
 ${lenderSection(d.lender_health)}## Checks
 
 ${table(
-	['Check', 'Verdict', 'Rule'],
-	d.checks.map((c) => [c.name, c.verdict, c.rule])
+	['Check', 'Verdict', 'Finding', 'Rule'],
+	d.checks.map((c) => [c.name, c.verdict, c.finding ?? '—', c.rule])
 )}
 
 ## Fiscal years

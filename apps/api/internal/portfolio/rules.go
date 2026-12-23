@@ -25,11 +25,11 @@ type rows struct {
 	fundamentals []sqlc.Fundamental
 	actions      []sqlc.CorporateAction // newest first
 	ownership    []sqlc.OwnershipHistory
-	bank         []sqlc.BankMetric // owner-entered; the exchange publishes none
+	bank         []bankQuarter // owner-typed over Nepal Rastra Bank's; the exchange publishes none
 }
 
 // judge evaluates every metric gate of every company holding against the latest rows.
-func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding) error {
+func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding, bank map[int64][]bankQuarter) error {
 	for _, h := range holdings {
 		if len(h.GetGates()) == 0 || h.GetIsFund() {
 			continue
@@ -38,7 +38,7 @@ func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding) error {
 		if err != nil {
 			return fmt.Errorf("company %s: %w", h.GetSymbol(), err)
 		}
-		var r rows
+		r := rows{bank: bank[c.ID]}
 		if r.fundamentals, err = s.queries.ListFundamentalsByCompany(ctx, c.ID); err != nil {
 			return err
 		}
@@ -46,9 +46,6 @@ func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding) error {
 			return err
 		}
 		if r.ownership, err = s.queries.ListOwnershipHistory(ctx, c.ID); err != nil {
-			return err
-		}
-		if r.bank, err = s.queries.ListBankMetricsByCompany(ctx, c.ID); err != nil {
 			return err
 		}
 		for _, g := range h.GetGates() {
@@ -66,6 +63,10 @@ func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding) error {
 				series(g.GetMetric(), h, r),
 			)
 			g.Verdict, g.Value, g.Prior, g.Period, g.Source = v.Verdict, v.Value, v.Prior, v.Period, v.Source
+			g.SourceName = v.SourceName
+			if v.Value == nil {
+				g.LastKnown = lastKnown(r.bank, g.GetMetric())
+			}
 		}
 	}
 	return nil
@@ -258,7 +259,7 @@ func caps(p *ntxv1.GetPortfolioResponse, r sqlc.Rule, plants []sqlc.HydroPlant) 
 		detail := func(verdict, name string, cap float64) {
 			h.CapVerdict = verdict
 			out = append(out, &ntxv1.Cap{Rule: "Single holding", Verdict: verdict, Detail: fmt.Sprintf(
-				"%s %.1f%% of the %s%% %s cap", h.GetSymbol(), h.GetWeightPercent(), num(cap), name,
+				"%s %.1f%% against the %s%% %s cap", h.GetSymbol(), h.GetWeightPercent(), num(cap), name,
 			)})
 		}
 		switch {
@@ -295,7 +296,7 @@ func sectorCap(sectors map[string]float64, cap float64) *ntxv1.Cap {
 		return c
 	}
 	figure := func(name string) string {
-		return fmt.Sprintf("%s %.1f%% of the %s%% sector cap", name, sectors[name], num(cap))
+		return fmt.Sprintf("%s %.1f%% against the %s%% sector cap", name, sectors[name], num(cap))
 	}
 	var over []string
 	for _, name := range names {
@@ -334,7 +335,7 @@ func basinCap(holdings []*ntxv1.Holding, plants []sqlc.HydroPlant) *ntxv1.Cap {
 	}
 	c := &ntxv1.Cap{Rule: "One hydro per basin", Verdict: Holds, Detail: "no basin held twice"}
 	if len(shared) > 0 {
-		c.Verdict, c.Detail = Triggered, strings.Join(shared, "; ")
+		c.Verdict, c.Detail = Triggered, strings.Join(shared, ", ")
 	}
 	return c
 }
@@ -522,7 +523,7 @@ func (s *Service) validGate(ctx context.Context, symbol string, m *ntxv1.UpsertG
 			return errors.New("a metric gate needs a direction")
 		}
 		if _, err := s.queries.GetCompany(ctx, symbol); errors.Is(err, sql.ErrNoRows) {
-			return errors.New("gates read filings; a fund has none")
+			return errors.New("a fund has no filings for a metric gate to read")
 		} else if err != nil {
 			return err
 		}
@@ -559,7 +560,7 @@ func (s *Service) GetHoldingStory(
 	if res.BonusHint, err = s.bonusHint(ctx, h); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	if res.BankMetrics, err = s.bankRows(ctx, h); err != nil {
+	if res.BankFigures, err = s.storyFigures(ctx, h); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(res), nil
@@ -596,7 +597,7 @@ func (s *Service) bonusHint(ctx context.Context, h *ntxv1.Holding) (string, erro
 		approved = ", approved " + a.SubmittedDate.String
 	}
 	return fmt.Sprintf(
-		"A %s%% bonus for FY %s%s, is not yet credited in the book.",
+		"A %s%% bonus for FY %s%s, is not yet in your transactions.",
 		num(a.BonusPercentage.Float64), fy, approved,
 	), nil
 }

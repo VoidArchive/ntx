@@ -7,6 +7,8 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	import { basis, differs, usual, usualDates } from '#lib/as-of.js';
+	import Figure from '#lib/components/Figure.svelte';
+	import { compareHref, MOST } from '#lib/compare.js';
 	import { isLender, sectorNames, symbolList } from '#lib/utils.js';
 
 	let { data }: { data: PageData } = $props();
@@ -15,6 +17,8 @@
 	const sectors = Object.entries(sectorNames)
 		.map(([value, label]) => ({ value: Number(value), label }))
 		.filter((s) => s.value !== Sector.MUTUAL_FUND);
+
+	const lenders = sectors.map((s) => s.value).filter(isLender);
 
 	// Range filters, read from `<key>_min` and `<key>_max`; `value` is the row's figure in the input's unit.
 	type Range = {
@@ -83,6 +87,9 @@
 	let sectorFilter = $derived(
 		new SvelteSet((params.get('sector') ?? '').split(',').filter(Boolean).map(Number))
 	);
+	let allLenders = $derived(lenders.every((v) => sectorFilter.has(v)));
+	// The Lenders chip picks four sectors but is one filter.
+	let sectorCount = $derived(sectorFilter.size - (allLenders ? lenders.length - 1 : 0));
 	let ratingFilter = $derived(params.get('rating') ?? '');
 	let sortCol = $derived(
 		allColumns.find((c) => c.param === params.get('sort')) ??
@@ -107,6 +114,13 @@
 	let hasFilters = $derived(!!(q || sectorFilter.size || ratingFilter || activeRanges.length));
 	// A link that carries a range opens on it.
 	let showFilters = $state(untrack(() => activeRanges.length > 0));
+	let filtersButton = $state<HTMLButtonElement>();
+
+	// The button that closes the panel goes away with it, so focus returns to the one that opened it.
+	function closeFilters() {
+		showFilters = false;
+		filtersButton?.focus();
+	}
 
 	function bound(f: Range, side: 'min' | 'max'): string {
 		return params.get(`${f.key}_${side}`) ?? '';
@@ -126,6 +140,11 @@
 		if (next.has(value)) next.delete(value);
 		if (!next.has(value) && !sectorFilter.has(value)) next.add(value);
 		setParams({ sector: [...next].join(',') });
+	}
+
+	function toggleLenders() {
+		const rest = [...sectorFilter].filter((v) => !isLender(v));
+		setParams({ sector: (allLenders ? rest : [...lenders, ...rest]).join(',') });
 	}
 
 	function sortBy(col: (typeof allColumns)[number]) {
@@ -206,7 +225,12 @@
 	let filterText = $derived(
 		[
 			picked ? pickedText(picked) : q.trim() && `matching “${q.trim()}”`,
-			[...sectorFilter].map((v) => sectorNames[v] ?? 'Others').join(' or '),
+			[
+				...(allLenders ? ['Lenders'] : []),
+				...[...sectorFilter]
+					.filter((v) => !allLenders || !isLender(v))
+					.map((v) => sectorNames[v] ?? 'Others')
+			].join(' or '),
 			ratingFilter && `rated ${ratingFilter}`,
 			...activeRanges.map(rangeText)
 		]
@@ -226,23 +250,33 @@
 		return min ? `${f.label} at least ${amount(min)}` : `${f.label} at most ${amount(max)}`;
 	}
 
-	// A phone row always has these four; the sorted or filtered figure joins when it is another one.
+	// A phone row always has these four; NPL and the sorted or filtered figure join when shown.
 	const phoneKeys: SortKey[] = ['pe', 'pb', 'roe', 'yield'];
 	const onFirstLine: SortKey[] = ['symbol', 'rating', 'close', 'changePercent'];
 	const rangeColumn: Record<string, SortKey> = { cap: 'marketCap', npl: 'nplPercent' };
 	let phoneColumns = $derived.by(() => {
-		const wanted = [sortCol.key, ...activeRanges.map((f) => rangeColumn[f.key] ?? f.key)];
+		const wanted = [
+			sortCol.key,
+			...(showNpl ? (['nplPercent'] as const) : []),
+			...activeRanges.map((f) => rangeColumn[f.key] ?? f.key)
+		];
 		return allColumns.filter(
 			(c) => phoneKeys.includes(c.key) || (wanted.includes(c.key) && !onFirstLine.includes(c.key))
 		);
 	});
+	// A figure from outside the four that sorts the list shares the name's line, which saves a line.
+	let besideName = $derived(
+		phoneColumns.find((c) => c.key === sortCol.key && !phoneKeys.includes(c.key))
+	);
 
 	function rank(rating: string): string {
 		return rating || (sortDesc ? '' : 'Z');
 	}
 
+	const MISSING = 'not recorded';
+
 	function num(value: number | undefined, digits = 2): string {
-		if (value === undefined) return '—';
+		if (value === undefined) return MISSING;
 		return value.toLocaleString('en-NP', {
 			minimumFractionDigits: digits,
 			maximumFractionDigits: digits
@@ -256,24 +290,27 @@
 	}
 
 	function crore(value: number | undefined, digits = 0): string {
-		return value === undefined ? '—' : num(value / 1e7, digits);
+		return value === undefined ? MISSING : num(value / 1e7, digits);
 	}
 
 	function cell(r: ScreenerRow, key: SortKey): string {
 		if (key === 'symbol') return r.symbol;
-		if (key === 'rating') return r.rating || '—';
+		if (key === 'rating') return r.rating || 'unrated';
 		if (key === 'close') return num(r.close);
 		if (key === 'changePercent')
 			return r.changePercent === undefined
-				? '—'
+				? MISSING
 				: `${r.changePercent > 0 ? '+' : ''}${num(r.changePercent)}%`;
-		if (key === 'pe' || key === 'pb') return r[key] === undefined ? '—' : `${num(r[key], 1)}x`;
+		if (key === 'pe' && r.pe === undefined && r.eps !== undefined && r.eps <= 0)
+			return r.eps < 0 ? 'none, a loss' : 'none, no profit';
+		if (key === 'pe' || key === 'pb') return r[key] === undefined ? MISSING : `${num(r[key], 1)}x`;
 		if (key === 'eps') return num(r.eps);
 		if (key === 'nplPercent') {
 			if (r.nplPercent !== undefined) return `${num(r.nplPercent)}%`;
-			return isLender(r.sector) ? 'not recorded' : '—';
+			return isLender(r.sector) ? MISSING : 'not a lender';
 		}
-		if (key === 'yield' || key === 'roe') return r[key] === undefined ? '—' : `${num(r[key], 1)}%`;
+		if (key === 'yield' || key === 'roe')
+			return r[key] === undefined ? MISSING : `${num(r[key], 1)}%`;
 		if (key === 'marketCap') return crore(r.marketCap);
 		return crore(r.turnover, 2);
 	}
@@ -288,12 +325,34 @@
 	<title>Screener · NTX</title>
 </svelte:head>
 
+{#snippet figureOf(r: ScreenerRow, col: (typeof allColumns)[number])}
+	<span><span class="text-muted-foreground">{col.label}</span> {cell(r, col.key)}</span>
+{/snippet}
+
+{#snippet chip(label: string, on: boolean, toggle: () => void, title?: string)}
+	<button
+		onclick={toggle}
+		aria-pressed={on}
+		{title}
+		class="rounded-full px-2.5 py-1 text-xs transition-colors min-[1360px]:px-1.5 {on
+			? 'bg-foreground text-background'
+			: 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground'}"
+	>
+		{label}
+	</button>
+{/snippet}
+
 <div class="mx-auto min-h-screen max-w-7xl px-4 py-6">
 	<header class="card-report">
 		<h1 class="font-serif text-3xl font-medium tracking-tight">Screener</h1>
 		<p class="mt-2 max-w-3xl font-serif text-xl leading-snug" aria-live="polite">
 			{#if hasFilters}
 				{rows.length} of {data.rows.length} companies: {filterText}.
+				{#if picked && picked.found.length > 1 && picked.found.length <= MOST}
+					<a href={compareHref(picked.found)} class="underline underline-offset-2"
+						>Compare side by side</a
+					>
+				{/if}
 			{:else}
 				{data.rows.length} companies listed on NEPSE.
 			{/if}
@@ -305,7 +364,7 @@
 				<input
 					type="search"
 					placeholder="Name, or NABIL, GBIME"
-					aria-label="Search by name or symbol; commas or spaces separate several symbols"
+					aria-label="Search by name or symbol. Separate several symbols with commas or spaces."
 					value={q}
 					oninput={(e) => setParams({ q: e.currentTarget.value })}
 					class="{inputClass} w-full sm:w-56"
@@ -314,7 +373,7 @@
 					value={ratingFilter}
 					onchange={(e) => setParams({ rating: e.currentTarget.value })}
 					aria-label="Rating"
-					class="{inputClass} max-sm:w-25 max-sm:px-1"
+					class="{inputClass} max-sm:w-28 max-sm:px-1"
 				>
 					<option value="">Any rating</option>
 					{#each ['A', 'B', 'C', 'D'] as letter (letter)}
@@ -336,21 +395,22 @@
 					<button
 						onclick={() => sortBy(sortCol)}
 						aria-label={sortDesc
-							? 'Descending; switch to ascending'
-							: 'Ascending; switch to descending'}
+							? 'Descending, switch to ascending'
+							: 'Ascending, switch to descending'}
 						class="size-8 rounded-md border border-input bg-background hover:bg-accent"
 						>{sortDesc ? '▼' : '▲'}</button
 					>
 				</span>
 				<button
+					bind:this={filtersButton}
 					onclick={() => (showFilters = !showFilters)}
 					aria-expanded={showFilters}
 					aria-controls="screener-sectors screener-ranges"
 					class={buttonClass}
 				>
 					<span class="min-[1360px]:hidden"
-						>Filters{sectorFilter.size + activeRanges.length
-							? ` (${sectorFilter.size + activeRanges.length})`
+						>Filters{sectorCount + activeRanges.length
+							? ` (${sectorCount + activeRanges.length})`
 							: ''}</span
 					>
 					<span class="max-[1360px]:hidden"
@@ -374,18 +434,14 @@
 					? 'flex'
 					: 'hidden'}"
 			>
-				{#each sectors as sector (sector.value)}
-					<button
-						onclick={() => toggleSector(sector.value)}
-						aria-pressed={sectorFilter.has(sector.value)}
-						class="rounded-full px-2.5 py-1 text-xs transition-colors min-[1360px]:px-2 {sectorFilter.has(
-							sector.value
-						)
-							? 'bg-foreground text-background'
-							: 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground'}"
-					>
-						{sector.label}
-					</button>
+				{@render chip(
+					'Lenders',
+					allLenders,
+					toggleLenders,
+					'All four lender sectors. Also shows NPL, their non-performing loans.'
+				)}
+				{#each sectors as s (s.value)}
+					{@render chip(s.label, sectorFilter.has(s.value), () => toggleSector(s.value))}
 				{/each}
 			</div>
 			<div
@@ -420,6 +476,12 @@
 					</fieldset>
 				{/each}
 			</div>
+			{#if showFilters}
+				<button onclick={closeFilters} class="{buttonClass} self-start min-[1360px]:hidden">
+					Show {rows.length}
+					{rows.length === 1 ? 'company' : 'companies'}
+				</button>
+			{/if}
 		</div>
 	</header>
 
@@ -443,11 +505,10 @@
 					>How these are worked out</summary
 				>
 				<p class="mt-2 mb-1 max-w-3xl text-sm">
-					PE, EPS and ROE are over the last four quarters where four consecutive quarters exist,
-					else from the latest filing, annualized. Book value and yield use the latest filing. A row
-					whose period or close differs from the ones above says so. The rating is one letter for
-					the published checks, with one more for lenders, on non-performing loans: at 5% or more,
-					the rating is C at best.
+					PE, EPS and ROE use the last four quarters when all four are filed, otherwise the latest
+					filing, annualized. Book value and yield use the latest filing. A row says so when its
+					period or close differs from the ones above. The rating is one letter for all the
+					published checks. Lenders have one more check, on non-performing loans. {data.ratingScale}
 				</p>
 			</details>
 		</div>
@@ -469,13 +530,13 @@
 							<span class="w-16 text-right {tone(r.changePercent)}">{cell(r, 'changePercent')}</span
 							>
 						</span>
-						<span class="block truncate text-xs text-muted-foreground">{r.name}</span>
+						<span class="flex gap-3 text-xs">
+							<span class="min-w-0 flex-1 truncate text-muted-foreground">{r.name}</span>
+							{#if besideName}{@render figureOf(r, besideName)}{/if}
+						</span>
 						<span class="flex flex-wrap gap-x-3 text-xs">
-							{#each phoneColumns as col (col.key)}
-								<span
-									><span class="text-muted-foreground">{col.label}</span>
-									{cell(r, col.key)}</span
-								>
+							{#each phoneColumns.filter((c) => c !== besideName) as col (col.key)}
+								{@render figureOf(r, col)}
 							{/each}
 							{#if own}<span class="text-muted-foreground">{own}</span>{/if}
 						</span>
@@ -551,8 +612,10 @@
 								>
 									{#if col.key === 'symbol'}
 										<a href="/company/{r.symbol}" class="font-medium hover:underline">{r.symbol}</a>
+									{:else if col.key === 'rating' && r.rating}
+										{r.rating}
 									{:else}
-										{cell(r, col.key)}
+										<Figure text={cell(r, col.key)} />
 									{/if}
 								</td>
 								{#if col.key === 'symbol'}

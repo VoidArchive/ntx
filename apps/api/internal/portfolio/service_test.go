@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
 	"github.com/voidarchive/ntx/gen/go/ntx/v1/ntxv1connect"
@@ -106,6 +107,10 @@ func TestEveryMethodRefusesWithoutTheToken(t *testing.T) {
 			},
 			"UpsertGate": func() error {
 				_, err := c.UpsertGate(ctx, connect.NewRequest(&ntxv1.UpsertGateRequest{Symbol: "MEN"}))
+				return err
+			},
+			"DeleteTransaction": func() error {
+				_, err := c.DeleteTransaction(ctx, connect.NewRequest(&ntxv1.DeleteTransactionRequest{Id: 1}))
 				return err
 			},
 			"DeleteGate": func() error {
@@ -224,8 +229,7 @@ func TestOwnerReadsWeightsWithFundsInTheDenominator(t *testing.T) {
 		t.Errorf("close day %q, fund sector %q", men.GetCloseDay(), fund.GetSector())
 	}
 	if m.GetOpening() != "Rs 1.47 lakh across 1 position and 1 fund, at the 2026-10-16 close. "+
-		"Over cap: MEN 64.9% of the 25% hard cap, Hydropower 64.9% of the 40% sector cap."+
-		" Order sheet for Kartik: Rs 12,000; no index close recorded, so the budget stands." {
+		"Over cap: MEN 64.9% against the 25% hard cap, Hydropower 64.9% against the 40% sector cap." {
 		t.Errorf("opening = %q", m.GetOpening())
 	}
 }
@@ -241,8 +245,7 @@ func TestDeletingAHoldingDropsItsRows(t *testing.T) {
 	must(t, err)
 	if len(res.Msg.GetHoldings()) != 1 ||
 		res.Msg.GetOpening() != "Rs 95,731 across 1 position, at the 2026-10-16 close. "+
-			"Over cap: MEN 100.0% of the 25% hard cap, Hydropower 100.0% of the 40% sector cap."+
-			" Order sheet for Kartik: Rs 12,000; no index close recorded, so the budget stands." {
+			"Over cap: MEN 100.0% against the 25% hard cap, Hydropower 100.0% against the 40% sector cap." {
 		t.Errorf("after delete: %d holdings, opening %q", len(res.Msg.GetHoldings()), res.Msg.GetOpening())
 	}
 	// Re-adding the symbol starts from nothing: its transactions went with it.
@@ -250,6 +253,72 @@ func TestDeletingAHoldingDropsItsRows(t *testing.T) {
 	must(t, err)
 	if again.Msg.GetHolding().GetQuantity() != 0 || len(again.Msg.GetHolding().GetTransactions()) != 0 {
 		t.Errorf("rows survived the delete: %v", again.Msg.GetHolding())
+	}
+}
+
+// An add never overwrites a holding the owner already wrote up; an edit does.
+func TestAddingAHeldSymbolIsRefused(t *testing.T) {
+	c := client(t, testToken)
+	ctx := context.Background()
+	add := &ntxv1.UpsertHoldingRequest{
+		Symbol: "men", Create: true, Status: ntxv1.HoldingStatus_HOLDING_STATUS_BUILD, TargetShares: 150,
+		CarryRs: 900, Thesis: "first", ReviewDate: "2027-01-10",
+	}
+	first, err := c.UpsertHolding(ctx, connect.NewRequest(add))
+	must(t, err)
+
+	_, err = c.UpsertHolding(
+		ctx,
+		connect.NewRequest(&ntxv1.UpsertHoldingRequest{Symbol: "MEN ", Create: true, Thesis: "second"}),
+	)
+	var refused *connect.Error
+	if !errors.As(err, &refused) || refused.Code() != connect.CodeAlreadyExists ||
+		refused.Message() != "You already have MEN. Open it to edit." {
+		t.Fatalf("second add: %v", err)
+	}
+	res, err := c.GetPortfolio(ctx, connect.NewRequest(&ntxv1.GetPortfolioRequest{}))
+	must(t, err)
+	if hs := res.Msg.GetHoldings(); len(hs) != 1 || !proto.Equal(hs[0], first.Msg.GetHolding()) {
+		t.Fatalf("the refused add changed the row: %v", hs)
+	}
+
+	edit, err := c.UpsertHolding(ctx, connect.NewRequest(&ntxv1.UpsertHoldingRequest{Symbol: "MEN", Thesis: "second"}))
+	must(t, err)
+	if h := edit.Msg.GetHolding(); h.GetThesis() != "second" || h.GetCarryRs() != 0 {
+		t.Errorf("edit stored %v", h)
+	}
+}
+
+// A purchase a later sale needs stays; the sale can go, and then the purchase can.
+func TestRemovingATransaction(t *testing.T) {
+	c := client(t, testToken)
+	book(t, c)
+	ctx := context.Background()
+	sale, err := c.AddTransaction(ctx, connect.NewRequest(&ntxv1.AddTransactionRequest{
+		Symbol: "MEN", Day: "2026-11-09", Kind: ntxv1.TransactionKind_TRANSACTION_KIND_SELL, Quantity: 50, Price: 700,
+	}))
+	must(t, err)
+	men := func() *ntxv1.Holding {
+		res, err := c.GetPortfolio(ctx, connect.NewRequest(&ntxv1.GetPortfolioRequest{}))
+		must(t, err)
+		return res.Msg.GetHoldings()[0]
+	}
+	remove := func(id int64) string {
+		if _, err := c.DeleteTransaction(ctx, connect.NewRequest(&ntxv1.DeleteTransactionRequest{Id: id})); err != nil {
+			return err.Error()
+		}
+		return ""
+	}
+	bought := men().GetTransactions()[0].GetId()
+	want := "invalid_argument: without it you held 24 shares on 2026-11-09, 26 fewer than the sale of 50"
+	if got := remove(bought); got != want || men().GetQuantity() != 94 {
+		t.Fatalf("purchase under a sale: %q, %d shares", got, men().GetQuantity())
+	}
+	if got := remove(sale.Msg.GetTransaction().GetId()) + remove(bought); got != "" || men().GetQuantity() != 24 {
+		t.Fatalf("sale then purchase: %q, %d shares", got, men().GetQuantity())
+	}
+	if got := remove(bought); got != "not_found: this transaction is already removed" {
+		t.Errorf("twice: %q", got)
 	}
 }
 
@@ -289,7 +358,7 @@ func TestTransactionDatesAreReadInNepal(t *testing.T) {
 		t.Errorf("tomorrow: %q", got)
 	}
 	if got := add("2026-02-10", sell, 50); got !=
-		"invalid_argument: the sale of 50 on 2026-02-10 is 50 short: 0 shares held then" {
+		"invalid_argument: you held 0 shares on 2026-02-10, 50 fewer than the sale of 50" {
 		t.Errorf("sale before the purchase: %q", got)
 	}
 }
@@ -394,15 +463,14 @@ func TestGatesAndCapsOnTheBook(t *testing.T) {
 		)
 	}
 	assertCaps(t, m.GetCaps(), []string{
-		"Single holding: triggered, MEN 62.0% of the 25% hard cap",
-		"Sector cap: triggered, Hydropower 66.5% of the 40% sector cap",
+		"Single holding: triggered, MEN 62.0% against the 25% hard cap",
+		"Sector cap: triggered, Hydropower 66.5% against the 40% sector cap",
 		"Positions: holds, 2 of 8",
 		"One hydro per basin: triggered, Gandaki basin: MEN and SAHAS",
 	})
 	if m.GetOpening() != "Rs 1.54 lakh across 2 positions and 1 fund, at the 2026-10-16 close. "+
 		"1 gate triggered: MEN Weight above 20%. 1 gate needs data. "+
-		"Over cap: MEN 62.0% of the 25% hard cap, Hydropower 66.5% of the 40% sector cap, Gandaki basin: MEN and SAHAS."+
-		" Order sheet for Kartik: Rs 12,000; no index close recorded, so the budget stands." {
+		"Over cap: MEN 62.0% against the 25% hard cap, Hydropower 66.5% against the 40% sector cap, Gandaki basin: MEN and SAHAS." {
 		t.Errorf("opening = %q", m.GetOpening())
 	}
 	if m.GetRules().GetSoftCapPercent() != 20 || m.GetRules().GetMaxPositions() != 8 ||
@@ -434,14 +502,13 @@ func TestOverTheSoftCapReadsWatch(t *testing.T) {
 		t.Errorf("MEN cap %q", men.GetCapVerdict())
 	}
 	assertCaps(t, res.Msg.GetCaps(), []string{
-		"Single holding: watch, MEN 21.3% of the 20% soft cap",
-		"Sector cap: triggered, Mutual Fund 78.7% of the 40% sector cap",
+		"Single holding: watch, MEN 21.3% against the 20% soft cap",
+		"Sector cap: triggered, Mutual Fund 78.7% against the 40% sector cap",
 		"Positions: holds, 1 of 7",
 		"One hydro per basin: holds, no basin held twice",
 	})
 	if res.Msg.GetOpening() != "Rs 4.49 lakh across 1 position and 1 fund, at the 2026-10-16 close. "+
-		"Over cap: MEN 21.3% of the 20% soft cap, Mutual Fund 78.7% of the 40% sector cap."+
-		" Order sheet for Kartik: Rs 12,000; no index close recorded, so the budget stands." {
+		"Over cap: MEN 21.3% against the 20% soft cap, Mutual Fund 78.7% against the 40% sector cap." {
 		t.Errorf("opening = %q", res.Msg.GetOpening())
 	}
 }
@@ -487,7 +554,7 @@ func TestGateEditsAndTheBonusHint(t *testing.T) {
 	}
 	sahas, err := c.GetHoldingStory(ctx, connect.NewRequest(&ntxv1.GetHoldingStoryRequest{Symbol: "SAHAS"}))
 	must(t, err)
-	if sahas.Msg.GetBonusHint() != "A 10% bonus for FY 2082/83, approved 2026-10-20, is not yet credited in the book." {
+	if sahas.Msg.GetBonusHint() != "A 10% bonus for FY 2082/83, approved 2026-10-20, is not yet in your transactions." {
 		t.Errorf("SAHAS hint %q", sahas.Msg.GetBonusHint())
 	}
 
@@ -553,10 +620,9 @@ func TestOrderSheetAndCalendarOnTheBook(t *testing.T) {
 	c, q := clientAndDB(t, testToken)
 	book(t, c)
 	ctx := context.Background()
-	for i, close := range []float64{2000, 2300, 2600, 2900, 3000, 2050} {
+	for _, row := range closes(2050) {
 		must(t, q.UpsertMarketDay(ctx, sqlc.UpsertMarketDayParams{
-			BusinessDate: time.Date(2026, time.June+time.Month(i), 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly),
-			IndexClose:   close,
+			BusinessDate: row.BusinessDate, IndexClose: row.IndexClose,
 		}))
 	}
 	gate(t, c, &ntxv1.UpsertGateRequest{
@@ -572,9 +638,9 @@ func TestOrderSheetAndCalendarOnTheBook(t *testing.T) {
 		sh.GetLines()[0].GetNote() != "over the soft cap" {
 		t.Errorf("sheet %v", sh)
 	}
-	want := "Order sheet for Kartik: Rs 24,000, 2x the Rs 12,000 budget with the index at 2050.00 on 2026-11-01, " +
-		"in the bottom quarter of its 52-week closes, 2000.00 to 3000.00."
-	if sh.GetOpening() != want || !strings.HasSuffix(res.Msg.GetOpening(), want) {
+	want := "Your budget for Kartik is Rs 24,000, 2x the usual Rs 12,000. The index closed at 2050.00 on 2026-11-09, " +
+		"in the bottom quarter of its 52-week closes, which run from 2000.00 to 3000.00."
+	if sh.GetOpening() != want || strings.Contains(res.Msg.GetOpening(), "Your budget") {
 		t.Errorf("sheet opening %q\nlede %q", sh.GetOpening(), res.Msg.GetOpening())
 	}
 	var days []string
@@ -583,7 +649,7 @@ func TestOrderSheetAndCalendarOnTheBook(t *testing.T) {
 	}
 	if !slices.Equal(
 		days,
-		[]string{"2026-11-16 MEN Q1 2083/84 filing due", "2027-01-16 MEN re-check: Plant damage reported"},
+		[]string{"2026-11-16 MEN Q1 2083/84 filing due", "2027-01-16 MEN check again: Plant damage reported"},
 	) {
 		t.Errorf("calendar %q", days)
 	}
@@ -685,7 +751,7 @@ func TestCandidatesOnTheBook(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("candidates %q, want %q", got, want)
 	}
-	if res.Msg.GetCandidatesOpening() != "Positions stand at 1 of 8; a new scrip needs a sale first. 2 companies pass the rules and 3 are turned away." {
+	if res.Msg.GetCandidatesOpening() != "Your rule: a new company needs a sale first. You hold 1 of 8 positions. 2 companies pass the rules and 3 are turned away." {
 		t.Errorf("opening %q", res.Msg.GetCandidatesOpening())
 	}
 }

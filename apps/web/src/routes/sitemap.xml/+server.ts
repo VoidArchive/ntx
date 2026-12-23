@@ -10,6 +10,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	const pages = [
 		'',
 		'/screener',
+		'/compare',
 		'/hydro',
 		'/mutual-funds',
 		...navData.map((f) => `/mutual-funds/${f.symbol}`)

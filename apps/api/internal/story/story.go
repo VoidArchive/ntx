@@ -341,7 +341,7 @@ func earnings(c sqlc.Company, quarters []filing, annual map[fiscal.Year]sqlc.Fun
 		}
 		text := "EPS was " + sentenceList(parts) + "."
 		out = append(out, claim("earnings", text, *cur.eps, "Rs"))
-		if c.Sector == hydroSector && cur.quarter == fiscal.Q1 && annualized != nil {
+		if c.Sector == hydroSector && cur.quarter == fiscal.Q1 && annualized != nil && *annualized > 0 {
 			out = append(
 				out,
 				claim(
@@ -609,7 +609,7 @@ func valuation(cur filing, q *Quote, strips []Strip) []Claim {
 			out,
 			claim(
 				fmt.Sprintf(
-					"PE is %.2fx at Rs %.2f, against a sector median of %.2fx (%d profitable).",
+					"PE is %.2fx at Rs %.2f, against a sector median of %.2fx (%d with a PE).",
 					*pe.Value,
 					q.Close,
 					pe.Sector.Median,

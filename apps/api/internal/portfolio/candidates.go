@@ -35,7 +35,7 @@ type priced struct {
 var letterRank = map[string]int{"A": 0, "B": 1, "C": 2, "D": 3}
 
 // rulebook is what the rules compare a company against: what is held, each sector's
-// value, the basins the owner's plants sit in, the owner's bank rows and the newest
+// value, the basins the owner's plants sit in, the lenders' figures and the newest
 // quarter each sector has filed.
 type rulebook struct {
 	held        map[string]bool
@@ -45,7 +45,7 @@ type rulebook struct {
 	total       float64
 	medians     map[string]float64 // sector PE medians
 	pes         map[int64]priced
-	bank        map[int64][]sqlc.ListBankMetricsRow
+	bank        map[int64][]bankQuarter
 	newest      map[string]filing // by sector
 	rules       sqlc.Rule
 	minRank     int
@@ -57,13 +57,13 @@ func bookOf(
 	p *ntxv1.GetPortfolioResponse,
 	r sqlc.Rule,
 	plants []sqlc.HydroPlant,
-	bank []sqlc.ListBankMetricsRow,
+	bank map[int64][]bankQuarter,
 	today time.Time,
 ) rulebook {
 	b := rulebook{
 		held: map[string]bool{}, sectorValue: map[string]float64{}, heldBasins: map[string]string{},
 		basins: map[string][]string{}, total: p.GetTotalValue(), medians: sectorMedians(rows, pes), pes: pes,
-		bank: map[int64][]sqlc.ListBankMetricsRow{}, newest: newestFilings(rows, today), rules: r,
+		bank: bank, newest: newestFilings(rows, today), rules: r,
 	}
 	// A watched symbol is already tracked, so it is no candidate; only shares held
 	// count toward a sector or occupy a basin.
@@ -82,9 +82,6 @@ func bookOf(
 		if _, taken := b.heldBasins[pl.Basin]; withShares[pl.Symbol] && !taken {
 			b.heldBasins[pl.Basin] = pl.Symbol
 		}
-	}
-	for _, m := range bank {
-		b.bank[m.CompanyID] = append(b.bank[m.CompanyID], m)
 	}
 	rank, ok := letterRank[strings.ToUpper(r.CandidateMinRating)]
 	if !ok {
@@ -128,7 +125,7 @@ func newestFilings(rows []sqlc.ListScreenerRow, today time.Time) map[string]fili
 }
 
 // candidates reads every listed company against the owner's rules (GLOSSARY:
-// Candidates): each passes, needs data (a lender without its bank row) or is turned
+// Candidates): each passes, needs data (a lender missing a ruled figure) or is turned
 // away with the rule named. pes are each company's PE by id, as the screener prices it.
 func candidates(
 	rows []sqlc.ListScreenerRow,
@@ -136,7 +133,7 @@ func candidates(
 	p *ntxv1.GetPortfolioResponse,
 	r sqlc.Rule,
 	plants []sqlc.HydroPlant,
-	bank []sqlc.ListBankMetricsRow,
+	bank map[int64][]bankQuarter,
 	today time.Time,
 ) []*ntxv1.Candidate {
 	b := bookOf(rows, pes, p, r, plants, bank, today)
@@ -226,7 +223,7 @@ func (b rulebook) basin(row sqlc.ListScreenerRow, c *ntxv1.Candidate) string {
 	c.Basin = strings.Join(basins, ", ")
 	for _, x := range basins {
 		if held, taken := b.heldBasins[x]; b.rules.OneHydroPerBasin != 0 && taken {
-			return fmt.Sprintf("a plant in the %s basin, which %s already occupies", x, held)
+			return fmt.Sprintf("a plant in the %s basin, where you already hold %s", x, held)
 		}
 	}
 	return ""
@@ -240,8 +237,8 @@ func (b rulebook) entry(row sqlc.ListScreenerRow, c *ntxv1.Candidate) string {
 	c.CostRs = float64(c.Shares) * c.Close
 	// An empty book has no sector to cap.
 	if b.total > 0 && b.standing(row.Sector, c.CostRs) >= r.SectorCapPercent {
-		return fmt.Sprintf("%s would stand at %.1f%% after a Rs %s entry, over the %s%% cap",
-			row.Sector, b.standing(row.Sector, c.CostRs), rupees(c.CostRs), num(r.SectorCapPercent))
+		return fmt.Sprintf("a Rs %s entry would take %s to %.1f%%, over the %s%% cap",
+			rupees(c.CostRs), row.Sector, b.standing(row.Sector, c.CostRs), num(r.SectorCapPercent))
 	}
 	if r.MonthlyBudgetRs > 0 {
 		c.Months = c.CostRs / r.MonthlyBudgetRs
@@ -269,16 +266,16 @@ func (b rulebook) price(row sqlc.ListScreenerRow, c *ntxv1.Candidate) {
 		}
 	}
 	if newest, ok := b.newest[row.Sector]; ok && f.rank() < newest.rank() {
-		c.Behind = fmt.Sprintf("priced on %s; the sector has filed %s", f.period(), newest.period())
+		c.Behind = fmt.Sprintf("priced on %s, but its sector has filed %s", f.period(), newest.period())
 	}
 }
 
-// lender reads the owner's bank row for the company's latest filed quarter (or a newer
-// one the owner typed from the PDF before the sync caught up) against the ceilings. No
-// row, or a row missing a ruled figure, is Needs data: an unchecked lender never passes.
+// lender reads the figures for the company's latest filed quarter (or a newer one, typed or
+// published before the sync caught up) against the ceilings. A missing ruled figure is
+// Needs data: an unchecked lender never passes.
 func (b rulebook) lender(row sqlc.ListScreenerRow, c *ntxv1.Candidate) {
 	r := b.rules
-	period := b.bankRow(row, c)
+	period := b.bankFigures(row, c)
 	var missing, failed []string
 	for _, k := range []struct {
 		name  string
@@ -323,49 +320,36 @@ func (b rulebook) lender(row sqlc.ListScreenerRow, c *ntxv1.Candidate) {
 	}
 }
 
-// bankRow copies the owner's newest bank row at or after the company's latest filed
-// quarter onto the candidate and names the quarter the lender rules speak of.
-func (b rulebook) bankRow(row sqlc.ListScreenerRow, c *ntxv1.Candidate) string {
+// bankFigures copies the newest quarter's figures at or after the company's latest filing
+// onto the candidate, and every other known figure with the older quarter it is from. It
+// names the quarter the lender rules speak of.
+func (b rulebook) bankFigures(row sqlc.ListScreenerRow, c *ntxv1.Candidate) string {
+	bank := b.bank[row.ID]
 	latest, filed := latestFiling(row)
-	var m *sqlc.ListBankMetricsRow
-	for i := range b.bank[row.ID] {
-		x := &b.bank[row.ID][i]
-		f, ok := bankFiling(*x)
-		if !ok || (filed && f.rank() < latest.rank()) {
-			continue
+	period := "its latest quarter"
+	if filed {
+		period = latest.period()
+		c.MetricsPeriod = period
+	}
+	var now bankQuarter
+	if n := len(bank); n > 0 && (!filed || bank[n-1].rank() >= latest.rank()) {
+		now = bank[n-1]
+		period = now.period()
+		c.MetricsPeriod = period
+	}
+	c.NplPercent, c.CarPercent = now.value("npl_percent"), now.value("car_percent")
+	c.DistributableProfit = now.value("distributable_profit")
+	for _, metric := range bankFigures {
+		if f := cmp.Or(now.figures[metric], lastKnown(bank, metric)); f != nil {
+			c.Figures = append(c.Figures, f)
 		}
-		if m == nil || f.rank() > mustFiling(*m).rank() {
-			m = x
+	}
+	for _, f := range figuresOf(bank) {
+		if f.GetTyped() {
+			c.TypedFigures = append(c.TypedFigures, f)
 		}
 	}
-	switch {
-	case m != nil:
-		c.NplPercent, c.CarPercent = optional(m.NplPercent), optional(m.CarPercent)
-		c.DistributableProfit = optional(m.DistributableProfit)
-		c.MetricsPeriod, c.MetricsSource = mustFiling(*m).period(), m.SourceUrl
-		return c.MetricsPeriod
-	case filed:
-		return latest.period()
-	}
-	return "its latest quarter"
-}
-
-func bankFiling(m sqlc.ListBankMetricsRow) (filing, bool) {
-	y, err := fiscal.ParseYear(m.FiscalYear)
-	if err != nil {
-		return filing{}, false
-	}
-	q, err := fiscal.ParseQuarter(m.Quarter)
-	if err != nil || q == fiscal.Annual {
-		return filing{}, false
-	}
-	return filing{year: y, quarter: q}, true
-}
-
-// mustFiling is bankFiling for a row bankFiling already accepted.
-func mustFiling(m sqlc.ListBankMetricsRow) filing {
-	f, _ := bankFiling(m)
-	return f
+	return period
 }
 
 // money prints a signed rupee amount in crore above one crore, else as rupees does.
@@ -407,7 +391,7 @@ func sectorMedians(rows []sqlc.ListScreenerRow, pes map[int64]priced) map[string
 // candidatesOpening states the owner's standing rule from the note, then each verdict's count.
 func candidatesOpening(cands []*ntxv1.Candidate, p *ntxv1.GetPortfolioResponse, r sqlc.Rule) string {
 	head := fmt.Sprintf(
-		"Positions stand at %d of %d; a new scrip needs a sale first.",
+		"Your rule: a new company needs a sale first. You hold %d of %d positions.",
 		p.GetPositions(),
 		r.MaxPositions,
 	)

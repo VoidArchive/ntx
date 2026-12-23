@@ -73,7 +73,7 @@ export const load = async ({ params, cookies, url }) => {
 		};
 	} catch (err) {
 		if (err instanceof ConnectError && err.code === Code.NotFound) {
-			throw error(404, 'equity not found');
+			throw error(404, `No company has the symbol ${symbol}.`);
 		}
 		throw error(500, err instanceof Error ? err.message : 'Unknown error');
 	}

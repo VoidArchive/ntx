@@ -12,7 +12,7 @@ export async function load({ params, url }) {
 	const fund = funds.find((f) => f.symbol === symbol);
 
 	if (!fund) {
-		throw error(404, `Fund ${params.symbol} not found`);
+		throw error(404, `No fund has the symbol ${params.symbol}.`);
 	}
 
 	return { fund, funds };

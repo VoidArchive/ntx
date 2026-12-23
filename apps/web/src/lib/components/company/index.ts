@@ -10,3 +10,4 @@ export { default as PayoutBars } from './PayoutBars.svelte';
 export { default as Snowflake } from './Snowflake.svelte';
 export { default as RatioHistory } from './RatioHistory.svelte';
 export { default as PeerBars } from './PeerBars.svelte';
+export { default as Fold } from './Fold.svelte';

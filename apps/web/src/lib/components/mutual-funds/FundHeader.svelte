@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Fund } from '#lib/types/fund.js';
 	import FundStats from './FundStats.svelte';
-	import { fundOpeningSentence, fundProvenance } from './story.js';
+	import { fromPar, fundOpeningSentence, fundProvenance } from './story.js';
 
 	interface Props {
 		fund: Fund;
@@ -9,8 +9,6 @@
 
 	let { fund }: Props = $props();
 
-	// NEPSE open-end funds issue units at Rs 10.
-	let fromPar = $derived(((fund.nav_per_unit - 10) / 10) * 100);
 	let initials = $derived(
 		fund.fund_name
 			.split(/\s+/)
@@ -20,9 +18,6 @@
 			.join('')
 			.toUpperCase()
 	);
-	function tone(value: number): string {
-		return value > 0 ? 'text-positive' : value < 0 ? 'text-negative' : 'text-primary';
-	}
 </script>
 
 <header class="card-report">
@@ -64,7 +59,7 @@
 				>
 				<span class="text-sm tabular-nums">
 					<span class="text-muted-foreground">from par</span>
-					<span class={tone(fromPar)}>{fromPar > 0 ? '+' : ''}{fromPar.toFixed(2)}%</span>
+					{fromPar(fund)}
 				</span>
 			</p>
 			<div class="mt-5">

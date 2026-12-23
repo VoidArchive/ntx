@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { formatLarge } from '#lib/utils.js';
-	import { FundCard, fundProvenance } from '#lib/components/mutual-funds/index.js';
+	import { FundCard, fromPar, fundProvenance } from '#lib/components/mutual-funds/index.js';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import List from '@lucide/svelte/icons/list';
 	import type { Fund } from '#lib/types/fund.js';
@@ -27,18 +27,16 @@
 			: f.holdings_disclosure === 'top10'
 				? 'top 10 only'
 				: 'not published';
-	// Sign and glyph carry direction, so colour is never the only signal.
-	const arrow = (v: number) => `${v > 0 ? '▲' : v < 0 ? '▼' : '■'} ${Math.abs(v).toFixed(1)}%`;
-	const tone = (v: number) =>
-		v > 0 ? 'text-positive' : v < 0 ? 'text-negative' : 'text-muted-foreground';
-	const parChange = (f: Fund) => ((f.nav_per_unit - 10) / 10) * 100;
 	// The header names the report month; a column repeats it only when a fund's differs.
 	let monthsDiffer = $derived(new Set(data.funds.map((f) => f.report_date_nepali)).size > 1);
 </script>
 
 <svelte:head>
 	<title>Mutual Funds | NTX</title>
-	<meta name="description" content="NEPSE Open-End Mutual Funds NAV and Portfolio Analysis" />
+	<meta
+		name="description"
+		content="NAV, net assets and holdings of the open-end mutual funds of Nepal"
+	/>
 </svelte:head>
 
 <div class="min-h-screen">
@@ -50,9 +48,9 @@
 				<h1 class="font-serif text-3xl font-medium tracking-tight">Mutual funds</h1>
 				<!-- The sentence first, as on every page. -->
 				<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
-					{data.funds.length} open-end funds hold Rs {formatLarge(totalAUM)} in net assets; {abovePar.length}
-					are above the Rs 10 par and {belowPar.length} below. The highest NAV is {bestFund?.symbol}
-					at Rs {bestFund?.nav_per_unit.toFixed(2)}.
+					{data.funds.length} open-end funds hold Rs {formatLarge(totalAUM)} in net assets. {abovePar.length}
+					are above the Rs 10 par and {belowPar.length} are below it. {bestFund?.symbol} has the highest
+					NAV, Rs {bestFund?.nav_per_unit.toFixed(2)}.
 				</p>
 				<p class="mt-2 text-sm text-muted-foreground">{provenance}</p>
 			</div>
@@ -107,8 +105,9 @@
 										><span class="text-xs text-muted-foreground">NAV</span>
 										{fund.nav_per_unit.toFixed(2)}</span
 									>
-									<span class="w-16 text-right {tone(parChange(fund))}"
-										>{arrow(parChange(fund))}</span
+									<span class="w-28 text-right"
+										><span class="text-xs text-muted-foreground">from par</span>
+										{fromPar(fund)}</span
 									>
 								</span>
 								<span class="block truncate text-xs text-muted-foreground">{fund.fund_name}</span>
@@ -136,7 +135,7 @@
 								<th class="py-2 text-left font-normal">Fund</th>
 								<th class="py-2 text-left font-normal">Name</th>
 								<th class="py-2 text-right font-normal">NAV</th>
-								<th class="py-2 text-right font-normal">From par</th>
+								<th class="py-2 text-right font-normal">From Rs 10 par</th>
 								<th class="py-2 text-right font-normal">Net assets</th>
 								<th class="py-2 text-left font-normal">Holdings</th>
 								{#if monthsDiffer}<th class="py-2 text-left font-normal">Report</th>{/if}
@@ -144,7 +143,6 @@
 						</thead>
 						<tbody>
 							{#each data.funds as fund (fund.symbol)}
-								{@const fromPar = parChange(fund)}
 								<tr class="border-b border-border/50 hover:bg-accent/40">
 									<td class="py-1.5">
 										<a href="/mutual-funds/{fund.symbol}" class="font-medium hover:underline"
@@ -155,9 +153,7 @@
 										>{fund.fund_name}</td
 									>
 									<td class="py-1.5 text-right">{fund.nav_per_unit.toFixed(2)}</td>
-									<td class="py-1.5 text-right {tone(fromPar)}">
-										{arrow(fromPar)}
-									</td>
+									<td class="py-1.5 text-right">{fromPar(fund)}</td>
 									<td class="py-1.5 text-right">{formatLarge(fund.net_assets)}</td>
 									<td class="py-1.5 text-muted-foreground">
 										{disclosure(fund)}

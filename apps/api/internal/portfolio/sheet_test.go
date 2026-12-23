@@ -43,7 +43,7 @@ func TestOrderSheetBuysWholeLotsAndCarriesTheRest(t *testing.T) {
 			t.Errorf("%s = %.2f, want %.2f", name, got[0], got[1])
 		}
 	}
-	if one.GetOpening() != "Order sheet for Mangsir: Rs 12,000; no index close recorded, so the budget stands." {
+	if one.GetOpening() != "NTX has no index closes yet. The budget stays at Rs 12,000 until it has a full year." {
 		t.Errorf("opening = %q", one.GetOpening())
 	}
 }
@@ -79,10 +79,16 @@ func TestOrderSheetListsFrozenAndCappedHoldingsWithoutSpend(t *testing.T) {
 	}
 }
 
+// closes is a year of weekday closes cycling through 2,000 to 3,000, the latest on 2026-11-09.
 func closes(latest float64) []sqlc.ListIndexClosesRow {
+	last := time.Date(2026, time.November, 9, 0, 0, 0, 0, time.UTC)
 	var rows []sqlc.ListIndexClosesRow
-	for i := 0; i <= 10; i++ {
-		rows = append(rows, sqlc.ListIndexClosesRow{BusinessDate: "2026-01-01", IndexClose: 2000 + 100*float64(i)})
+	for d := last.AddDate(0, 0, -364); d.Before(last); d = d.AddDate(0, 0, 1) {
+		if d.Weekday() != time.Saturday && d.Weekday() != time.Sunday {
+			rows = append(rows, sqlc.ListIndexClosesRow{
+				BusinessDate: d.Format(time.DateOnly), IndexClose: 2000 + 100*float64(len(rows)%11),
+			})
+		}
 	}
 	return append(rows, sqlc.ListIndexClosesRow{BusinessDate: "2026-11-09", IndexClose: latest})
 }
@@ -93,12 +99,12 @@ func TestMultiplierFollowsTheIndexInItsYear(t *testing.T) {
 		latest, want float64
 		opening      string
 	}{
-		{2100, 2, "Order sheet for Mangsir: Rs 24,000, 2x the Rs 12,000 budget with the index at 2100.00 on 2026-11-09, " +
-			"in the bottom quarter of its 52-week closes, 2000.00 to 3000.00."},
-		{2400, 1.5, "Order sheet for Mangsir: Rs 18,000, 1.5x the Rs 12,000 budget with the index at 2400.00 on 2026-11-09, " +
-			"below the median of its 52-week closes, 2000.00 to 3000.00."},
-		{2800, 1, "Order sheet for Mangsir: Rs 12,000, the index at 2800.00 on 2026-11-09 " +
-			"above the median of its 52-week closes, 2000.00 to 3000.00."},
+		{2100, 2, "Your budget for Mangsir is Rs 24,000, 2x the usual Rs 12,000. The index closed at 2100.00 on 2026-11-09, " +
+			"in the bottom quarter of its 52-week closes, which run from 2000.00 to 3000.00."},
+		{2400, 1.5, "Your budget for Mangsir is Rs 18,000, 1.5x the usual Rs 12,000. The index closed at 2400.00 on 2026-11-09, " +
+			"below the median of its 52-week closes, which run from 2000.00 to 3000.00."},
+		{2800, 1, "Your budget for Mangsir is Rs 12,000. The index closed at 2800.00 on 2026-11-09, " +
+			"above the median of its 52-week closes, which run from 2000.00 to 3000.00."},
 	} {
 		s := sheet("Mangsir", defaults, closes(tc.latest), nil)
 		if s.GetMultiplier() != tc.want || s.GetOpening() != tc.opening {
@@ -107,12 +113,29 @@ func TestMultiplierFollowsTheIndexInItsYear(t *testing.T) {
 	}
 }
 
-// A lone close is its own low and high; it must not double the budget.
-func TestTooFewClosesLeaveTheBudgetAlone(t *testing.T) {
-	s := sheet("Mangsir", defaults, closes(2100)[11:], nil)
-	if s.GetMultiplier() != 1 ||
-		s.GetOpening() != "Order sheet for Mangsir: Rs 12,000; only 1 index close in the last 52 weeks, so the budget stands." {
-		t.Errorf("%gx %q", s.GetMultiplier(), s.GetOpening())
+// Closes that do not cover a year, by span or by count, must not scale the budget.
+func TestLessThanAYearOfClosesLeavesTheBudgetAlone(t *testing.T) {
+	year := closes(2000)
+	var sparse []sqlc.ListIndexClosesRow
+	for i, c := range year {
+		if i%2 == 0 || i == len(year)-1 {
+			sparse = append(sparse, c)
+		}
+	}
+	for name, tc := range map[string]struct {
+		index []sqlc.ListIndexClosesRow
+		have  string
+	}{
+		"one close":        {year[len(year)-1:], "1 index close, since 2026-11-09"},
+		"six weeks":        {year[len(year)-30:], "30 index closes, since 2026-09-29"},
+		"eleven months":    {year[len(year)-239:], "239 index closes, since 2025-12-10"},
+		"half are missing": {sparse, "131 index closes, since 2025-11-10"},
+	} {
+		s := sheet("Mangsir", defaults, tc.index, nil)
+		want := "NTX has " + tc.have + ". The budget stays at Rs 12,000 until it has a full year."
+		if s.GetMultiplier() != 1 || s.GetBudgetRs() != 12000 || s.GetOpening() != want {
+			t.Errorf("%s: %gx %q", name, s.GetMultiplier(), s.GetOpening())
+		}
 	}
 	// Twelve closes with an even count: the median averages the two middle values.
 	if m := median([]float64{1, 2, 3, 4}); m != 2.5 {
@@ -136,7 +159,7 @@ func TestCalendarListsFilingsReviewsAndTicksSoonestFirst(t *testing.T) {
 		"2026-11-16 MEN Q1 2083/84 filing due",
 		"2026-11-16 MNBBL Q1 2083/84 filing due",
 		"2027-01-15 MNBBL review",
-		"2027-01-16 MEN re-check: Plant damage reported",
+		"2027-01-16 MEN check again: Plant damage reported",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("calendar %q", got)

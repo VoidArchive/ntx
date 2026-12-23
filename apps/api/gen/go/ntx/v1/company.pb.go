@@ -60,6 +60,7 @@ func (*ListScreenerRequest) Descriptor() ([]byte, []int) {
 type ListScreenerResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Rows          []*ScreenerRow         `protobuf:"bytes,1,rep,name=rows,proto3" json:"rows,omitempty"`
+	RatingScale   string                 `protobuf:"bytes,2,opt,name=rating_scale,json=ratingScale,proto3" json:"rating_scale,omitempty"` // what each letter takes, in words
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -99,6 +100,13 @@ func (x *ListScreenerResponse) GetRows() []*ScreenerRow {
 		return x.Rows
 	}
 	return nil
+}
+
+func (x *ListScreenerResponse) GetRatingScale() string {
+	if x != nil {
+		return x.RatingScale
+	}
+	return ""
 }
 
 // Ratios come from the latest quarterly row at the latest close, as the strips do.
@@ -948,9 +956,10 @@ var File_ntx_v1_company_proto protoreflect.FileDescriptor
 const file_ntx_v1_company_proto_rawDesc = "" +
 	"\n" +
 	"\x14ntx/v1/company.proto\x12\x06ntx.v1\x1a\x13ntx/v1/common.proto\"\x15\n" +
-	"\x13ListScreenerRequest\"?\n" +
+	"\x13ListScreenerRequest\"b\n" +
 	"\x14ListScreenerResponse\x12'\n" +
-	"\x04rows\x18\x01 \x03(\v2\x13.ntx.v1.ScreenerRowR\x04rows\"\x85\x06\n" +
+	"\x04rows\x18\x01 \x03(\v2\x13.ntx.v1.ScreenerRowR\x04rows\x12!\n" +
+	"\frating_scale\x18\x02 \x01(\tR\vratingScale\"\x85\x06\n" +
 	"\vScreenerRow\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12&\n" +

@@ -24,24 +24,39 @@ var Rules = []*ntxv1.Rule{
 	{
 		Name: "High discharge",
 		Text: "The day's modelled discharge at the plant is above the 95th percentile of the plant's own " +
-			"stored daily discharge over the last ten years. Discharge is modelled by GloFAS on a 5 km grid, " +
-			"not gauged; a reading is a day that has happened, never a forecast.",
+			"stored daily discharge over the last ten years. Discharge is modelled by GloFAS on a 5 km grid. " +
+			"Nobody measured it at the river. Readings go up to today. We do not show forecasts for later days.",
+	},
+	{
+		Name: "Discharge not usable",
+		Text: "Some rivers are too narrow for the 5 km grid. We test each plant: 9.81 × its 95th percentile " +
+			"of discharge in m³/s × a 1,000 m drop ÷ 1,000 has to reach its rated MW. If it does not, the grid misses " +
+			"the river. The plant's rain still counts. Its discharge does not, for the plant or for its basin.",
 	},
 	{
 		Name: "Unknown",
-		Text: "The day's rain or discharge figure is missing and the other is not over its line, " +
-			"so the day is not called normal.",
+		Text: "The day's rain or discharge is missing and the other is not over its line, " +
+			"so we cannot call the day normal.",
 	},
 	{
 		Name: "Stale",
-		Text: fmt.Sprintf("A plant's state is from its latest reading and is labelled stale when that reading "+
+		Text: fmt.Sprintf("A plant's state comes from its latest reading. It is labelled stale when that reading "+
 			"is more than %.0f days old.", StaleAfter.Hours()/24),
 	},
 	{
 		Name: "Basin state",
-		Text: "A basin's state is the worst known state among its plants; high discharge is worse than heavy rain.",
+		Text: "A basin takes the worst known state among its plants. High discharge is worse than heavy rain.",
 	},
 }
+
+// maxHeadM is a drop no plant in the table exceeds, so GridMisses only turns down a
+// discharge that no design could explain.
+const maxHeadM = 1000.0
+
+// GridMisses reports whether a plant's high line of modelled discharge could not produce
+// its rated MW even over maxHeadM: P = 9.81 kN/m³ x flow x head, without losses. The 5 km
+// cell then holds a tributary, not the plant's river.
+func GridMisses(p95, mw float64) bool { return 9.81*p95*maxHeadM/1000 < mw }
 
 // PlantState applies the two rules to the latest reading. High discharge is the
 // worse state and wins when both hold; a plant without a percentile yet cannot be

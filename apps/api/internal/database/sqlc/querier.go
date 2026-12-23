@@ -21,6 +21,7 @@ type Querier interface {
 	DeleteGate(ctx context.Context, id int64) error
 	DeleteHolding(ctx context.Context, symbol string) error
 	DeleteLenderMetrics(ctx context.Context) error
+	DeleteTransaction(ctx context.Context, id int64) error
 	// The owner's personal tables as one file (issue #62). Rows are exported and
 	// imported with their ids so holding_id references survive; bank rows travel by
 	// symbol, since company ids are the exchange's.
@@ -44,18 +45,20 @@ type Querier interface {
 	// Stored profit is year-to-date (quarter-only for a few companies), so a quarter's figure is comparable with the same quarter's a year earlier.
 	GetSectorProfitYoY(ctx context.Context, sector string) (GetSectorProfitYoYRow, error)
 	GetSectorStats(ctx context.Context, sector string) (GetSectorStatsRow, error)
+	GetTransaction(ctx context.Context, id int64) (Transaction, error)
 	ImportBankMetric(ctx context.Context, arg ImportBankMetricParams) error
 	ImportGate(ctx context.Context, arg ImportGateParams) error
 	ImportHolding(ctx context.Context, arg ImportHoldingParams) error
 	ImportNote(ctx context.Context, arg ImportNoteParams) error
 	ImportTransaction(ctx context.Context, arg ImportTransactionParams) error
 	InsertGate(ctx context.Context, arg InsertGateParams) (Gate, error)
+	// No row comes back when the symbol is already held, and that row is left as it was.
+	InsertHolding(ctx context.Context, arg InsertHoldingParams) (Holding, error)
 	InsertLenderMetric(ctx context.Context, arg InsertLenderMetricParams) error
 	InsertNote(ctx context.Context, arg InsertNoteParams) (HoldingNote, error)
 	InsertTransaction(ctx context.Context, arg InsertTransactionParams) (Transaction, error)
 	ListAllHydroPlants(ctx context.Context) ([]HydroPlant, error)
 	ListBankMetrics(ctx context.Context) ([]ListBankMetricsRow, error)
-	ListBankMetricsByCompany(ctx context.Context, companyID int64) ([]BankMetric, error)
 	ListCompanies(ctx context.Context, arg ListCompaniesParams) ([]ListCompaniesRow, error)
 	ListCompaniesBySector(ctx context.Context, arg ListCompaniesBySectorParams) ([]Company, error)
 	// Newest first: notice ids grow with time, and rows without one were stored in the feed's newest-first order.
@@ -93,6 +96,7 @@ type Querier interface {
 	// Newest day per plant, the reading the state is computed from. The GROUP BY
 	// walks the (plant_id, day) index once; a correlated MAX scanned every row.
 	ListLatestReadings(ctx context.Context) ([]HydroReading, error)
+	ListLenderMetrics(ctx context.Context) ([]LenderMetric, error)
 	// The last close of each calendar month for one company since a day, for the
 	// goal chart's value by month (issue #67).
 	ListMonthEndCloses(ctx context.Context, arg ListMonthEndClosesParams) ([]ListMonthEndClosesRow, error)

@@ -151,7 +151,7 @@ func (s *Service) ImportPersonal(
 // rather than restored to a wrong count; the file is where the owner corrects the date.
 func (f personalFile) complete() error {
 	if f.Version != personalVersion {
-		return fmt.Errorf("file version %d; this NTX writes version %d", f.Version, personalVersion)
+		return fmt.Errorf("this file is version %d, and NTX reads version %d", f.Version, personalVersion)
 	}
 	for name, missing := range map[string]bool{
 		"holdings": f.Holdings == nil, "transactions": f.Transactions == nil, "holding_notes": f.Notes == nil,

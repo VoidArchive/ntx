@@ -31,6 +31,13 @@ export declare type ListScreenerResponse = Message<"ntx.v1.ListScreenerResponse"
    * @generated from field: repeated ntx.v1.ScreenerRow rows = 1;
    */
   rows: ScreenerRow[];
+
+  /**
+   * what each letter takes, in words
+   *
+   * @generated from field: string rating_scale = 2;
+   */
+  ratingScale: string;
 };
 
 /**

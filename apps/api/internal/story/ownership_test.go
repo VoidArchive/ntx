@@ -87,7 +87,7 @@ func TestNabilFunds(t *testing.T) {
 				AsOf:         "2083 Ashwin",
 			},
 			[]string{
-				"12 mutual funds hold Rs 320.00 crore of its shares; the largest is NIBL Sahabhagita Fund with Rs 31.96 crore.",
+				"12 mutual funds hold Rs 320.00 crore of its shares. The largest is NIBL Sahabhagita Fund, with Rs 31.96 crore.",
 			},
 		},
 		{

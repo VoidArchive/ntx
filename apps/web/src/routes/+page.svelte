@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { formatLarge, sectorNames } from '#lib/utils.js';
+	import Figure from '#lib/components/Figure.svelte';
+	import { crore, formatLarge, sectorNames } from '#lib/utils.js';
 	import type { Price } from '#lib/gen/ntx/v1/common_pb.js';
 
 	let { data } = $props();
@@ -10,7 +11,7 @@
 
 	// Sign and glyph carry direction, so colour is never the only signal.
 	function signed(value: number | undefined, digits = 2): string {
-		if (value === undefined) return '—';
+		if (value === undefined) return 'not recorded';
 		if (value > 0) return `▲ ${value.toFixed(digits)}%`;
 		if (value < 0) return `▼ ${Math.abs(value).toFixed(digits)}%`;
 		return `■ ${value.toFixed(digits)}%`;
@@ -22,7 +23,7 @@
 	}
 
 	function ratio(value: number | undefined): string {
-		return value === undefined ? '—' : `${value.toFixed(1)}x`;
+		return value === undefined ? 'not recorded' : `${value.toFixed(1)}x`;
 	}
 
 	function fmt(value: number): string {
@@ -48,10 +49,13 @@
 	}
 	let filedRecently = $derived(data.overview?.filedRecently ?? []);
 
+	const FIRST = 8; // filings shown before "Show all"
+	let allFilings = $state(false);
+
 	// One date heading per run of filings, instead of the same date on every row.
 	let filedGroups = $derived.by(() => {
 		const groups: { label: string; rows: typeof filedRecently }[] = [];
-		for (const f of filedRecently) {
+		for (const f of allFilings ? filedRecently : filedRecently.slice(0, FIRST)) {
 			const label = `${f.published ? 'Published' : 'Seen by NTX on'} ${f.date}`;
 			const last = groups.at(-1);
 			if (last?.label === label) last.rows.push(f);
@@ -70,7 +74,7 @@
 				return {
 					symbol: c.symbol,
 					name: c.name,
-					value: `Rs ${formatLarge(shares * ltp)}`,
+					value: crore(shares * ltp),
 					cap: shares * ltp
 				};
 			})
@@ -147,12 +151,12 @@
 	let figures = $derived(
 		marketDay
 			? [
-					{ label: 'Turnover', value: `Rs ${formatLarge(marketDay.turnover)}` },
+					{ label: 'Turnover', value: crore(marketDay.turnover) },
 					{ label: 'Shares traded', value: formatLarge(Number(marketDay.tradedShares)) },
 					{ label: 'Transactions', value: Number(marketDay.transactions).toLocaleString('en-NP') },
 					{ label: 'Scrips traded', value: marketDay.scripsTraded.toLocaleString('en-NP') },
 					...(marketDay.marketCap > 0
-						? [{ label: 'Market cap', value: `Rs ${formatLarge(marketDay.marketCap)}` }]
+						? [{ label: 'Market cap', value: crore(marketDay.marketCap) }]
 						: [])
 				]
 			: []
@@ -174,8 +178,8 @@
 			<div class="min-w-0">
 				<h1 class="font-serif text-3xl font-medium tracking-tight sm:text-4xl">NEPSE</h1>
 				<p class="mt-1 text-base text-muted-foreground">
-					Nepal Stock Exchange{#if marketDay}
-						· <span class="tabular-nums">{marketDay.businessDateBs} · {marketDay.businessDate}</span
+					Nepal Stock Exchange{#if marketDay}&nbsp;·
+						<span class="tabular-nums">{marketDay.businessDateBs} · {marketDay.businessDate}</span
 						>{/if}
 				</p>
 				<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
@@ -184,10 +188,10 @@
 						<span class="tabular-nums {tone(marketDay.indexChange)}"
 							>{word(marketDay.indexChange)}
 							{Math.abs(marketDay.indexChangePercent).toFixed(2)}%</span
-						>, on turnover of Rs {formatLarge(marketDay.turnover)}. {profitable} of {filed} companies
-						with a filed quarter are profitable.
+						>, on turnover of {crore(marketDay.turnover)}. {profitable} of {filed} companies with a filed
+						quarter are profitable.
 					{:else}
-						{listed} listed companies in {sectors.length} sectors; {profitable} of {filed} with a filed
+						{listed} listed companies in {sectors.length} sectors. {profitable} of {filed} with a filed
 						quarter are profitable.
 					{/if}
 				</p>
@@ -222,18 +226,15 @@
 						<div
 							class="mt-5 flex h-2 overflow-hidden rounded-full bg-muted"
 							role="img"
-							aria-label="{marketDay.advances} advanced, {marketDay.declines} declined, {marketDay.unchanged} unchanged"
+							aria-label="{marketDay.advances} advanced, {marketDay.unchanged} unchanged, {marketDay.declines} declined"
 						>
 							<div class="bg-positive" style="width: {(marketDay.advances / breadth) * 100}%"></div>
+							<div class="bg-muted" style="width: {(marketDay.unchanged / breadth) * 100}%"></div>
 							<div
-								class="bg-negative {marketDay.advances > 0 ? 'border-l-2 border-card' : ''}"
-								style="width: {(marketDay.declines / breadth) * 100}%"
-							></div>
-							<div
-								class="bg-muted {marketDay.advances + marketDay.declines > 0
+								class="bg-negative {marketDay.advances + marketDay.unchanged > 0
 									? 'border-l-2 border-card'
 									: ''}"
-								style="width: {(marketDay.unchanged / breadth) * 100}%"
+								style="width: {(marketDay.declines / breadth) * 100}%"
 							></div>
 						</div>
 						<p class="mt-1.5 flex justify-between text-xs text-muted-foreground tabular-nums">
@@ -262,7 +263,7 @@
 		<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
 			{#if topGainer && topLoser}
 				{topGainer.symbol} led,
-				<span class="text-positive tabular-nums">up {topGainer.changePercent.toFixed(2)}%</span>; {topLoser.symbol}
+				<span class="text-positive tabular-nums">up {topGainer.changePercent.toFixed(2)}%</span>. {topLoser.symbol}
 				fell furthest,
 				<span class="text-negative tabular-nums"
 					>down {Math.abs(topLoser.changePercent).toFixed(2)}%</span
@@ -325,9 +326,7 @@
 					{:else}
 						{#if cheapest}
 							{cheapest.name} is the cheapest sector at a median PE of
-							<span class="tabular-nums">{ratio(cheapest.medianPe)}</span>{mostProfitable
-								? ';'
-								: '.'}
+							<span class="tabular-nums">{ratio(cheapest.medianPe)}</span>.
 						{/if}
 						{#if mostProfitable}
 							{mostProfitable.name} is the most profitable, with
@@ -339,35 +338,56 @@
 					{/if}
 				</p>
 			{/if}
-			<div class="table-scroll mt-5">
+			<ul class="mt-3 text-sm tabular-nums lg:hidden" aria-label="Sectors">
+				{#each sectors as s (s.name)}
+					<li class="border-b border-border/50">
+						<a href="/screener?sector={s.sector}" class="block py-2">
+							<span class="flex items-baseline justify-between gap-2">
+								<span class="font-medium">{s.name}</span>
+								<span class={tone(s.dayChange)}>{signed(s.dayChange)}</span>
+							</span>
+							<span class="flex flex-wrap gap-x-3 text-xs">
+								<span><span class="text-muted-foreground">PE</span> {ratio(s.medianPe)}</span>
+								<span><span class="text-muted-foreground">PB</span> {ratio(s.medianPb)}</span>
+								<span
+									><span class="text-muted-foreground">Profitable</span>
+									{Math.round((s.profitableShare ?? 0) * s.quarterCount)} of {s.quarterCount}</span
+								>
+								<span
+									><span class="text-muted-foreground">Profit YoY</span>
+									<span class={tone(s.profitChangeYoy)}>{signed(s.profitChangeYoy, 1)}</span></span
+								>
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+			<div class="table-scroll mt-5 max-lg:hidden">
 				<table class="w-full text-sm whitespace-nowrap tabular-nums">
 					<thead class="text-left text-xs text-muted-foreground">
 						<tr class="border-b border-border">
-							<th class="sticky left-0 bg-card py-2 pr-4 font-normal">Sector</th>
-							<th class="py-2 pr-4 text-right font-normal">Companies</th>
-							<th class="py-2 pr-4 text-right font-normal">Median PE</th>
-							<th class="py-2 pr-4 text-right font-normal">Median PB</th>
-							<th class="py-2 pr-4 text-right font-normal">Profitable</th>
-							<th class="py-2 pr-4 text-right font-normal">Profit YoY</th>
+							<th class="py-2 pr-3 font-normal">Sector</th>
+							<th class="py-2 pr-3 text-right font-normal">Companies</th>
+							<th class="py-2 pr-3 text-right font-normal">Median PE</th>
+							<th class="py-2 pr-3 text-right font-normal">Median PB</th>
+							<th class="py-2 pr-3 text-right font-normal">Profitable</th>
+							<th class="py-2 pr-3 text-right font-normal">Profit YoY</th>
 							<th class="py-2 text-right font-normal">Today</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each sectors as s (s.name)}
 							<tr class="border-b border-border/50 hover:bg-accent/40">
-								<!-- Pinned so a phone can scroll the figures and keep the row's name. -->
-								<td class="sticky left-0 bg-card py-2.5 pr-4">
+								<td class="py-2.5 pr-3">
 									<a href="/screener?sector={s.sector}" class="hover:underline">{s.name}</a>
 								</td>
-								<td class="py-2.5 pr-4 text-right">{s.companyCount}</td>
-								<td class="py-2.5 pr-4 text-right">
-									{ratio(s.medianPe)}
-									<span class="hidden text-xs text-muted-foreground sm:inline"
-										>{s.peCount} with a PE</span
-									>
+								<td class="py-2.5 pr-3 text-right">{s.companyCount}</td>
+								<td class="py-2.5 pr-3 text-right">
+									<Figure text={ratio(s.medianPe)} />
+									<span class="text-xs text-muted-foreground">{s.peCount} with a PE</span>
 								</td>
-								<td class="py-2.5 pr-4 text-right">{ratio(s.medianPb)}</td>
-								<td class="py-2.5 pr-4 text-right">
+								<td class="py-2.5 pr-3 text-right"><Figure text={ratio(s.medianPb)} /></td>
+								<td class="py-2.5 pr-3 text-right">
 									<!-- The share as a bar beside the number, so the column reads without arithmetic. -->
 									{#if s.profitableShare !== undefined}
 										<span
@@ -381,22 +401,25 @@
 										</span>
 									{/if}
 									{s.profitableShare === undefined
-										? '—'
+										? 'not recorded'
 										: `${Math.round(s.profitableShare * 100)}%`}
 									<span class="text-xs text-muted-foreground">of {s.quarterCount}</span>
 								</td>
-								<td class="py-2.5 pr-4 text-right {tone(s.profitChangeYoy)}">
-									{signed(s.profitChangeYoy, 1)}
+								<td class="py-2.5 pr-3 text-right {tone(s.profitChangeYoy)}">
+									<Figure text={signed(s.profitChangeYoy, 1)} />
 								</td>
-								<td class="py-2.5 text-right {tone(s.dayChange)}">{signed(s.dayChange)}</td>
+								<td class="py-2.5 text-right {tone(s.dayChange)}"
+									><Figure text={signed(s.dayChange)} /></td
+								>
 							</tr>
 						{/each}
 					</tbody>
 				</table>
 			</div>
 			<p class="mt-3 text-xs text-muted-foreground">
-				Medians over each company's latest quarter and latest close. Profit YoY sums year-to-date
-				profit against the same quarter a year earlier. Today is the sector's median change.
+				Medians use each company's latest quarter and latest close. Profit YoY compares the sector's
+				total year-to-date profit with the same quarter a year earlier. Today is the median change
+				across the sector.
 			</p>
 		</section>
 	{/if}
@@ -406,7 +429,7 @@
 		<section id="filed" class="mt-6 card-report">
 			<h2 class="font-serif text-2xl font-medium">Filed recently</h2>
 			<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">
-				{filedRecently.length} companies filed; {filedProfits} report a profit{filedLosses > 0
+				{filedRecently.length} companies filed. {filedProfits} report a profit{filedLosses > 0
 					? ` and ${filedLosses} a loss`
 					: ''}.
 			</p>
@@ -439,6 +462,13 @@
 					{/each}
 				</ul>
 			{/each}
+			{#if !allFilings && filedRecently.length > FIRST}
+				<button
+					onclick={() => (allFilings = true)}
+					class="mt-4 h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent"
+					>Show all {filedRecently.length}</button
+				>
+			{/if}
 		</section>
 	{/if}
 </main>

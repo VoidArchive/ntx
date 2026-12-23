@@ -18,6 +18,10 @@ _Avoid_: test, rule (for the verdict), score, pass/fail, signal
 The two verdicts of a Check. Holds means the rule is satisfied; Watch means it is not. Neither is a recommendation.
 _Avoid_: pass, fail, buy, sell, bullish, bearish
 
+**Finding**:
+The one sentence that says why a Check is on Watch, with the figure, what it was compared with and the period: "PB is 1.69x, above the sector median of 1.56x (Q1 2083/84)." A Check that holds or needs more history has one only where its rule or verdict would mislead: a loss that narrowed, or a loss that leaves no PE.
+_Avoid_: reason, failure, warning
+
 **Rating**:
 One letter, A to D, summarising a company's Checks: the share of Holds among all the published Checks that apply to it (ten, and an eleventh on NPL for a Lender, ADR 0007), so a Check without history counts as not holding (A at 85% or more, B at 60%, C at 35%, else D). Unrated when fewer than four Checks evaluate; never A while any Check lacks history, and never above C for a Lender whose NPL is 5% or more. Shown with its coverage, "B · 6 of 10 hold, 9 evaluated". A summary of published rules, not a recommendation (ADR 0005).
 _Avoid_: score, grade, signal, buy, sell
@@ -49,16 +53,20 @@ One of the owner's own written break conditions for a holding, evaluated against
 _Avoid_: signal, sell trigger (as the display word), alert, recommendation
 
 **Candidates**:
-Every listed company read against the owner's rules, in one of three states: passes, needs data, or turned away. The rules are not held, rated at least the minimum, the Dividend record check holding, sector headroom after a minimum entry, one hydro per basin, PE within a multiple of the sector median, and for a Lender the owner's NPL ceiling, CAR floor and distributable profit above zero read from the owner's bank row. A list of what the rules admit, not a ranking of what to buy.
+Every listed company read against the owner's rules, in one of three states: passes, needs data, or turned away. The rules are not held, rated at least the minimum, the Dividend record check holding, sector headroom after a minimum entry, one hydro per basin, PE within a multiple of the sector median, and for a Lender the owner's NPL ceiling, CAR floor and distributable profit above zero, read from the Lender's bank figures. A list of what the rules admit, not a ranking of what to buy.
 _Avoid_: picks, recommendations, ideas, best buys
 
 **Lender**:
-A company in the Commercial Banks, Development Banks, Finance or Microfinance sector. The lender rules apply to it and to nothing else; a Lender with no bank row for its latest filed quarter is Needs data among the Candidates and never passes.
+A company in the Commercial Banks, Development Banks, Finance or Microfinance sector. The lender rules apply to it and to nothing else; a Lender missing a ruled figure for its latest filed quarter is Needs data among the Candidates and never passes, whatever an older quarter says.
 _Avoid_: bank (for the four sectors together), financial institution, BFI
 
 **NPL**:
-Non-performing loans over a Lender's total loans, as a percentage, gross of provisions, as Nepal Rastra Bank publishes it for each institution. Shown with its own quarter, which can trail the latest filing. The published Check on it holds below 5%. The owner's own bank row is separate, and is the only one the owner's NPL ceiling and Gates read.
+Non-performing loans over a Lender's total loans, as a percentage, gross of provisions, as Nepal Rastra Bank publishes it for each institution. Shown with its own quarter, which can trail the latest filing. The published Check on it holds below 5%. The owner's NPL ceiling and Gates read it too, for any quarter the owner typed no NPL for.
 _Avoid_: net NPL, bad loans (as the display word), NPA
+
+**Bank figure**:
+One figure of a Lender for one quarter: NPL, capital ratio, loan growth or distributable profit. The owner types it from the filing, or, for NPL and capital ratio only, Nepal Rastra Bank publishes it. For the same quarter the typed figure wins, figure by figure, and the holding's company page lists both. It always shows its quarter and who gave it, "Nepal Rastra Bank" or "you typed".
+_Avoid_: bank row (for what is shown), bank data
 
 **Capital ratio**:
 A Lender's total capital fund (Tier 1 and Tier 2) over its risk-weighted assets, as a percentage, as Nepal Rastra Bank publishes it; CAR in field names and tables. Negative when losses exceed capital.
@@ -73,19 +81,23 @@ A company whose latest filing is older than the newest quarter its sector has fi
 _Avoid_: stale, outdated, late
 
 **Goal**:
-The rupee amount in Rules the book is measured against. Shown with a projected range, from contributions at flat prices to contributions plus the book's own money-weighted return since its first transaction, assumptions stated. Arithmetic, never a forecast.
+The rupee amount in Rules the book is measured against. Shown with a projected range, from contributions at flat prices to contributions plus the book's own money-weighted return since its first transaction, assumptions stated. The return, its date and the band wait until the money paid in is a year old on average. Arithmetic, never a forecast.
 _Avoid_: target, forecast, projection (as the display word), expected date
 
 **Triggered / Holds / Needs data**:
-The three verdicts of a Gate. Triggered means the owner's condition is met for the required consecutive periods, against a fixed threshold or against the previous period's own figure (a ratchet); Holds means it is not; Needs data means the figure or its provenance is missing. Every verdict names the period it was evaluated against.
+The three verdicts of a Gate. Triggered means the owner's condition is met for the required consecutive periods, against a fixed threshold or against the previous period's own figure (a ratchet); Holds, shown as "Not triggered", means it is not; Needs data means the figure or its provenance is missing. Every verdict names the period it was evaluated against.
 _Avoid_: fired, breached, sell, pass, fail
 
 **Holding**:
 A company or mutual fund the owner tracks, with its thesis, gates and dated notes, in one of three states: Build toward a target, Hold, or Frozen with a reason and a review date. A watched company is a Holding with no shares.
 _Avoid_: position (as the stored concept), watchlist item, portfolio entry
 
+**Profit or loss**:
+What the shares still held are worth at the latest close, or a fund's units at its NAV, less what they cost at the weighted average cost. In rupees and as a percentage of that cost. Bonus shares recorded at no price lower the average cost, so they count. Past sales, cash dividends, and the fee and tax on a future sale are not in it. Without a price or a cost it is not shown as zero: the reason stands in its place.
+_Avoid_: return, gain (as the display word), performance
+
 **Order sheet**:
-The month's proposed purchases: the budget scaled by where the index sits in its own year, split across Build holdings under their caps, in whole lots of ten, with the remainder carried. A proposal the owner confirms, never an order placed.
+The month's proposed purchases: the budget scaled by where the index sits in its own year (once its closes cover one), split across Build holdings under their caps, in whole lots of ten, with the remainder carried. A proposal the owner confirms, never an order placed.
 _Avoid_: trade list, buy list, plan (for the month's sheet)
 
 ### Periods
@@ -148,5 +160,5 @@ One day's rain and river discharge at a plant's coordinates, carrying its date a
 _Avoid_: forecast, observation, data point
 
 **Plant state / Basin state**:
-A plant's state is Normal, Heavy rain or High discharge, from two published rules: the day's rain on the DHM 24-hour scale (heavy from 50 mm), and the day's discharge against the plant's own record (high above its 95th percentile); it is Unknown when either figure is missing and the other is not over its line. Discharge is modelled, not gauged. A basin's state is the worst known state among its plants. Neither is an alert or a prediction.
+A plant's state is Normal, Heavy rain or High discharge, from two published rules: the day's rain on the DHM 24-hour scale (heavy from 50 mm), and the day's discharge against the plant's own record (high above its 95th percentile); it is Unknown when either figure is missing and the other is not over its line. Discharge is modelled, not gauged. Where the plant's 95th percentile could not make its rated MW even with a 1,000 m drop, the model grid misses the river: that plant's discharge is not usable, only its rain counts, and it is Unknown on a day without heavy rain. A basin's state is the worst known state among its plants. Neither is an alert or a prediction.
 _Avoid_: alert, warning, risk level, flood

@@ -22,7 +22,7 @@ type Quarter struct {
 	Label         string   // "Best Q1 in five years", "3rd rise in a row", or ""
 	PublishedAt   string
 	SourceURL     string
-	Monsoon       bool     // a hydro Q1, whose annualized EPS overstates the year
+	Monsoon       bool     // a hydro Q1, whose annualized EPS, when positive, overstates the year
 	TrailingPE    *float64 // the price at filing over trailing EPS, as the PE check compares
 }
 
@@ -35,8 +35,9 @@ type HydroEPS struct {
 // EventMark is a dated filing or notice for the price chart's time axis.
 type EventMark struct {
 	Date  string // "2026-02-10"
-	Kind  string // result | notice
-	Label string // "Q2", "FY", "10% cash, 5% bonus"
+	Kind  string // result | notice | ex | reset
+	Label string // "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus", "price reset"
+	Note  string // on a reset, the sentence that says what changed
 }
 
 // Quarters lists quarters with a quarter-only profit, oldest first, and the
@@ -191,7 +192,9 @@ func addQuarters(res *ntxv1.GetCompanyStoryResponse, in Input) {
 			FullYearPeriod: hydro.FullYearPeriod,
 		}
 	}
-	for _, e := range Events(in.Fundamentals, in.Actions) {
-		res.Events = append(res.Events, &ntxv1.EventMark{Date: e.Date, Kind: e.Kind, Label: e.Label})
+	events := append(Events(in.Fundamentals, in.Actions), priceCuts(in.Prices, in.Actions)...)
+	slices.SortStableFunc(events, func(a, b EventMark) int { return cmp.Compare(a.Date, b.Date) })
+	for _, e := range events {
+		res.Events = append(res.Events, &ntxv1.EventMark{Date: e.Date, Kind: e.Kind, Label: e.Label, Note: e.Note})
 	}
 }

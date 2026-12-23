@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -108,12 +109,17 @@ func (s *Service) portfolio(ctx context.Context, navs map[string]float64) (*ntxv
 			h.WeightPercent = 100 * h.GetValue() / res.TotalValue
 		}
 	}
+	profitTotal(res)
 	rules, err := s.queries.GetRules(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	res.Rules = rulesToProto(rules)
-	if err := s.judge(ctx, holdings); err != nil {
+	bank, err := s.bankQuarters(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if err := s.judge(ctx, holdings, bank); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	plants, err := s.queries.ListAllHydroPlants(ctx)
@@ -129,7 +135,7 @@ func (s *Service) portfolio(ctx context.Context, navs map[string]float64) (*ntxv
 	res.OrderSheet = sheet(month(today), rules, index, holdings)
 	res.Calendar = calendar(today, holdings)
 	res.CalendarOpening = calendarOpening(res.Calendar)
-	if res.Candidates, err = s.candidates(ctx, res, rules, plants, today); err != nil {
+	if res.Candidates, err = s.candidates(ctx, res, rules, plants, bank, today); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	res.CandidatesOpening = candidatesOpening(res.Candidates, res, rules)
@@ -181,6 +187,7 @@ func (s *Service) candidates(
 	res *ntxv1.GetPortfolioResponse,
 	rules sqlc.Rule,
 	plants []sqlc.HydroPlant,
+	bank map[int64][]bankQuarter,
 	today time.Time,
 ) ([]*ntxv1.Candidate, error) {
 	rows, err := s.queries.ListScreener(ctx, story.RatingVersion)
@@ -188,10 +195,6 @@ func (s *Service) candidates(
 		return nil, err
 	}
 	earningsRows, err := s.queries.ListEarningsRows(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	bank, err := s.queries.ListBankMetrics(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -221,10 +224,11 @@ func (s *Service) indexYear(ctx context.Context) ([]sqlc.ListIndexClosesRow, err
 	return s.queries.ListIndexCloses(ctx, day.AddDate(0, 0, -364).Format(time.DateOnly))
 }
 
-// opening is the lede: the value at its close, then what the owner's rules say.
+// opening is the lede: the value at its close, then what the owner's rules say. The order
+// sheet's own sentence heads its section.
 func opening(p *ntxv1.GetPortfolioResponse) string {
 	if len(p.GetHoldings()) == 0 {
-		return "No holdings recorded."
+		return "You have not recorded any holdings yet."
 	}
 	parts := []string{value(p)}
 	var triggered []string
@@ -259,7 +263,6 @@ func opening(p *ntxv1.GetPortfolioResponse) string {
 	if len(over) > 0 {
 		parts = append(parts, "Over cap: "+strings.Join(over, ", ")+".")
 	}
-	parts = append(parts, p.GetOrderSheet().GetOpening())
 	return strings.Join(parts, " ")
 }
 
@@ -360,6 +363,7 @@ func (s *Service) load(ctx context.Context, navs map[string]float64) ([]*ntxv1.H
 		if h.Close != nil {
 			h.Value = float64(qty) * *h.Close
 		}
+		profit(h)
 		for _, tx := range byHolding[r.ID] {
 			h.Transactions = append(h.Transactions, &ntxv1.Transaction{
 				Id: tx.ID, Day: tx.Day, Kind: kindFrom(tx.Kind), Quantity: tx.Quantity, Price: tx.Price,
@@ -392,7 +396,7 @@ func (s *Service) UpsertHolding(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	if _, err := s.queries.UpsertHolding(ctx, sqlc.UpsertHoldingParams{
+	row := sqlc.UpsertHoldingParams{
 		Symbol:            symbol,
 		Status:            statusOf(m.GetStatus()),
 		TargetShares:      m.GetTargetShares(),
@@ -402,7 +406,17 @@ func (s *Service) UpsertHolding(
 		Thesis:            m.GetThesis(),
 		FrozenReason:      m.GetFrozenReason(),
 		ReviewDate:        m.GetReviewDate(),
-	}); err != nil {
+	}
+	if m.GetCreate() {
+		_, err = s.queries.InsertHolding(ctx, sqlc.InsertHoldingParams(row))
+	} else {
+		_, err = s.queries.UpsertHolding(ctx, row)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		held := errors.New("You already have " + symbol + ". Open it to edit.")
+		return nil, connect.NewError(connect.CodeAlreadyExists, held)
+	}
+	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	p, err := s.portfolio(ctx, nil)
@@ -494,6 +508,36 @@ func (s *Service) AddTransaction(
 	}}), nil
 }
 
+// DeleteTransaction refuses to take away shares a later sale needs. Removing a sale is always
+// let in: it can only raise the count.
+func (s *Service) DeleteTransaction(
+	ctx context.Context,
+	req *connect.Request[ntxv1.DeleteTransactionRequest],
+) (*connect.Response[ntxv1.DeleteTransactionResponse], error) {
+	id := req.Msg.GetId()
+	tx, err := s.queries.GetTransaction(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("this transaction is already removed"))
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if !isSale(tx) {
+		txs, err := s.queries.ListTransactionsByHolding(ctx, tx.HoldingID)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		rest := slices.DeleteFunc(txs, func(t sqlc.Transaction) bool { return t.ID == id })
+		if err := oversold(rest); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("without it %w", err))
+		}
+	}
+	if err := s.queries.DeleteTransaction(ctx, id); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&ntxv1.DeleteTransactionResponse{}), nil
+}
+
 func (s *Service) AddNote(
 	ctx context.Context,
 	req *connect.Request[ntxv1.AddNoteRequest],
@@ -503,7 +547,7 @@ func (s *Service) AddNote(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if strings.TrimSpace(m.GetText()) == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("text is required"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("write something in the note"))
 	}
 	h, err := s.holding(ctx, m.GetSymbol())
 	if err != nil {

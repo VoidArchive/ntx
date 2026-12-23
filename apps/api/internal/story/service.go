@@ -60,6 +60,9 @@ func (s *Service) GetCompanyStory(
 	}
 	res := toProto(st)
 	addQuarters(res, in)
+	if e, ok := LatestEarnings(in.Fundamentals); ok {
+		res.PricedEps = &ntxv1.PricedEps{Value: e.EPS, Period: e.Period}
+	}
 	addFooter(res, in)
 	rows, err := s.queries.ListSectorPeers(ctx, in.Company.Sector)
 	if err != nil {
@@ -224,11 +227,18 @@ func toProto(st Story) *ntxv1.GetCompanyStoryResponse {
 		)
 	}
 	for _, c := range st.Checks {
-		res.Checks = append(res.Checks, &ntxv1.Check{Name: c.Name, Rule: c.Rule, Verdict: c.Verdict, Axis: c.Axis})
+		res.Checks = append(res.Checks, &ntxv1.Check{
+			Name: c.Name, Rule: c.Rule, Verdict: c.Verdict, Axis: c.Axis, Finding: c.Finding,
+		})
 	}
 	r := st.Rating
 	res.Rating = &ntxv1.Rating{
-		Letter: r.Letter, Holds: r.Holds, Evaluated: r.Evaluated, Total: r.Total, CapReason: r.CapReason,
+		Letter:    r.Letter,
+		Holds:     r.Holds,
+		Evaluated: r.Evaluated,
+		Total:     r.Total,
+		CapReason: r.CapReason,
+		Scale:     RatingScale(),
 	}
 	return res
 }

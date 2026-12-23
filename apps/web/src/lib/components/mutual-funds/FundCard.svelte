@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatLarge } from '#lib/utils.js';
 	import type { Fund } from '#lib/types/fund.js';
+	import { fromPar } from './story.js';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Wallet from '@lucide/svelte/icons/wallet';
 
@@ -19,13 +20,6 @@
 			}
 		}
 		return count;
-	});
-
-	// Calculate if NAV is above or below par (10)
-	let navStatus = $derived.by(() => {
-		if (fund.nav_per_unit > 10) return 'positive';
-		if (fund.nav_per_unit < 10) return 'negative';
-		return 'neutral';
 	});
 </script>
 
@@ -59,15 +53,9 @@
 			{fund.nav_per_unit.toFixed(2)}
 		</span>
 		<span class="text-sm text-muted-foreground">NAV/Unit</span>
-		{#if navStatus !== 'neutral'}
-			<span
-				class="ml-auto text-sm font-medium tabular-nums {navStatus === 'positive'
-					? 'text-positive'
-					: 'text-negative'}"
-			>
-				{navStatus === 'positive' ? '+' : ''}{(((fund.nav_per_unit - 10) / 10) * 100).toFixed(1)}%
-			</span>
-		{/if}
+		<span class="ml-auto text-sm tabular-nums"
+			><span class="text-muted-foreground">from par</span> {fromPar(fund)}</span
+		>
 	</div>
 
 	<!-- Stats Row -->
@@ -89,7 +77,7 @@
 	<div
 		class="mt-6 flex items-center justify-between border-t border-border/50 pt-4 opacity-60 transition-opacity group-hover:opacity-100"
 	>
-		<span class="text-xs font-medium text-muted-foreground">View Portfolio</span>
+		<span class="text-xs font-medium text-muted-foreground">See its holdings</span>
 		<ArrowRight
 			class="size-4 text-muted-foreground transition-transform group-hover:translate-x-1"
 		/>

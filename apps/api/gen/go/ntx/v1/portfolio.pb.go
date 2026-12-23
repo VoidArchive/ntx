@@ -530,14 +530,19 @@ type Candidate struct {
 	AnnualizedPeriod string   `protobuf:"bytes,18,opt,name=annualized_period,json=annualizedPeriod,proto3" json:"annualized_period,omitempty"`
 	// Set when the latest filing is older than the newest quarter the sector has filed (GLOSSARY: Behind).
 	Behind string `protobuf:"bytes,19,opt,name=behind,proto3" json:"behind,omitempty"`
-	// A lender's figures from the owner's bank row for its latest filed quarter, with provenance.
+	// A lender's figures for metrics_period, the quarter its rules are judged on.
 	NplPercent          *float64 `protobuf:"fixed64,20,opt,name=npl_percent,json=nplPercent,proto3,oneof" json:"npl_percent,omitempty"`
 	CarPercent          *float64 `protobuf:"fixed64,21,opt,name=car_percent,json=carPercent,proto3,oneof" json:"car_percent,omitempty"`
 	DistributableProfit *float64 `protobuf:"fixed64,22,opt,name=distributable_profit,json=distributableProfit,proto3,oneof" json:"distributable_profit,omitempty"`
 	MetricsPeriod       string   `protobuf:"bytes,23,opt,name=metrics_period,json=metricsPeriod,proto3" json:"metrics_period,omitempty"`
-	MetricsSource       string   `protobuf:"bytes,24,opt,name=metrics_source,json=metricsSource,proto3" json:"metrics_source,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Every figure known, each with its own period and source; one from an older quarter is
+	// shown but never judged.
+	Figures []*BankFigure `protobuf:"bytes,25,rep,name=figures,proto3" json:"figures,omitempty"`
+	// Every figure the owner typed, any quarter: saving a quarter replaces its row, so the form
+	// must show what is there.
+	TypedFigures  []*BankFigure `protobuf:"bytes,26,rep,name=typed_figures,json=typedFigures,proto3" json:"typed_figures,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Candidate) Reset() {
@@ -731,11 +736,130 @@ func (x *Candidate) GetMetricsPeriod() string {
 	return ""
 }
 
-func (x *Candidate) GetMetricsSource() string {
+func (x *Candidate) GetFigures() []*BankFigure {
 	if x != nil {
-		return x.MetricsSource
+		return x.Figures
+	}
+	return nil
+}
+
+func (x *Candidate) GetTypedFigures() []*BankFigure {
+	if x != nil {
+		return x.TypedFigures
+	}
+	return nil
+}
+
+// BankFigure is one figure of a lender for one quarter: typed by the owner, or published by
+// Nepal Rastra Bank where the owner typed none for that quarter.
+type BankFigure struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// npl_percent, car_percent, loan_growth_percent or distributable_profit.
+	Metric        string  `protobuf:"bytes,1,opt,name=metric,proto3" json:"metric,omitempty"`
+	Label         string  `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Value         float64 `protobuf:"fixed64,3,opt,name=value,proto3" json:"value,omitempty"`
+	Unit          string  `protobuf:"bytes,4,opt,name=unit,proto3" json:"unit,omitempty"`
+	Period        string  `protobuf:"bytes,5,opt,name=period,proto3" json:"period,omitempty"`
+	PublishedDate string  `protobuf:"bytes,6,opt,name=published_date,json=publishedDate,proto3" json:"published_date,omitempty"`
+	// "Nepal Rastra Bank" or "you typed".
+	SourceName    string `protobuf:"bytes,7,opt,name=source_name,json=sourceName,proto3" json:"source_name,omitempty"`
+	SourceUrl     string `protobuf:"bytes,8,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
+	Typed         bool   `protobuf:"varint,9,opt,name=typed,proto3" json:"typed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BankFigure) Reset() {
+	*x = BankFigure{}
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BankFigure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BankFigure) ProtoMessage() {}
+
+func (x *BankFigure) ProtoReflect() protoreflect.Message {
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BankFigure.ProtoReflect.Descriptor instead.
+func (*BankFigure) Descriptor() ([]byte, []int) {
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BankFigure) GetMetric() string {
+	if x != nil {
+		return x.Metric
 	}
 	return ""
+}
+
+func (x *BankFigure) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *BankFigure) GetValue() float64 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+func (x *BankFigure) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *BankFigure) GetPeriod() string {
+	if x != nil {
+		return x.Period
+	}
+	return ""
+}
+
+func (x *BankFigure) GetPublishedDate() string {
+	if x != nil {
+		return x.PublishedDate
+	}
+	return ""
+}
+
+func (x *BankFigure) GetSourceName() string {
+	if x != nil {
+		return x.SourceName
+	}
+	return ""
+}
+
+func (x *BankFigure) GetSourceUrl() string {
+	if x != nil {
+		return x.SourceUrl
+	}
+	return ""
+}
+
+func (x *BankFigure) GetTyped() bool {
+	if x != nil {
+		return x.Typed
+	}
+	return false
 }
 
 // GoalPoint is one month of the goal chart: the book's value and what was paid in to
@@ -753,7 +877,7 @@ type GoalPoint struct {
 
 func (x *GoalPoint) Reset() {
 	*x = GoalPoint{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[3]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -765,7 +889,7 @@ func (x *GoalPoint) String() string {
 func (*GoalPoint) ProtoMessage() {}
 
 func (x *GoalPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[3]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -778,7 +902,7 @@ func (x *GoalPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoalPoint.ProtoReflect.Descriptor instead.
 func (*GoalPoint) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{3}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GoalPoint) GetMonth() string {
@@ -824,20 +948,22 @@ type Goal struct {
 	ValueRs       float64                `protobuf:"fixed64,2,opt,name=value_rs,json=valueRs,proto3" json:"value_rs,omitempty"`
 	MonthlyRs     float64                `protobuf:"fixed64,3,opt,name=monthly_rs,json=monthlyRs,proto3" json:"monthly_rs,omitempty"`
 	ContributedRs float64                `protobuf:"fixed64,4,opt,name=contributed_rs,json=contributedRs,proto3" json:"contributed_rs,omitempty"`
-	ReturnPercent *float64               `protobuf:"fixed64,5,opt,name=return_percent,json=returnPercent,proto3,oneof" json:"return_percent,omitempty"`
-	Since         string                 `protobuf:"bytes,6,opt,name=since,proto3" json:"since,omitempty"`
-	FlatMonth     string                 `protobuf:"bytes,7,opt,name=flat_month,json=flatMonth,proto3" json:"flat_month,omitempty"`
-	ReturnMonth   string                 `protobuf:"bytes,8,opt,name=return_month,json=returnMonth,proto3" json:"return_month,omitempty"`
-	Opening       string                 `protobuf:"bytes,9,opt,name=opening,proto3" json:"opening,omitempty"`
-	Series        []*GoalPoint           `protobuf:"bytes,10,rep,name=series,proto3" json:"series,omitempty"`
-	Band          []*GoalPoint           `protobuf:"bytes,11,rep,name=band,proto3" json:"band,omitempty"`
+	// Unset until the money paid in has been invested for a year on average, and with it
+	// return_month and band.
+	ReturnPercent *float64     `protobuf:"fixed64,5,opt,name=return_percent,json=returnPercent,proto3,oneof" json:"return_percent,omitempty"`
+	Since         string       `protobuf:"bytes,6,opt,name=since,proto3" json:"since,omitempty"`
+	FlatMonth     string       `protobuf:"bytes,7,opt,name=flat_month,json=flatMonth,proto3" json:"flat_month,omitempty"`
+	ReturnMonth   string       `protobuf:"bytes,8,opt,name=return_month,json=returnMonth,proto3" json:"return_month,omitempty"`
+	Opening       string       `protobuf:"bytes,9,opt,name=opening,proto3" json:"opening,omitempty"`
+	Series        []*GoalPoint `protobuf:"bytes,10,rep,name=series,proto3" json:"series,omitempty"`
+	Band          []*GoalPoint `protobuf:"bytes,11,rep,name=band,proto3" json:"band,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Goal) Reset() {
 	*x = Goal{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[4]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -849,7 +975,7 @@ func (x *Goal) String() string {
 func (*Goal) ProtoMessage() {}
 
 func (x *Goal) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[4]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -862,7 +988,7 @@ func (x *Goal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Goal.ProtoReflect.Descriptor instead.
 func (*Goal) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{4}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Goal) GetGoalRs() float64 {
@@ -956,7 +1082,7 @@ type CalendarEntry struct {
 
 func (x *CalendarEntry) Reset() {
 	*x = CalendarEntry{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[5]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -968,7 +1094,7 @@ func (x *CalendarEntry) String() string {
 func (*CalendarEntry) ProtoMessage() {}
 
 func (x *CalendarEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[5]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -981,7 +1107,7 @@ func (x *CalendarEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarEntry.ProtoReflect.Descriptor instead.
 func (*CalendarEntry) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{5}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CalendarEntry) GetDay() string {
@@ -1040,14 +1166,18 @@ type Gate struct {
 	Period string   `protobuf:"bytes,14,opt,name=period,proto3" json:"period,omitempty"`
 	Source string   `protobuf:"bytes,15,opt,name=source,proto3" json:"source,omitempty"`
 	// How value and prior print: "%", "x" or "Rs".
-	Unit          string `protobuf:"bytes,16,opt,name=unit,proto3" json:"unit,omitempty"`
+	Unit string `protobuf:"bytes,16,opt,name=unit,proto3" json:"unit,omitempty"`
+	// Who gave a bank figure: "Nepal Rastra Bank" or "you typed"; empty for the exchange's own.
+	SourceName string `protobuf:"bytes,17,opt,name=source_name,json=sourceName,proto3" json:"source_name,omitempty"`
+	// The newest bank figure there is, when the quarter being judged has none.
+	LastKnown     *BankFigure `protobuf:"bytes,18,opt,name=last_known,json=lastKnown,proto3" json:"last_known,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Gate) Reset() {
 	*x = Gate{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[6]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1059,7 +1189,7 @@ func (x *Gate) String() string {
 func (*Gate) ProtoMessage() {}
 
 func (x *Gate) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[6]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1072,7 +1202,7 @@ func (x *Gate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Gate.ProtoReflect.Descriptor instead.
 func (*Gate) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{6}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Gate) GetId() int64 {
@@ -1187,6 +1317,20 @@ func (x *Gate) GetUnit() string {
 	return ""
 }
 
+func (x *Gate) GetSourceName() string {
+	if x != nil {
+		return x.SourceName
+	}
+	return ""
+}
+
+func (x *Gate) GetLastKnown() *BankFigure {
+	if x != nil {
+		return x.LastKnown
+	}
+	return nil
+}
+
 // Cap is one portfolio rule's verdict: "holds", "watch" or "triggered", with the figures.
 type Cap struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1199,7 +1343,7 @@ type Cap struct {
 
 func (x *Cap) Reset() {
 	*x = Cap{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[7]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1355,7 @@ func (x *Cap) String() string {
 func (*Cap) ProtoMessage() {}
 
 func (x *Cap) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[7]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1368,7 @@ func (x *Cap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cap.ProtoReflect.Descriptor instead.
 func (*Cap) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{7}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Cap) GetRule() string {
@@ -1276,7 +1420,7 @@ type Rules struct {
 
 func (x *Rules) Reset() {
 	*x = Rules{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[8]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1288,7 +1432,7 @@ func (x *Rules) String() string {
 func (*Rules) ProtoMessage() {}
 
 func (x *Rules) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[8]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1301,7 +1445,7 @@ func (x *Rules) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rules.ProtoReflect.Descriptor instead.
 func (*Rules) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{8}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Rules) GetSoftCapPercent() float64 {
@@ -1437,7 +1581,7 @@ type Transaction struct {
 
 func (x *Transaction) Reset() {
 	*x = Transaction{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[9]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1593,7 @@ func (x *Transaction) String() string {
 func (*Transaction) ProtoMessage() {}
 
 func (x *Transaction) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[9]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1606,7 @@ func (x *Transaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transaction.ProtoReflect.Descriptor instead.
 func (*Transaction) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{9}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Transaction) GetId() int64 {
@@ -1511,7 +1655,7 @@ type Note struct {
 
 func (x *Note) Reset() {
 	*x = Note{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[10]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1523,7 +1667,7 @@ func (x *Note) String() string {
 func (*Note) ProtoMessage() {}
 
 func (x *Note) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[10]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1536,7 +1680,7 @@ func (x *Note) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Note.ProtoReflect.Descriptor instead.
 func (*Note) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{10}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Note) GetId() int64 {
@@ -1588,14 +1732,19 @@ type Holding struct {
 	CloseDay string  `protobuf:"bytes,20,opt,name=close_day,json=closeDay,proto3" json:"close_day,omitempty"`
 	Gates    []*Gate `protobuf:"bytes,21,rep,name=gates,proto3" json:"gates,omitempty"`
 	// The holding against the soft and hard caps: "holds", "watch", "triggered"; empty without shares.
-	CapVerdict    string `protobuf:"bytes,22,opt,name=cap_verdict,json=capVerdict,proto3" json:"cap_verdict,omitempty"`
+	CapVerdict string `protobuf:"bytes,22,opt,name=cap_verdict,json=capVerdict,proto3" json:"cap_verdict,omitempty"`
+	// Paper profit or loss on the shares held: value less quantity at wac, in rupees and as a
+	// percentage of that cost. Unset without shares, a price or a cost; profit_note says which.
+	ProfitRs      *float64 `protobuf:"fixed64,23,opt,name=profit_rs,json=profitRs,proto3,oneof" json:"profit_rs,omitempty"`
+	ProfitPercent *float64 `protobuf:"fixed64,24,opt,name=profit_percent,json=profitPercent,proto3,oneof" json:"profit_percent,omitempty"`
+	ProfitNote    string   `protobuf:"bytes,25,opt,name=profit_note,json=profitNote,proto3" json:"profit_note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Holding) Reset() {
 	*x = Holding{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[11]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1607,7 +1756,7 @@ func (x *Holding) String() string {
 func (*Holding) ProtoMessage() {}
 
 func (x *Holding) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[11]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1620,7 +1769,7 @@ func (x *Holding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Holding.ProtoReflect.Descriptor instead.
 func (*Holding) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{11}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Holding) GetSymbol() string {
@@ -1777,6 +1926,27 @@ func (x *Holding) GetCapVerdict() string {
 	return ""
 }
 
+func (x *Holding) GetProfitRs() float64 {
+	if x != nil && x.ProfitRs != nil {
+		return *x.ProfitRs
+	}
+	return 0
+}
+
+func (x *Holding) GetProfitPercent() float64 {
+	if x != nil && x.ProfitPercent != nil {
+		return *x.ProfitPercent
+	}
+	return 0
+}
+
+func (x *Holding) GetProfitNote() string {
+	if x != nil {
+		return x.ProfitNote
+	}
+	return ""
+}
+
 type GetPortfolioRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// NAV per unit by fund symbol, from the web's nav.json snapshot.
@@ -1787,7 +1957,7 @@ type GetPortfolioRequest struct {
 
 func (x *GetPortfolioRequest) Reset() {
 	*x = GetPortfolioRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[12]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1799,7 +1969,7 @@ func (x *GetPortfolioRequest) String() string {
 func (*GetPortfolioRequest) ProtoMessage() {}
 
 func (x *GetPortfolioRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[12]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1812,7 +1982,7 @@ func (x *GetPortfolioRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPortfolioRequest.ProtoReflect.Descriptor instead.
 func (*GetPortfolioRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{12}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetPortfolioRequest) GetFundNavs() map[string]float64 {
@@ -1845,13 +2015,18 @@ type GetPortfolioResponse struct {
 	// The owner's standing rule, then the count of each verdict.
 	CandidatesOpening string `protobuf:"bytes,12,opt,name=candidates_opening,json=candidatesOpening,proto3" json:"candidates_opening,omitempty"`
 	Goal              *Goal  `protobuf:"bytes,13,opt,name=goal,proto3" json:"goal,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Over the holdings that have both a price and a cost; unset when none does.
+	ProfitRs      *float64 `protobuf:"fixed64,14,opt,name=profit_rs,json=profitRs,proto3,oneof" json:"profit_rs,omitempty"`
+	ProfitPercent *float64 `protobuf:"fixed64,15,opt,name=profit_percent,json=profitPercent,proto3,oneof" json:"profit_percent,omitempty"`
+	// The total in one sentence, with how many holdings it leaves out (ADR 0001).
+	ProfitOpening string `protobuf:"bytes,16,opt,name=profit_opening,json=profitOpening,proto3" json:"profit_opening,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetPortfolioResponse) Reset() {
 	*x = GetPortfolioResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[13]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1863,7 +2038,7 @@ func (x *GetPortfolioResponse) String() string {
 func (*GetPortfolioResponse) ProtoMessage() {}
 
 func (x *GetPortfolioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[13]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1876,7 +2051,7 @@ func (x *GetPortfolioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPortfolioResponse.ProtoReflect.Descriptor instead.
 func (*GetPortfolioResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{13}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetPortfolioResponse) GetHoldings() []*Holding {
@@ -1970,6 +2145,27 @@ func (x *GetPortfolioResponse) GetGoal() *Goal {
 	return nil
 }
 
+func (x *GetPortfolioResponse) GetProfitRs() float64 {
+	if x != nil && x.ProfitRs != nil {
+		return *x.ProfitRs
+	}
+	return 0
+}
+
+func (x *GetPortfolioResponse) GetProfitPercent() float64 {
+	if x != nil && x.ProfitPercent != nil {
+		return *x.ProfitPercent
+	}
+	return 0
+}
+
+func (x *GetPortfolioResponse) GetProfitOpening() string {
+	if x != nil {
+		return x.ProfitOpening
+	}
+	return ""
+}
+
 type UpsertHoldingRequest struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Symbol            string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
@@ -1978,17 +2174,20 @@ type UpsertHoldingRequest struct {
 	AllocationPercent float64                `protobuf:"fixed64,4,opt,name=allocation_percent,json=allocationPercent,proto3" json:"allocation_percent,omitempty"`
 	CarryRs           float64                `protobuf:"fixed64,5,opt,name=carry_rs,json=carryRs,proto3" json:"carry_rs,omitempty"`
 	// Unset on a new holding means the sector's default: on for hydropower, off elsewhere.
-	DrawdownGate  *bool  `protobuf:"varint,6,opt,name=drawdown_gate,json=drawdownGate,proto3,oneof" json:"drawdown_gate,omitempty"`
-	Thesis        string `protobuf:"bytes,7,opt,name=thesis,proto3" json:"thesis,omitempty"`
-	FrozenReason  string `protobuf:"bytes,8,opt,name=frozen_reason,json=frozenReason,proto3" json:"frozen_reason,omitempty"`
-	ReviewDate    string `protobuf:"bytes,9,opt,name=review_date,json=reviewDate,proto3" json:"review_date,omitempty"`
+	DrawdownGate *bool  `protobuf:"varint,6,opt,name=drawdown_gate,json=drawdownGate,proto3,oneof" json:"drawdown_gate,omitempty"`
+	Thesis       string `protobuf:"bytes,7,opt,name=thesis,proto3" json:"thesis,omitempty"`
+	FrozenReason string `protobuf:"bytes,8,opt,name=frozen_reason,json=frozenReason,proto3" json:"frozen_reason,omitempty"`
+	ReviewDate   string `protobuf:"bytes,9,opt,name=review_date,json=reviewDate,proto3" json:"review_date,omitempty"`
+	// An add: refused with ALREADY_EXISTS when the symbol is held, its row left as it was.
+	// Unset, the call replaces the row.
+	Create        bool `protobuf:"varint,10,opt,name=create,proto3" json:"create,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpsertHoldingRequest) Reset() {
 	*x = UpsertHoldingRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[14]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2000,7 +2199,7 @@ func (x *UpsertHoldingRequest) String() string {
 func (*UpsertHoldingRequest) ProtoMessage() {}
 
 func (x *UpsertHoldingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[14]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2013,7 +2212,7 @@ func (x *UpsertHoldingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertHoldingRequest.ProtoReflect.Descriptor instead.
 func (*UpsertHoldingRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{14}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpsertHoldingRequest) GetSymbol() string {
@@ -2079,6 +2278,13 @@ func (x *UpsertHoldingRequest) GetReviewDate() string {
 	return ""
 }
 
+func (x *UpsertHoldingRequest) GetCreate() bool {
+	if x != nil {
+		return x.Create
+	}
+	return false
+}
+
 type UpsertHoldingResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Holding       *Holding               `protobuf:"bytes,1,opt,name=holding,proto3" json:"holding,omitempty"`
@@ -2088,7 +2294,7 @@ type UpsertHoldingResponse struct {
 
 func (x *UpsertHoldingResponse) Reset() {
 	*x = UpsertHoldingResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[15]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2100,7 +2306,7 @@ func (x *UpsertHoldingResponse) String() string {
 func (*UpsertHoldingResponse) ProtoMessage() {}
 
 func (x *UpsertHoldingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[15]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2113,7 +2319,7 @@ func (x *UpsertHoldingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertHoldingResponse.ProtoReflect.Descriptor instead.
 func (*UpsertHoldingResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{15}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpsertHoldingResponse) GetHolding() *Holding {
@@ -2132,7 +2338,7 @@ type DeleteHoldingRequest struct {
 
 func (x *DeleteHoldingRequest) Reset() {
 	*x = DeleteHoldingRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[16]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2144,7 +2350,7 @@ func (x *DeleteHoldingRequest) String() string {
 func (*DeleteHoldingRequest) ProtoMessage() {}
 
 func (x *DeleteHoldingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[16]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2157,7 +2363,7 @@ func (x *DeleteHoldingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteHoldingRequest.ProtoReflect.Descriptor instead.
 func (*DeleteHoldingRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{16}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteHoldingRequest) GetSymbol() string {
@@ -2175,7 +2381,7 @@ type DeleteHoldingResponse struct {
 
 func (x *DeleteHoldingResponse) Reset() {
 	*x = DeleteHoldingResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[17]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2187,7 +2393,7 @@ func (x *DeleteHoldingResponse) String() string {
 func (*DeleteHoldingResponse) ProtoMessage() {}
 
 func (x *DeleteHoldingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[17]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2200,7 +2406,7 @@ func (x *DeleteHoldingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteHoldingResponse.ProtoReflect.Descriptor instead.
 func (*DeleteHoldingResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{17}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{18}
 }
 
 type AddTransactionRequest struct {
@@ -2216,7 +2422,7 @@ type AddTransactionRequest struct {
 
 func (x *AddTransactionRequest) Reset() {
 	*x = AddTransactionRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[18]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2228,7 +2434,7 @@ func (x *AddTransactionRequest) String() string {
 func (*AddTransactionRequest) ProtoMessage() {}
 
 func (x *AddTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[18]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2241,7 +2447,7 @@ func (x *AddTransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTransactionRequest.ProtoReflect.Descriptor instead.
 func (*AddTransactionRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{18}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AddTransactionRequest) GetSymbol() string {
@@ -2288,7 +2494,7 @@ type AddTransactionResponse struct {
 
 func (x *AddTransactionResponse) Reset() {
 	*x = AddTransactionResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[19]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2300,7 +2506,7 @@ func (x *AddTransactionResponse) String() string {
 func (*AddTransactionResponse) ProtoMessage() {}
 
 func (x *AddTransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[19]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2313,7 +2519,7 @@ func (x *AddTransactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTransactionResponse.ProtoReflect.Descriptor instead.
 func (*AddTransactionResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{19}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AddTransactionResponse) GetTransaction() *Transaction {
@@ -2334,7 +2540,7 @@ type AddNoteRequest struct {
 
 func (x *AddNoteRequest) Reset() {
 	*x = AddNoteRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[20]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2346,7 +2552,7 @@ func (x *AddNoteRequest) String() string {
 func (*AddNoteRequest) ProtoMessage() {}
 
 func (x *AddNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[20]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2359,7 +2565,7 @@ func (x *AddNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddNoteRequest.ProtoReflect.Descriptor instead.
 func (*AddNoteRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{20}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AddNoteRequest) GetSymbol() string {
@@ -2392,7 +2598,7 @@ type AddNoteResponse struct {
 
 func (x *AddNoteResponse) Reset() {
 	*x = AddNoteResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[21]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2404,7 +2610,7 @@ func (x *AddNoteResponse) String() string {
 func (*AddNoteResponse) ProtoMessage() {}
 
 func (x *AddNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[21]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2417,7 +2623,7 @@ func (x *AddNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddNoteResponse.ProtoReflect.Descriptor instead.
 func (*AddNoteResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{21}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AddNoteResponse) GetNote() *Note {
@@ -2445,7 +2651,7 @@ type UpsertGateRequest struct {
 
 func (x *UpsertGateRequest) Reset() {
 	*x = UpsertGateRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[22]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2457,7 +2663,7 @@ func (x *UpsertGateRequest) String() string {
 func (*UpsertGateRequest) ProtoMessage() {}
 
 func (x *UpsertGateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[22]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2470,7 +2676,7 @@ func (x *UpsertGateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertGateRequest.ProtoReflect.Descriptor instead.
 func (*UpsertGateRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{22}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpsertGateRequest) GetId() int64 {
@@ -2545,7 +2751,7 @@ type UpsertGateResponse struct {
 
 func (x *UpsertGateResponse) Reset() {
 	*x = UpsertGateResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[23]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2557,7 +2763,7 @@ func (x *UpsertGateResponse) String() string {
 func (*UpsertGateResponse) ProtoMessage() {}
 
 func (x *UpsertGateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[23]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2570,7 +2776,7 @@ func (x *UpsertGateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertGateResponse.ProtoReflect.Descriptor instead.
 func (*UpsertGateResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{23}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpsertGateResponse) GetGate() *Gate {
@@ -2578,6 +2784,87 @@ func (x *UpsertGateResponse) GetGate() *Gate {
 		return x.Gate
 	}
 	return nil
+}
+
+// Refused with INVALID_ARGUMENT when a later sale would be left larger than the shares held then.
+type DeleteTransactionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTransactionRequest) Reset() {
+	*x = DeleteTransactionRequest{}
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTransactionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTransactionRequest) ProtoMessage() {}
+
+func (x *DeleteTransactionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTransactionRequest.ProtoReflect.Descriptor instead.
+func (*DeleteTransactionRequest) Descriptor() ([]byte, []int) {
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *DeleteTransactionRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+type DeleteTransactionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTransactionResponse) Reset() {
+	*x = DeleteTransactionResponse{}
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTransactionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTransactionResponse) ProtoMessage() {}
+
+func (x *DeleteTransactionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTransactionResponse.ProtoReflect.Descriptor instead.
+func (*DeleteTransactionResponse) Descriptor() ([]byte, []int) {
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{26}
 }
 
 type DeleteGateRequest struct {
@@ -2589,7 +2876,7 @@ type DeleteGateRequest struct {
 
 func (x *DeleteGateRequest) Reset() {
 	*x = DeleteGateRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[24]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2601,7 +2888,7 @@ func (x *DeleteGateRequest) String() string {
 func (*DeleteGateRequest) ProtoMessage() {}
 
 func (x *DeleteGateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[24]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2614,7 +2901,7 @@ func (x *DeleteGateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGateRequest.ProtoReflect.Descriptor instead.
 func (*DeleteGateRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{24}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeleteGateRequest) GetId() int64 {
@@ -2632,7 +2919,7 @@ type DeleteGateResponse struct {
 
 func (x *DeleteGateResponse) Reset() {
 	*x = DeleteGateResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[25]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2644,7 +2931,7 @@ func (x *DeleteGateResponse) String() string {
 func (*DeleteGateResponse) ProtoMessage() {}
 
 func (x *DeleteGateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[25]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2657,7 +2944,7 @@ func (x *DeleteGateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGateResponse.ProtoReflect.Descriptor instead.
 func (*DeleteGateResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{25}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{28}
 }
 
 type UpdateRulesRequest struct {
@@ -2669,7 +2956,7 @@ type UpdateRulesRequest struct {
 
 func (x *UpdateRulesRequest) Reset() {
 	*x = UpdateRulesRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[26]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2681,7 +2968,7 @@ func (x *UpdateRulesRequest) String() string {
 func (*UpdateRulesRequest) ProtoMessage() {}
 
 func (x *UpdateRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[26]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2694,7 +2981,7 @@ func (x *UpdateRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRulesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRulesRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{26}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateRulesRequest) GetRules() *Rules {
@@ -2713,7 +3000,7 @@ type UpdateRulesResponse struct {
 
 func (x *UpdateRulesResponse) Reset() {
 	*x = UpdateRulesResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[27]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2725,7 +3012,7 @@ func (x *UpdateRulesResponse) String() string {
 func (*UpdateRulesResponse) ProtoMessage() {}
 
 func (x *UpdateRulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[27]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2738,7 +3025,7 @@ func (x *UpdateRulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRulesResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRulesResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{27}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UpdateRulesResponse) GetRules() *Rules {
@@ -2758,7 +3045,7 @@ type GetHoldingStoryRequest struct {
 
 func (x *GetHoldingStoryRequest) Reset() {
 	*x = GetHoldingStoryRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[28]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2770,7 +3057,7 @@ func (x *GetHoldingStoryRequest) String() string {
 func (*GetHoldingStoryRequest) ProtoMessage() {}
 
 func (x *GetHoldingStoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[28]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2783,7 +3070,7 @@ func (x *GetHoldingStoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHoldingStoryRequest.ProtoReflect.Descriptor instead.
 func (*GetHoldingStoryRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{28}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetHoldingStoryRequest) GetSymbol() string {
@@ -2805,15 +3092,16 @@ type GetHoldingStoryResponse struct {
 	Holding *Holding               `protobuf:"bytes,1,opt,name=holding,proto3" json:"holding,omitempty"`
 	// A bonus the exchange has published that no bonus transaction credits yet; empty otherwise.
 	BonusHint string `protobuf:"bytes,2,opt,name=bonus_hint,json=bonusHint,proto3" json:"bonus_hint,omitempty"`
-	// The owner's bank figures for this company, oldest first; empty for a non-bank.
-	BankMetrics   []*BankMetric `protobuf:"bytes,3,rep,name=bank_metrics,json=bankMetrics,proto3" json:"bank_metrics,omitempty"`
+	// Every figure of a lender, oldest quarter first: the ones typed, then the ones Nepal Rastra
+	// Bank published for that quarter, whether or not one was typed. Empty for a non-lender.
+	BankFigures   []*BankFigure `protobuf:"bytes,4,rep,name=bank_figures,json=bankFigures,proto3" json:"bank_figures,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetHoldingStoryResponse) Reset() {
 	*x = GetHoldingStoryResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[29]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2825,7 +3113,7 @@ func (x *GetHoldingStoryResponse) String() string {
 func (*GetHoldingStoryResponse) ProtoMessage() {}
 
 func (x *GetHoldingStoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[29]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2838,7 +3126,7 @@ func (x *GetHoldingStoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHoldingStoryResponse.ProtoReflect.Descriptor instead.
 func (*GetHoldingStoryResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{29}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetHoldingStoryResponse) GetHolding() *Holding {
@@ -2855,9 +3143,9 @@ func (x *GetHoldingStoryResponse) GetBonusHint() string {
 	return ""
 }
 
-func (x *GetHoldingStoryResponse) GetBankMetrics() []*BankMetric {
+func (x *GetHoldingStoryResponse) GetBankFigures() []*BankFigure {
 	if x != nil {
-		return x.BankMetrics
+		return x.BankFigures
 	}
 	return nil
 }
@@ -2881,7 +3169,7 @@ type BankMetric struct {
 
 func (x *BankMetric) Reset() {
 	*x = BankMetric{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[30]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2893,7 +3181,7 @@ func (x *BankMetric) String() string {
 func (*BankMetric) ProtoMessage() {}
 
 func (x *BankMetric) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[30]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2906,7 +3194,7 @@ func (x *BankMetric) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BankMetric.ProtoReflect.Descriptor instead.
 func (*BankMetric) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{30}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *BankMetric) GetSymbol() string {
@@ -2981,7 +3269,7 @@ type UpsertBankMetricRequest struct {
 
 func (x *UpsertBankMetricRequest) Reset() {
 	*x = UpsertBankMetricRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[31]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2993,7 +3281,7 @@ func (x *UpsertBankMetricRequest) String() string {
 func (*UpsertBankMetricRequest) ProtoMessage() {}
 
 func (x *UpsertBankMetricRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[31]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3006,7 +3294,7 @@ func (x *UpsertBankMetricRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertBankMetricRequest.ProtoReflect.Descriptor instead.
 func (*UpsertBankMetricRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{31}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *UpsertBankMetricRequest) GetMetric() *BankMetric {
@@ -3025,7 +3313,7 @@ type UpsertBankMetricResponse struct {
 
 func (x *UpsertBankMetricResponse) Reset() {
 	*x = UpsertBankMetricResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[32]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3037,7 +3325,7 @@ func (x *UpsertBankMetricResponse) String() string {
 func (*UpsertBankMetricResponse) ProtoMessage() {}
 
 func (x *UpsertBankMetricResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[32]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3050,7 +3338,7 @@ func (x *UpsertBankMetricResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertBankMetricResponse.ProtoReflect.Descriptor instead.
 func (*UpsertBankMetricResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{32}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UpsertBankMetricResponse) GetMetric() *BankMetric {
@@ -3070,7 +3358,7 @@ type MarkMonthExecutedRequest struct {
 
 func (x *MarkMonthExecutedRequest) Reset() {
 	*x = MarkMonthExecutedRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[33]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3082,7 +3370,7 @@ func (x *MarkMonthExecutedRequest) String() string {
 func (*MarkMonthExecutedRequest) ProtoMessage() {}
 
 func (x *MarkMonthExecutedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[33]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3095,7 +3383,7 @@ func (x *MarkMonthExecutedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkMonthExecutedRequest.ProtoReflect.Descriptor instead.
 func (*MarkMonthExecutedRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{33}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MarkMonthExecutedRequest) GetCarries() map[string]float64 {
@@ -3113,7 +3401,7 @@ type MarkMonthExecutedResponse struct {
 
 func (x *MarkMonthExecutedResponse) Reset() {
 	*x = MarkMonthExecutedResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[34]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3125,7 +3413,7 @@ func (x *MarkMonthExecutedResponse) String() string {
 func (*MarkMonthExecutedResponse) ProtoMessage() {}
 
 func (x *MarkMonthExecutedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[34]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3138,7 +3426,7 @@ func (x *MarkMonthExecutedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkMonthExecutedResponse.ProtoReflect.Descriptor instead.
 func (*MarkMonthExecutedResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{34}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{37}
 }
 
 type ExportPersonalRequest struct {
@@ -3149,7 +3437,7 @@ type ExportPersonalRequest struct {
 
 func (x *ExportPersonalRequest) Reset() {
 	*x = ExportPersonalRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[35]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3161,7 +3449,7 @@ func (x *ExportPersonalRequest) String() string {
 func (*ExportPersonalRequest) ProtoMessage() {}
 
 func (x *ExportPersonalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[35]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3174,7 +3462,7 @@ func (x *ExportPersonalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportPersonalRequest.ProtoReflect.Descriptor instead.
 func (*ExportPersonalRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{35}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{38}
 }
 
 type ExportPersonalResponse struct {
@@ -3186,7 +3474,7 @@ type ExportPersonalResponse struct {
 
 func (x *ExportPersonalResponse) Reset() {
 	*x = ExportPersonalResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[36]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3198,7 +3486,7 @@ func (x *ExportPersonalResponse) String() string {
 func (*ExportPersonalResponse) ProtoMessage() {}
 
 func (x *ExportPersonalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[36]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3211,7 +3499,7 @@ func (x *ExportPersonalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportPersonalResponse.ProtoReflect.Descriptor instead.
 func (*ExportPersonalResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{36}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ExportPersonalResponse) GetJson() []byte {
@@ -3230,7 +3518,7 @@ type ImportPersonalRequest struct {
 
 func (x *ImportPersonalRequest) Reset() {
 	*x = ImportPersonalRequest{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[37]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3242,7 +3530,7 @@ func (x *ImportPersonalRequest) String() string {
 func (*ImportPersonalRequest) ProtoMessage() {}
 
 func (x *ImportPersonalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[37]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3255,7 +3543,7 @@ func (x *ImportPersonalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPersonalRequest.ProtoReflect.Descriptor instead.
 func (*ImportPersonalRequest) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{37}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ImportPersonalRequest) GetJson() []byte {
@@ -3273,7 +3561,7 @@ type ImportPersonalResponse struct {
 
 func (x *ImportPersonalResponse) Reset() {
 	*x = ImportPersonalResponse{}
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[38]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3285,7 +3573,7 @@ func (x *ImportPersonalResponse) String() string {
 func (*ImportPersonalResponse) ProtoMessage() {}
 
 func (x *ImportPersonalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_portfolio_proto_msgTypes[38]
+	mi := &file_ntx_v1_portfolio_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3298,7 +3586,7 @@ func (x *ImportPersonalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPersonalResponse.ProtoReflect.Descriptor instead.
 func (*ImportPersonalResponse) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{38}
+	return file_ntx_v1_portfolio_proto_rawDescGZIP(), []int{41}
 }
 
 var File_ntx_v1_portfolio_proto protoreflect.FileDescriptor
@@ -3341,7 +3629,7 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\aopening\x18\t \x01(\tR\aopening\x12'\n" +
 	"\x05lines\x18\n" +
 	" \x03(\v2\x11.ntx.v1.OrderLineR\x05linesB\x0e\n" +
-	"\f_index_close\"\xc8\x06\n" +
+	"\f_index_close\"\x8e\a\n" +
 	"\tCandidate\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -3368,14 +3656,28 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\vcar_percent\x18\x15 \x01(\x01H\x04R\n" +
 	"carPercent\x88\x01\x01\x126\n" +
 	"\x14distributable_profit\x18\x16 \x01(\x01H\x05R\x13distributableProfit\x88\x01\x01\x12%\n" +
-	"\x0emetrics_period\x18\x17 \x01(\tR\rmetricsPeriod\x12%\n" +
-	"\x0emetrics_source\x18\x18 \x01(\tR\rmetricsSourceB\x05\n" +
+	"\x0emetrics_period\x18\x17 \x01(\tR\rmetricsPeriod\x12,\n" +
+	"\afigures\x18\x19 \x03(\v2\x12.ntx.v1.BankFigureR\afigures\x127\n" +
+	"\rtyped_figures\x18\x1a \x03(\v2\x12.ntx.v1.BankFigureR\ftypedFiguresB\x05\n" +
 	"\x03_peB\x13\n" +
 	"\x11_sector_pe_medianB\x10\n" +
 	"\x0e_annualized_peB\x0e\n" +
 	"\f_npl_percentB\x0e\n" +
 	"\f_car_percentB\x17\n" +
-	"\x15_distributable_profit\"\xa2\x01\n" +
+	"\x15_distributable_profitJ\x04\b\x18\x10\x19\"\xf9\x01\n" +
+	"\n" +
+	"BankFigure\x12\x16\n" +
+	"\x06metric\x18\x01 \x01(\tR\x06metric\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x14\n" +
+	"\x05value\x18\x03 \x01(\x01R\x05value\x12\x12\n" +
+	"\x04unit\x18\x04 \x01(\tR\x04unit\x12\x16\n" +
+	"\x06period\x18\x05 \x01(\tR\x06period\x12%\n" +
+	"\x0epublished_date\x18\x06 \x01(\tR\rpublishedDate\x12\x1f\n" +
+	"\vsource_name\x18\a \x01(\tR\n" +
+	"sourceName\x12\x1d\n" +
+	"\n" +
+	"source_url\x18\b \x01(\tR\tsourceUrl\x12\x14\n" +
+	"\x05typed\x18\t \x01(\bR\x05typed\"\xa2\x01\n" +
 	"\tGoalPoint\x12\x14\n" +
 	"\x05month\x18\x01 \x01(\tR\x05month\x12\x19\n" +
 	"\bvalue_rs\x18\x02 \x01(\x01R\avalueRs\x12%\n" +
@@ -3402,7 +3704,7 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x03day\x18\x01 \x01(\tR\x03day\x12\x16\n" +
 	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04what\x18\x03 \x01(\tR\x04what\x12\x18\n" +
-	"\aoverdue\x18\x04 \x01(\bR\aoverdue\"\xca\x03\n" +
+	"\aoverdue\x18\x04 \x01(\bR\aoverdue\"\x9e\x04\n" +
 	"\x04Gate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x16\n" +
 	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12$\n" +
@@ -3421,7 +3723,11 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x05prior\x18\r \x01(\x01H\x01R\x05prior\x88\x01\x01\x12\x16\n" +
 	"\x06period\x18\x0e \x01(\tR\x06period\x12\x16\n" +
 	"\x06source\x18\x0f \x01(\tR\x06source\x12\x12\n" +
-	"\x04unit\x18\x10 \x01(\tR\x04unitB\b\n" +
+	"\x04unit\x18\x10 \x01(\tR\x04unit\x12\x1f\n" +
+	"\vsource_name\x18\x11 \x01(\tR\n" +
+	"sourceName\x121\n" +
+	"\n" +
+	"last_known\x18\x12 \x01(\v2\x12.ntx.v1.BankFigureR\tlastKnownB\b\n" +
 	"\x06_valueB\b\n" +
 	"\x06_prior\"K\n" +
 	"\x03Cap\x12\x12\n" +
@@ -3457,7 +3763,7 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x04Note\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
 	"\x03day\x18\x02 \x01(\tR\x03day\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"\xd6\x05\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"\xe6\x06\n" +
 	"\aHolding\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -3483,13 +3789,20 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\tclose_day\x18\x14 \x01(\tR\bcloseDay\x12\"\n" +
 	"\x05gates\x18\x15 \x03(\v2\f.ntx.v1.GateR\x05gates\x12\x1f\n" +
 	"\vcap_verdict\x18\x16 \x01(\tR\n" +
-	"capVerdictB\b\n" +
-	"\x06_close\"\x9a\x01\n" +
+	"capVerdict\x12 \n" +
+	"\tprofit_rs\x18\x17 \x01(\x01H\x01R\bprofitRs\x88\x01\x01\x12*\n" +
+	"\x0eprofit_percent\x18\x18 \x01(\x01H\x02R\rprofitPercent\x88\x01\x01\x12\x1f\n" +
+	"\vprofit_note\x18\x19 \x01(\tR\n" +
+	"profitNoteB\b\n" +
+	"\x06_closeB\f\n" +
+	"\n" +
+	"_profit_rsB\x11\n" +
+	"\x0f_profit_percent\"\x9a\x01\n" +
 	"\x13GetPortfolioRequest\x12F\n" +
 	"\tfund_navs\x18\x01 \x03(\v2).ntx.v1.GetPortfolioRequest.FundNavsEntryR\bfundNavs\x1a;\n" +
 	"\rFundNavsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\x8f\x04\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\xa5\x05\n" +
 	"\x14GetPortfolioResponse\x12+\n" +
 	"\bholdings\x18\x01 \x03(\v2\x0f.ntx.v1.HoldingR\bholdings\x12\x1f\n" +
 	"\vtotal_value\x18\x02 \x01(\x01R\n" +
@@ -3508,7 +3821,13 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"candidates\x18\v \x03(\v2\x11.ntx.v1.CandidateR\n" +
 	"candidates\x12-\n" +
 	"\x12candidates_opening\x18\f \x01(\tR\x11candidatesOpening\x12 \n" +
-	"\x04goal\x18\r \x01(\v2\f.ntx.v1.GoalR\x04goal\"\xe6\x02\n" +
+	"\x04goal\x18\r \x01(\v2\f.ntx.v1.GoalR\x04goal\x12 \n" +
+	"\tprofit_rs\x18\x0e \x01(\x01H\x00R\bprofitRs\x88\x01\x01\x12*\n" +
+	"\x0eprofit_percent\x18\x0f \x01(\x01H\x01R\rprofitPercent\x88\x01\x01\x12%\n" +
+	"\x0eprofit_opening\x18\x10 \x01(\tR\rprofitOpeningB\f\n" +
+	"\n" +
+	"_profit_rsB\x11\n" +
+	"\x0f_profit_percent\"\xfe\x02\n" +
 	"\x14UpsertHoldingRequest\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12-\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x15.ntx.v1.HoldingStatusR\x06status\x12#\n" +
@@ -3519,7 +3838,9 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x06thesis\x18\a \x01(\tR\x06thesis\x12#\n" +
 	"\rfrozen_reason\x18\b \x01(\tR\ffrozenReason\x12\x1f\n" +
 	"\vreview_date\x18\t \x01(\tR\n" +
-	"reviewDateB\x10\n" +
+	"reviewDate\x12\x16\n" +
+	"\x06create\x18\n" +
+	" \x01(\bR\x06createB\x10\n" +
 	"\x0e_drawdown_gate\"B\n" +
 	"\x15UpsertHoldingResponse\x12)\n" +
 	"\aholding\x18\x01 \x01(\v2\x0f.ntx.v1.HoldingR\aholding\".\n" +
@@ -3552,7 +3873,10 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\n" +
 	"checked_on\x18\t \x01(\tR\tcheckedOn\"6\n" +
 	"\x12UpsertGateResponse\x12 \n" +
-	"\x04gate\x18\x01 \x01(\v2\f.ntx.v1.GateR\x04gate\"#\n" +
+	"\x04gate\x18\x01 \x01(\v2\f.ntx.v1.GateR\x04gate\"*\n" +
+	"\x18DeleteTransactionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"\x1b\n" +
+	"\x19DeleteTransactionResponse\"#\n" +
 	"\x11DeleteGateRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"\x14\n" +
 	"\x12DeleteGateResponse\"9\n" +
@@ -3565,12 +3889,12 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\tfund_navs\x18\x02 \x03(\v2,.ntx.v1.GetHoldingStoryRequest.FundNavsEntryR\bfundNavs\x1a;\n" +
 	"\rFundNavsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\x9a\x01\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\xa0\x01\n" +
 	"\x17GetHoldingStoryResponse\x12)\n" +
 	"\aholding\x18\x01 \x01(\v2\x0f.ntx.v1.HoldingR\aholding\x12\x1d\n" +
 	"\n" +
 	"bonus_hint\x18\x02 \x01(\tR\tbonusHint\x125\n" +
-	"\fbank_metrics\x18\x03 \x03(\v2\x12.ntx.v1.BankMetricR\vbankMetrics\"\xaf\x03\n" +
+	"\fbank_figures\x18\x04 \x03(\v2\x12.ntx.v1.BankFigureR\vbankFiguresJ\x04\b\x03\x10\x04\"\xaf\x03\n" +
 	"\n" +
 	"BankMetric\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1f\n" +
@@ -3627,7 +3951,7 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x15TRANSACTION_KIND_SELL\x10\x02\x12\x1a\n" +
 	"\x16TRANSACTION_KIND_BONUS\x10\x03\x12\x1b\n" +
 	"\x17TRANSACTION_KIND_RIGHTS\x10\x04\x12\x18\n" +
-	"\x14TRANSACTION_KIND_IPO\x10\x052\xff\a\n" +
+	"\x14TRANSACTION_KIND_IPO\x10\x052\xd9\b\n" +
 	"\x10PortfolioService\x12I\n" +
 	"\fGetPortfolio\x12\x1b.ntx.v1.GetPortfolioRequest\x1a\x1c.ntx.v1.GetPortfolioResponse\x12L\n" +
 	"\rUpsertHolding\x12\x1c.ntx.v1.UpsertHoldingRequest\x1a\x1d.ntx.v1.UpsertHoldingResponse\x12L\n" +
@@ -3635,7 +3959,8 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x0eAddTransaction\x12\x1d.ntx.v1.AddTransactionRequest\x1a\x1e.ntx.v1.AddTransactionResponse\x12:\n" +
 	"\aAddNote\x12\x16.ntx.v1.AddNoteRequest\x1a\x17.ntx.v1.AddNoteResponse\x12C\n" +
 	"\n" +
-	"UpsertGate\x12\x19.ntx.v1.UpsertGateRequest\x1a\x1a.ntx.v1.UpsertGateResponse\x12C\n" +
+	"UpsertGate\x12\x19.ntx.v1.UpsertGateRequest\x1a\x1a.ntx.v1.UpsertGateResponse\x12X\n" +
+	"\x11DeleteTransaction\x12 .ntx.v1.DeleteTransactionRequest\x1a!.ntx.v1.DeleteTransactionResponse\x12C\n" +
 	"\n" +
 	"DeleteGate\x12\x19.ntx.v1.DeleteGateRequest\x1a\x1a.ntx.v1.DeleteGateResponse\x12F\n" +
 	"\vUpdateRules\x12\x1a.ntx.v1.UpdateRulesRequest\x1a\x1b.ntx.v1.UpdateRulesResponse\x12R\n" +
@@ -3658,7 +3983,7 @@ func file_ntx_v1_portfolio_proto_rawDescGZIP() []byte {
 }
 
 var file_ntx_v1_portfolio_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_ntx_v1_portfolio_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_ntx_v1_portfolio_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_ntx_v1_portfolio_proto_goTypes = []any{
 	(GateKind)(0),                     // 0: ntx.v1.GateKind
 	(GateDirection)(0),                // 1: ntx.v1.GateDirection
@@ -3667,113 +3992,121 @@ var file_ntx_v1_portfolio_proto_goTypes = []any{
 	(*OrderLine)(nil),                 // 4: ntx.v1.OrderLine
 	(*OrderSheet)(nil),                // 5: ntx.v1.OrderSheet
 	(*Candidate)(nil),                 // 6: ntx.v1.Candidate
-	(*GoalPoint)(nil),                 // 7: ntx.v1.GoalPoint
-	(*Goal)(nil),                      // 8: ntx.v1.Goal
-	(*CalendarEntry)(nil),             // 9: ntx.v1.CalendarEntry
-	(*Gate)(nil),                      // 10: ntx.v1.Gate
-	(*Cap)(nil),                       // 11: ntx.v1.Cap
-	(*Rules)(nil),                     // 12: ntx.v1.Rules
-	(*Transaction)(nil),               // 13: ntx.v1.Transaction
-	(*Note)(nil),                      // 14: ntx.v1.Note
-	(*Holding)(nil),                   // 15: ntx.v1.Holding
-	(*GetPortfolioRequest)(nil),       // 16: ntx.v1.GetPortfolioRequest
-	(*GetPortfolioResponse)(nil),      // 17: ntx.v1.GetPortfolioResponse
-	(*UpsertHoldingRequest)(nil),      // 18: ntx.v1.UpsertHoldingRequest
-	(*UpsertHoldingResponse)(nil),     // 19: ntx.v1.UpsertHoldingResponse
-	(*DeleteHoldingRequest)(nil),      // 20: ntx.v1.DeleteHoldingRequest
-	(*DeleteHoldingResponse)(nil),     // 21: ntx.v1.DeleteHoldingResponse
-	(*AddTransactionRequest)(nil),     // 22: ntx.v1.AddTransactionRequest
-	(*AddTransactionResponse)(nil),    // 23: ntx.v1.AddTransactionResponse
-	(*AddNoteRequest)(nil),            // 24: ntx.v1.AddNoteRequest
-	(*AddNoteResponse)(nil),           // 25: ntx.v1.AddNoteResponse
-	(*UpsertGateRequest)(nil),         // 26: ntx.v1.UpsertGateRequest
-	(*UpsertGateResponse)(nil),        // 27: ntx.v1.UpsertGateResponse
-	(*DeleteGateRequest)(nil),         // 28: ntx.v1.DeleteGateRequest
-	(*DeleteGateResponse)(nil),        // 29: ntx.v1.DeleteGateResponse
-	(*UpdateRulesRequest)(nil),        // 30: ntx.v1.UpdateRulesRequest
-	(*UpdateRulesResponse)(nil),       // 31: ntx.v1.UpdateRulesResponse
-	(*GetHoldingStoryRequest)(nil),    // 32: ntx.v1.GetHoldingStoryRequest
-	(*GetHoldingStoryResponse)(nil),   // 33: ntx.v1.GetHoldingStoryResponse
-	(*BankMetric)(nil),                // 34: ntx.v1.BankMetric
-	(*UpsertBankMetricRequest)(nil),   // 35: ntx.v1.UpsertBankMetricRequest
-	(*UpsertBankMetricResponse)(nil),  // 36: ntx.v1.UpsertBankMetricResponse
-	(*MarkMonthExecutedRequest)(nil),  // 37: ntx.v1.MarkMonthExecutedRequest
-	(*MarkMonthExecutedResponse)(nil), // 38: ntx.v1.MarkMonthExecutedResponse
-	(*ExportPersonalRequest)(nil),     // 39: ntx.v1.ExportPersonalRequest
-	(*ExportPersonalResponse)(nil),    // 40: ntx.v1.ExportPersonalResponse
-	(*ImportPersonalRequest)(nil),     // 41: ntx.v1.ImportPersonalRequest
-	(*ImportPersonalResponse)(nil),    // 42: ntx.v1.ImportPersonalResponse
-	nil,                               // 43: ntx.v1.GetPortfolioRequest.FundNavsEntry
-	nil,                               // 44: ntx.v1.GetHoldingStoryRequest.FundNavsEntry
-	nil,                               // 45: ntx.v1.MarkMonthExecutedRequest.CarriesEntry
+	(*BankFigure)(nil),                // 7: ntx.v1.BankFigure
+	(*GoalPoint)(nil),                 // 8: ntx.v1.GoalPoint
+	(*Goal)(nil),                      // 9: ntx.v1.Goal
+	(*CalendarEntry)(nil),             // 10: ntx.v1.CalendarEntry
+	(*Gate)(nil),                      // 11: ntx.v1.Gate
+	(*Cap)(nil),                       // 12: ntx.v1.Cap
+	(*Rules)(nil),                     // 13: ntx.v1.Rules
+	(*Transaction)(nil),               // 14: ntx.v1.Transaction
+	(*Note)(nil),                      // 15: ntx.v1.Note
+	(*Holding)(nil),                   // 16: ntx.v1.Holding
+	(*GetPortfolioRequest)(nil),       // 17: ntx.v1.GetPortfolioRequest
+	(*GetPortfolioResponse)(nil),      // 18: ntx.v1.GetPortfolioResponse
+	(*UpsertHoldingRequest)(nil),      // 19: ntx.v1.UpsertHoldingRequest
+	(*UpsertHoldingResponse)(nil),     // 20: ntx.v1.UpsertHoldingResponse
+	(*DeleteHoldingRequest)(nil),      // 21: ntx.v1.DeleteHoldingRequest
+	(*DeleteHoldingResponse)(nil),     // 22: ntx.v1.DeleteHoldingResponse
+	(*AddTransactionRequest)(nil),     // 23: ntx.v1.AddTransactionRequest
+	(*AddTransactionResponse)(nil),    // 24: ntx.v1.AddTransactionResponse
+	(*AddNoteRequest)(nil),            // 25: ntx.v1.AddNoteRequest
+	(*AddNoteResponse)(nil),           // 26: ntx.v1.AddNoteResponse
+	(*UpsertGateRequest)(nil),         // 27: ntx.v1.UpsertGateRequest
+	(*UpsertGateResponse)(nil),        // 28: ntx.v1.UpsertGateResponse
+	(*DeleteTransactionRequest)(nil),  // 29: ntx.v1.DeleteTransactionRequest
+	(*DeleteTransactionResponse)(nil), // 30: ntx.v1.DeleteTransactionResponse
+	(*DeleteGateRequest)(nil),         // 31: ntx.v1.DeleteGateRequest
+	(*DeleteGateResponse)(nil),        // 32: ntx.v1.DeleteGateResponse
+	(*UpdateRulesRequest)(nil),        // 33: ntx.v1.UpdateRulesRequest
+	(*UpdateRulesResponse)(nil),       // 34: ntx.v1.UpdateRulesResponse
+	(*GetHoldingStoryRequest)(nil),    // 35: ntx.v1.GetHoldingStoryRequest
+	(*GetHoldingStoryResponse)(nil),   // 36: ntx.v1.GetHoldingStoryResponse
+	(*BankMetric)(nil),                // 37: ntx.v1.BankMetric
+	(*UpsertBankMetricRequest)(nil),   // 38: ntx.v1.UpsertBankMetricRequest
+	(*UpsertBankMetricResponse)(nil),  // 39: ntx.v1.UpsertBankMetricResponse
+	(*MarkMonthExecutedRequest)(nil),  // 40: ntx.v1.MarkMonthExecutedRequest
+	(*MarkMonthExecutedResponse)(nil), // 41: ntx.v1.MarkMonthExecutedResponse
+	(*ExportPersonalRequest)(nil),     // 42: ntx.v1.ExportPersonalRequest
+	(*ExportPersonalResponse)(nil),    // 43: ntx.v1.ExportPersonalResponse
+	(*ImportPersonalRequest)(nil),     // 44: ntx.v1.ImportPersonalRequest
+	(*ImportPersonalResponse)(nil),    // 45: ntx.v1.ImportPersonalResponse
+	nil,                               // 46: ntx.v1.GetPortfolioRequest.FundNavsEntry
+	nil,                               // 47: ntx.v1.GetHoldingStoryRequest.FundNavsEntry
+	nil,                               // 48: ntx.v1.MarkMonthExecutedRequest.CarriesEntry
 }
 var file_ntx_v1_portfolio_proto_depIdxs = []int32{
 	2,  // 0: ntx.v1.OrderLine.status:type_name -> ntx.v1.HoldingStatus
 	4,  // 1: ntx.v1.OrderSheet.lines:type_name -> ntx.v1.OrderLine
-	7,  // 2: ntx.v1.Goal.series:type_name -> ntx.v1.GoalPoint
-	7,  // 3: ntx.v1.Goal.band:type_name -> ntx.v1.GoalPoint
-	0,  // 4: ntx.v1.Gate.kind:type_name -> ntx.v1.GateKind
-	1,  // 5: ntx.v1.Gate.direction:type_name -> ntx.v1.GateDirection
-	3,  // 6: ntx.v1.Transaction.kind:type_name -> ntx.v1.TransactionKind
-	2,  // 7: ntx.v1.Holding.status:type_name -> ntx.v1.HoldingStatus
-	13, // 8: ntx.v1.Holding.transactions:type_name -> ntx.v1.Transaction
-	14, // 9: ntx.v1.Holding.notes:type_name -> ntx.v1.Note
-	10, // 10: ntx.v1.Holding.gates:type_name -> ntx.v1.Gate
-	43, // 11: ntx.v1.GetPortfolioRequest.fund_navs:type_name -> ntx.v1.GetPortfolioRequest.FundNavsEntry
-	15, // 12: ntx.v1.GetPortfolioResponse.holdings:type_name -> ntx.v1.Holding
-	11, // 13: ntx.v1.GetPortfolioResponse.caps:type_name -> ntx.v1.Cap
-	12, // 14: ntx.v1.GetPortfolioResponse.rules:type_name -> ntx.v1.Rules
-	5,  // 15: ntx.v1.GetPortfolioResponse.order_sheet:type_name -> ntx.v1.OrderSheet
-	9,  // 16: ntx.v1.GetPortfolioResponse.calendar:type_name -> ntx.v1.CalendarEntry
-	6,  // 17: ntx.v1.GetPortfolioResponse.candidates:type_name -> ntx.v1.Candidate
-	8,  // 18: ntx.v1.GetPortfolioResponse.goal:type_name -> ntx.v1.Goal
-	2,  // 19: ntx.v1.UpsertHoldingRequest.status:type_name -> ntx.v1.HoldingStatus
-	15, // 20: ntx.v1.UpsertHoldingResponse.holding:type_name -> ntx.v1.Holding
-	3,  // 21: ntx.v1.AddTransactionRequest.kind:type_name -> ntx.v1.TransactionKind
-	13, // 22: ntx.v1.AddTransactionResponse.transaction:type_name -> ntx.v1.Transaction
-	14, // 23: ntx.v1.AddNoteResponse.note:type_name -> ntx.v1.Note
-	0,  // 24: ntx.v1.UpsertGateRequest.kind:type_name -> ntx.v1.GateKind
-	1,  // 25: ntx.v1.UpsertGateRequest.direction:type_name -> ntx.v1.GateDirection
-	10, // 26: ntx.v1.UpsertGateResponse.gate:type_name -> ntx.v1.Gate
-	12, // 27: ntx.v1.UpdateRulesRequest.rules:type_name -> ntx.v1.Rules
-	12, // 28: ntx.v1.UpdateRulesResponse.rules:type_name -> ntx.v1.Rules
-	44, // 29: ntx.v1.GetHoldingStoryRequest.fund_navs:type_name -> ntx.v1.GetHoldingStoryRequest.FundNavsEntry
-	15, // 30: ntx.v1.GetHoldingStoryResponse.holding:type_name -> ntx.v1.Holding
-	34, // 31: ntx.v1.GetHoldingStoryResponse.bank_metrics:type_name -> ntx.v1.BankMetric
-	34, // 32: ntx.v1.UpsertBankMetricRequest.metric:type_name -> ntx.v1.BankMetric
-	34, // 33: ntx.v1.UpsertBankMetricResponse.metric:type_name -> ntx.v1.BankMetric
-	45, // 34: ntx.v1.MarkMonthExecutedRequest.carries:type_name -> ntx.v1.MarkMonthExecutedRequest.CarriesEntry
-	16, // 35: ntx.v1.PortfolioService.GetPortfolio:input_type -> ntx.v1.GetPortfolioRequest
-	18, // 36: ntx.v1.PortfolioService.UpsertHolding:input_type -> ntx.v1.UpsertHoldingRequest
-	20, // 37: ntx.v1.PortfolioService.DeleteHolding:input_type -> ntx.v1.DeleteHoldingRequest
-	22, // 38: ntx.v1.PortfolioService.AddTransaction:input_type -> ntx.v1.AddTransactionRequest
-	24, // 39: ntx.v1.PortfolioService.AddNote:input_type -> ntx.v1.AddNoteRequest
-	26, // 40: ntx.v1.PortfolioService.UpsertGate:input_type -> ntx.v1.UpsertGateRequest
-	28, // 41: ntx.v1.PortfolioService.DeleteGate:input_type -> ntx.v1.DeleteGateRequest
-	30, // 42: ntx.v1.PortfolioService.UpdateRules:input_type -> ntx.v1.UpdateRulesRequest
-	32, // 43: ntx.v1.PortfolioService.GetHoldingStory:input_type -> ntx.v1.GetHoldingStoryRequest
-	37, // 44: ntx.v1.PortfolioService.MarkMonthExecuted:input_type -> ntx.v1.MarkMonthExecutedRequest
-	35, // 45: ntx.v1.PortfolioService.UpsertBankMetric:input_type -> ntx.v1.UpsertBankMetricRequest
-	39, // 46: ntx.v1.PortfolioService.ExportPersonal:input_type -> ntx.v1.ExportPersonalRequest
-	41, // 47: ntx.v1.PortfolioService.ImportPersonal:input_type -> ntx.v1.ImportPersonalRequest
-	17, // 48: ntx.v1.PortfolioService.GetPortfolio:output_type -> ntx.v1.GetPortfolioResponse
-	19, // 49: ntx.v1.PortfolioService.UpsertHolding:output_type -> ntx.v1.UpsertHoldingResponse
-	21, // 50: ntx.v1.PortfolioService.DeleteHolding:output_type -> ntx.v1.DeleteHoldingResponse
-	23, // 51: ntx.v1.PortfolioService.AddTransaction:output_type -> ntx.v1.AddTransactionResponse
-	25, // 52: ntx.v1.PortfolioService.AddNote:output_type -> ntx.v1.AddNoteResponse
-	27, // 53: ntx.v1.PortfolioService.UpsertGate:output_type -> ntx.v1.UpsertGateResponse
-	29, // 54: ntx.v1.PortfolioService.DeleteGate:output_type -> ntx.v1.DeleteGateResponse
-	31, // 55: ntx.v1.PortfolioService.UpdateRules:output_type -> ntx.v1.UpdateRulesResponse
-	33, // 56: ntx.v1.PortfolioService.GetHoldingStory:output_type -> ntx.v1.GetHoldingStoryResponse
-	38, // 57: ntx.v1.PortfolioService.MarkMonthExecuted:output_type -> ntx.v1.MarkMonthExecutedResponse
-	36, // 58: ntx.v1.PortfolioService.UpsertBankMetric:output_type -> ntx.v1.UpsertBankMetricResponse
-	40, // 59: ntx.v1.PortfolioService.ExportPersonal:output_type -> ntx.v1.ExportPersonalResponse
-	42, // 60: ntx.v1.PortfolioService.ImportPersonal:output_type -> ntx.v1.ImportPersonalResponse
-	48, // [48:61] is the sub-list for method output_type
-	35, // [35:48] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	7,  // 2: ntx.v1.Candidate.figures:type_name -> ntx.v1.BankFigure
+	7,  // 3: ntx.v1.Candidate.typed_figures:type_name -> ntx.v1.BankFigure
+	8,  // 4: ntx.v1.Goal.series:type_name -> ntx.v1.GoalPoint
+	8,  // 5: ntx.v1.Goal.band:type_name -> ntx.v1.GoalPoint
+	0,  // 6: ntx.v1.Gate.kind:type_name -> ntx.v1.GateKind
+	1,  // 7: ntx.v1.Gate.direction:type_name -> ntx.v1.GateDirection
+	7,  // 8: ntx.v1.Gate.last_known:type_name -> ntx.v1.BankFigure
+	3,  // 9: ntx.v1.Transaction.kind:type_name -> ntx.v1.TransactionKind
+	2,  // 10: ntx.v1.Holding.status:type_name -> ntx.v1.HoldingStatus
+	14, // 11: ntx.v1.Holding.transactions:type_name -> ntx.v1.Transaction
+	15, // 12: ntx.v1.Holding.notes:type_name -> ntx.v1.Note
+	11, // 13: ntx.v1.Holding.gates:type_name -> ntx.v1.Gate
+	46, // 14: ntx.v1.GetPortfolioRequest.fund_navs:type_name -> ntx.v1.GetPortfolioRequest.FundNavsEntry
+	16, // 15: ntx.v1.GetPortfolioResponse.holdings:type_name -> ntx.v1.Holding
+	12, // 16: ntx.v1.GetPortfolioResponse.caps:type_name -> ntx.v1.Cap
+	13, // 17: ntx.v1.GetPortfolioResponse.rules:type_name -> ntx.v1.Rules
+	5,  // 18: ntx.v1.GetPortfolioResponse.order_sheet:type_name -> ntx.v1.OrderSheet
+	10, // 19: ntx.v1.GetPortfolioResponse.calendar:type_name -> ntx.v1.CalendarEntry
+	6,  // 20: ntx.v1.GetPortfolioResponse.candidates:type_name -> ntx.v1.Candidate
+	9,  // 21: ntx.v1.GetPortfolioResponse.goal:type_name -> ntx.v1.Goal
+	2,  // 22: ntx.v1.UpsertHoldingRequest.status:type_name -> ntx.v1.HoldingStatus
+	16, // 23: ntx.v1.UpsertHoldingResponse.holding:type_name -> ntx.v1.Holding
+	3,  // 24: ntx.v1.AddTransactionRequest.kind:type_name -> ntx.v1.TransactionKind
+	14, // 25: ntx.v1.AddTransactionResponse.transaction:type_name -> ntx.v1.Transaction
+	15, // 26: ntx.v1.AddNoteResponse.note:type_name -> ntx.v1.Note
+	0,  // 27: ntx.v1.UpsertGateRequest.kind:type_name -> ntx.v1.GateKind
+	1,  // 28: ntx.v1.UpsertGateRequest.direction:type_name -> ntx.v1.GateDirection
+	11, // 29: ntx.v1.UpsertGateResponse.gate:type_name -> ntx.v1.Gate
+	13, // 30: ntx.v1.UpdateRulesRequest.rules:type_name -> ntx.v1.Rules
+	13, // 31: ntx.v1.UpdateRulesResponse.rules:type_name -> ntx.v1.Rules
+	47, // 32: ntx.v1.GetHoldingStoryRequest.fund_navs:type_name -> ntx.v1.GetHoldingStoryRequest.FundNavsEntry
+	16, // 33: ntx.v1.GetHoldingStoryResponse.holding:type_name -> ntx.v1.Holding
+	7,  // 34: ntx.v1.GetHoldingStoryResponse.bank_figures:type_name -> ntx.v1.BankFigure
+	37, // 35: ntx.v1.UpsertBankMetricRequest.metric:type_name -> ntx.v1.BankMetric
+	37, // 36: ntx.v1.UpsertBankMetricResponse.metric:type_name -> ntx.v1.BankMetric
+	48, // 37: ntx.v1.MarkMonthExecutedRequest.carries:type_name -> ntx.v1.MarkMonthExecutedRequest.CarriesEntry
+	17, // 38: ntx.v1.PortfolioService.GetPortfolio:input_type -> ntx.v1.GetPortfolioRequest
+	19, // 39: ntx.v1.PortfolioService.UpsertHolding:input_type -> ntx.v1.UpsertHoldingRequest
+	21, // 40: ntx.v1.PortfolioService.DeleteHolding:input_type -> ntx.v1.DeleteHoldingRequest
+	23, // 41: ntx.v1.PortfolioService.AddTransaction:input_type -> ntx.v1.AddTransactionRequest
+	25, // 42: ntx.v1.PortfolioService.AddNote:input_type -> ntx.v1.AddNoteRequest
+	27, // 43: ntx.v1.PortfolioService.UpsertGate:input_type -> ntx.v1.UpsertGateRequest
+	29, // 44: ntx.v1.PortfolioService.DeleteTransaction:input_type -> ntx.v1.DeleteTransactionRequest
+	31, // 45: ntx.v1.PortfolioService.DeleteGate:input_type -> ntx.v1.DeleteGateRequest
+	33, // 46: ntx.v1.PortfolioService.UpdateRules:input_type -> ntx.v1.UpdateRulesRequest
+	35, // 47: ntx.v1.PortfolioService.GetHoldingStory:input_type -> ntx.v1.GetHoldingStoryRequest
+	40, // 48: ntx.v1.PortfolioService.MarkMonthExecuted:input_type -> ntx.v1.MarkMonthExecutedRequest
+	38, // 49: ntx.v1.PortfolioService.UpsertBankMetric:input_type -> ntx.v1.UpsertBankMetricRequest
+	42, // 50: ntx.v1.PortfolioService.ExportPersonal:input_type -> ntx.v1.ExportPersonalRequest
+	44, // 51: ntx.v1.PortfolioService.ImportPersonal:input_type -> ntx.v1.ImportPersonalRequest
+	18, // 52: ntx.v1.PortfolioService.GetPortfolio:output_type -> ntx.v1.GetPortfolioResponse
+	20, // 53: ntx.v1.PortfolioService.UpsertHolding:output_type -> ntx.v1.UpsertHoldingResponse
+	22, // 54: ntx.v1.PortfolioService.DeleteHolding:output_type -> ntx.v1.DeleteHoldingResponse
+	24, // 55: ntx.v1.PortfolioService.AddTransaction:output_type -> ntx.v1.AddTransactionResponse
+	26, // 56: ntx.v1.PortfolioService.AddNote:output_type -> ntx.v1.AddNoteResponse
+	28, // 57: ntx.v1.PortfolioService.UpsertGate:output_type -> ntx.v1.UpsertGateResponse
+	30, // 58: ntx.v1.PortfolioService.DeleteTransaction:output_type -> ntx.v1.DeleteTransactionResponse
+	32, // 59: ntx.v1.PortfolioService.DeleteGate:output_type -> ntx.v1.DeleteGateResponse
+	34, // 60: ntx.v1.PortfolioService.UpdateRules:output_type -> ntx.v1.UpdateRulesResponse
+	36, // 61: ntx.v1.PortfolioService.GetHoldingStory:output_type -> ntx.v1.GetHoldingStoryResponse
+	41, // 62: ntx.v1.PortfolioService.MarkMonthExecuted:output_type -> ntx.v1.MarkMonthExecutedResponse
+	39, // 63: ntx.v1.PortfolioService.UpsertBankMetric:output_type -> ntx.v1.UpsertBankMetricResponse
+	43, // 64: ntx.v1.PortfolioService.ExportPersonal:output_type -> ntx.v1.ExportPersonalResponse
+	45, // 65: ntx.v1.PortfolioService.ImportPersonal:output_type -> ntx.v1.ImportPersonalResponse
+	52, // [52:66] is the sub-list for method output_type
+	38, // [38:52] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_ntx_v1_portfolio_proto_init() }
@@ -3784,18 +4117,19 @@ func file_ntx_v1_portfolio_proto_init() {
 	file_ntx_v1_portfolio_proto_msgTypes[0].OneofWrappers = []any{}
 	file_ntx_v1_portfolio_proto_msgTypes[1].OneofWrappers = []any{}
 	file_ntx_v1_portfolio_proto_msgTypes[2].OneofWrappers = []any{}
-	file_ntx_v1_portfolio_proto_msgTypes[4].OneofWrappers = []any{}
-	file_ntx_v1_portfolio_proto_msgTypes[6].OneofWrappers = []any{}
-	file_ntx_v1_portfolio_proto_msgTypes[11].OneofWrappers = []any{}
+	file_ntx_v1_portfolio_proto_msgTypes[5].OneofWrappers = []any{}
+	file_ntx_v1_portfolio_proto_msgTypes[7].OneofWrappers = []any{}
+	file_ntx_v1_portfolio_proto_msgTypes[12].OneofWrappers = []any{}
 	file_ntx_v1_portfolio_proto_msgTypes[14].OneofWrappers = []any{}
-	file_ntx_v1_portfolio_proto_msgTypes[30].OneofWrappers = []any{}
+	file_ntx_v1_portfolio_proto_msgTypes[15].OneofWrappers = []any{}
+	file_ntx_v1_portfolio_proto_msgTypes[33].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ntx_v1_portfolio_proto_rawDesc), len(file_ntx_v1_portfolio_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   42,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

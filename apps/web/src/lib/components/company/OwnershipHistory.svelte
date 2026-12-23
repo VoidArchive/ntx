@@ -10,13 +10,13 @@
 	let newestFirst = $derived([...observations].reverse());
 
 	function pct(value: number | undefined): string {
-		return value === undefined ? '—' : `${value.toFixed(2)}%`;
+		return value === undefined ? 'not recorded' : `${value.toFixed(2)}%`;
 	}
 </script>
 
 <div>
 	{#if newestFirst.length === 0}
-		<p class="text-sm text-muted-foreground">No shareholding observations recorded.</p>
+		<p class="text-sm text-muted-foreground">No shareholding recorded yet.</p>
 	{:else}
 		<ul class="space-y-3">
 			{#each newestFirst as o (o.asOf)}

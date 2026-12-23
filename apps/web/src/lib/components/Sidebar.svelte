@@ -26,7 +26,11 @@
 		{ href: '/hydro', label: 'Hydro', short: 'Hydro', icon: Droplets },
 		{ href: '/mutual-funds', label: 'Mutual funds', short: 'Funds', icon: ChartPie }
 	];
-	let links = $derived([...tabs, ...(owner ? [{ href: '/portfolio', label: 'Portfolio' }] : [])]);
+	let links = $derived([
+		...tabs,
+		{ href: '/compare', label: 'Compare' },
+		...(owner ? [{ href: '/portfolio', label: 'Portfolio' }] : [])
+	]);
 
 	// Saved views of the company list; each is a URL the screener already understands.
 	const lists = [
@@ -168,7 +172,7 @@
 	<a href="/" class="px-2 font-serif text-xl tracking-tight hover:opacity-80">NTX</a>
 	{#if companies.length > 0}
 		<div class="mt-4">
-			<SearchCommand {companies} variant="compact" placeholder="Search stocks..." />
+			<SearchCommand {companies} variant="compact" placeholder="Company or fund" />
 		</div>
 	{/if}
 	<nav class="mt-4 flex-1 overflow-y-auto" aria-label="Site">
@@ -186,7 +190,7 @@
 	<a href="/" class="font-serif text-lg tracking-tight">NTX</a>
 	{#if companies.length > 0}
 		<div class="ml-auto w-full max-w-xs">
-			<SearchCommand {companies} variant="compact" placeholder="Search stocks..." />
+			<SearchCommand {companies} variant="compact" placeholder="Company or fund" />
 		</div>
 	{/if}
 </header>

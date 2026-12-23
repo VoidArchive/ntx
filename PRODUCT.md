@@ -47,7 +47,7 @@ Decided 2026-11-04: every surface is in scope for redesign when it is needed. No
 
 Decided 2026-11-04: the product thesis is "every page opens with what the data says, in prose, with provenance on every number" (see docs/superpowers/specs/2026-11-04-ntx-content-redesign-design.md). Three sub-projects in order: content redesign (followed on 2026-11-05 by 1b: sidebar navigation, company page sections, A to D rating, screener), hydro map of Nepal's rivers and listed plants with daily weather and discharge (spec approved 2026-11-05: docs/superpowers/specs/2026-11-05-ntx-hydro-map-design.md; v1 is holdings-free), and a personal rules layer (holdings, break conditions, caps, river-basin rule, gates calendar).
 
-Decided 2026-11-09: the screener ships as its own route, `/screener`, with range filters on PE, PB, EPS, ROE, dividend yield and market cap plus a minimum rating and sector chips; `/company` redirects there. Since 2026-12-23 the rating filter matches one exact letter. Personal holdings storage decided 2026-11-10: SQLite behind one owner token (ADR 0006).
+Decided 2026-11-09: the screener ships as its own route, `/screener`, with range filters on PE, PB, EPS, ROE, dividend yield and market cap plus a minimum rating and sector chips; `/company` redirects there. Since 2026-12-23 the rating filter matches one exact letter. `/compare?s=NABIL,GBIME`, two or three companies side by side with no winner named, was added on 2026-12-23. Personal holdings storage decided 2026-11-10: SQLite behind one owner token (ADR 0006).
 
 Decided 2026-11-10: sub-project 3, the personal rules layer, is specified (docs/superpowers/specs/2026-11-10-ntx-personal-rules-design.md). Gates are the owner's own written break conditions evaluated against filings; Candidates are the screener filtered by the owner's rules. Neither is a recommendation, so principle 2 stands.
 
@@ -64,7 +64,7 @@ Decided 2026-11-10: sub-project 3, the personal rules layer, is specified (docs/
 
 ## Product Principles
 
-1. One page, whole story. A company page answers the question without a second click. What it does not need for that, the rules already met and the rows as filed, may start folded on the same page (owner's decision, 2026-12-23).
+1. One page, whole story. A company page answers the question without a second click. What it does not need for that, the rules already met and the rows as filed, may start folded on the same page; on a phone so do the long tables, the charts under the price chart and the notes on method. A failed check, the reason for a rating, a period and a source are never folded away from their figure (owner's decision, 2026-12-23).
 2. Numbers first, opinions never. Show the data and the derived ratios; never a buy/sell call.
 3. Fast and free with no walls. Public data stays public and loads instantly.
 4. Nepali context is native. NPR, Lakh/Crore, Bikram Sambat fiscal periods, and NEPSE sectors are the defaults, not localisation.

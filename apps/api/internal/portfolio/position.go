@@ -37,7 +37,7 @@ func validTransaction(tx sqlc.Transaction) error {
 	kind := kindFrom(tx.Kind)
 	if kind == ntxv1.TransactionKind_TRANSACTION_KIND_UNSPECIFIED || kindOf(kind) != tx.Kind ||
 		tx.Quantity <= 0 || tx.Price < 0 {
-		return errors.New("kind, a positive quantity and a price are required")
+		return errors.New("choose a kind, and enter a quantity above zero and a price")
 	}
 	return nil
 }
@@ -78,8 +78,8 @@ func oversold(txs []sqlc.Transaction) error {
 		}
 		if tx.Quantity > held {
 			return fmt.Errorf(
-				"the sale of %d on %s is %d short: %d shares held then",
-				tx.Quantity, tx.Day, tx.Quantity-held, held,
+				"you held %s on %s, %d fewer than the sale of %d",
+				plural(int(held), "share"), tx.Day, tx.Quantity-held, tx.Quantity,
 			)
 		}
 		held -= tx.Quantity

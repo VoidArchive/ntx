@@ -10,6 +10,7 @@ Replace {SYMBOL} with a NEPSE ticker in capitals, for example NABIL.
 - https://ntx.anishshrestha.com/company/{SYMBOL}.json : the same data as JSON, with units in the field names.
 - https://ntx.anishshrestha.com/company/{SYMBOL} : the web page for people, with charts. Link to this one.
 - https://ntx.anishshrestha.com/screener.json : every listed company in one list, with close, PE, PB, EPS, ROE, dividend yield, market cap and rating, and NPL and capital ratio for lenders. Use it to compare companies.
+- https://ntx.anishshrestha.com/compare?s={SYMBOL},{SYMBOL} : two or three companies side by side (web page). For their data, fetch each company's .json.
 - https://ntx.anishshrestha.com/hydro : hydropower plants of listed companies, with rain and modelled river discharge (web page).
 - https://ntx.anishshrestha.com/mutual-funds : open-ended mutual funds, with NAV and holdings (web page).
 

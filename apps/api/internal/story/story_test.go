@@ -41,7 +41,7 @@ func TestNabilStory(t *testing.T) {
 		"Up 45.4% on Q1 2082/83.",
 		"Best Q1 in five years.",
 		"EPS was Rs 9.44 for the quarter, Rs 33.89 annualized and Rs 32.17 over the last four quarters.",
-		"PE is 17.16x at Rs 552.00, against a sector median of 18.52x (19 profitable).",
+		"PE is 17.16x at Rs 552.00, against a sector median of 18.52x (19 with a PE).",
 		// 19.705 in binary floating point sits just below the half.
 		"Its three-year median PE is 18.18x.",
 		"PB is 2.36x, against a sector median of 1.56x.",
@@ -117,6 +117,12 @@ func TestHydroStatesEPSThreeWays(t *testing.T) {
 			asOf(apiRows, "2025-2026", "First Quarter"),
 			"EPS was Rs 4.32 for the quarter, Rs 17.30 annualized, Rs 7.04 for FY 2081/82 and Rs 8.37 over the last four quarters.",
 			true,
+		},
+		{
+			"a loss does not overstate the year",
+			[]fixtureRow{{"2025-2026", "First Quarter", -4, 0, 100, 1e9, -1e7}},
+			"EPS was Rs -1.00 for the quarter and Rs -4.00 annualized.",
+			false,
 		},
 		{
 			"year end needs no flag",

@@ -89,8 +89,8 @@
 				>
 				·
 			{/if}
-			{metric.toUpperCase()} from each company's latest filed quarter and latest close; this company's
-			is {period || 'not recorded'}.
+			{metric.toUpperCase()} uses each company's latest filed quarter and latest close. For {symbol} that
+			quarter is {period || 'not recorded'}.
 		</p>
 	</div>
 {:else}

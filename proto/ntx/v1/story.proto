@@ -32,7 +32,7 @@ message GetCompanyStoryResponse {
   Quote quote = 4;
   // Quarters with a quarter-only profit, oldest first.
   repeated Quarter quarters = 20;
-  // Result publication and notice dates for the price chart, oldest first.
+  // Result publication, notice and price-cut dates for the price chart, oldest first.
   repeated EventMark events = 21;
   // Set for hydro companies only.
   HydroEps hydro_eps = 22;
@@ -53,6 +53,13 @@ message GetCompanyStoryResponse {
   bool filed_at_seen = 43; // filed_at is NTX's first-seen day, not the exchange's
   // Lenders only, and only with a row from Nepal Rastra Bank. The non-performing loans check reads its NPL; no check reads its CAR.
   LenderHealth lender_health = 50;
+  // The EPS every PE here is priced on; unset when no filing covers a year.
+  PricedEps priced_eps = 51;
+}
+
+message PricedEps {
+  double value = 1;  // Rs; no PE exists when it is not above zero
+  string period = 2; // "4Q to Q1 2083/84" for the last four quarters, else the filing it is annualized from
 }
 
 // A lender's latest NPL and capital ratio as Nepal Rastra Bank published them (GLOSSARY: NPL,
@@ -83,6 +90,7 @@ message Rating {
   int32 total = 4;     // every published check
   // Why the letter is lower than the checks alone would give, "Held at C: NPL 6.49%, …"; "" when nothing lowered it.
   string cap_reason = 5;
+  string scale = 6; // what each letter takes, in words, the same for every company
 }
 
 // One published rule and its verdict; a verdict is not a recommendation.
@@ -91,6 +99,7 @@ message Check {
   string rule = 2;    // the sentence, threshold included
   string verdict = 3; // holds | watch | needs more history
   string axis = 4;    // value | past | health | dividend | ownership: its snowflake axis and page section
+  string finding = 5; // why it is on watch, one sentence with its figures and period; also set when a loss leaves no PE and when a loss narrowed
 }
 
 // One fiscal year's results and payout (GLOSSARY: Payout, Bonus-adjusted return).
@@ -168,15 +177,16 @@ message Quarter {
   string label = 6;        // "Best Q1 in five years", "3rd rise in a row", or ""
   string published_at = 7; // empty when not recorded
   string source_url = 8;   // empty when not recorded
-  bool is_monsoon = 9;     // hydro Q1: annualized EPS overstates the year
+  bool is_monsoon = 9;     // hydro Q1: annualized EPS, when positive, overstates the year
   optional double trailing_pe = 10; // price at filing over trailing four-quarter EPS; unset without four consecutive quarters
 }
 
-// A dated result or notice on the price chart's time axis.
+// A dated result, notice or price cut on the price chart's time axis.
 message EventMark {
   string date = 1;  // "2026-02-10"
-  string kind = 2;  // result | notice
-  string label = 3; // "Q2", "FY", "10% cash, 5% bonus"
+  string kind = 2;  // result | notice | ex | reset
+  string label = 3; // "Q2", "FY", "10% cash, 5% bonus", "ex 10% bonus", "price reset"
+  string note = 4;  // on a reset: NEPSE lowered the starting price and no recorded bonus explains it
 }
 
 // A hydro company's latest EPS for the quarter, annualized, and for the last full year.

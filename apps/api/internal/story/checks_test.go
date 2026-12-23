@@ -2,6 +2,7 @@ package story
 
 import (
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/voidarchive/ntx/internal/database/sqlc"
@@ -123,8 +124,14 @@ func TestChecks(t *testing.T) {
 		{"Book value growth", short, NeedsHistory},
 	}
 	for _, tc := range tests {
-		if got := verdict(Build(tc.in), tc.check); got != tc.want {
+		s := Build(tc.in)
+		if got := verdict(s, tc.check); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.check, got, tc.want)
+		}
+		for _, c := range s.Checks {
+			if (c.Finding != "") != (c.Verdict == Watch) {
+				t.Errorf("%s is %q with finding %q", c.Name, c.Verdict, c.Finding)
+			}
 		}
 	}
 }
@@ -135,7 +142,7 @@ func TestEPSGrowthLoss(t *testing.T) {
 	for i, eps := range []float64{-1, -2, -3, -4, -5} {
 		s.FiscalYears = append(s.FiscalYears, FiscalYear{Year: fiscal.Year(2082 - i), EPS: ptr(eps)})
 	}
-	if got := epsGrowth(s, Input{}); got != Watch {
+	if got, _ := epsGrowth(s, Input{}); got != Watch {
 		t.Errorf("shrinking loss = %q, want %q", got, Watch)
 	}
 }
@@ -222,7 +229,8 @@ func TestRating(t *testing.T) {
 	} {
 		checks := make([]Check, 0, 10)
 		for i := range tc.evaluated {
-			checks = append(checks, Check{Verdict: verdictOf(i < tc.holds)})
+			v, _ := verdictOf(i < tc.holds, "")
+			checks = append(checks, Check{Verdict: v})
 		}
 		for len(checks) < 10 {
 			checks = append(checks, Check{Verdict: NeedsHistory})
@@ -230,5 +238,38 @@ func TestRating(t *testing.T) {
 		if got := rating(checks).Letter; got != tc.want {
 			t.Errorf("%d of %d: got %q, want %q", tc.holds, tc.evaluated, got, tc.want)
 		}
+	}
+}
+
+func TestNoPEIsALoss(t *testing.T) {
+	loss := nabilFull()
+	loss.Fundamentals = fundamentals(131, append(slices.Clone(nabilRows[:22]),
+		fixtureRow{"2026-2027", "First Quarter", -400, 0, 233.9, 27056996729.0, -27000000000.0}))
+	for _, tc := range []struct {
+		name string
+		in   Input
+		want string
+	}{
+		{"four quarters", loss, "No PE: the company made a loss over the last four quarters, to Q1 2083/84."},
+		{"one quarter", oneQuarter(-4), "No PE: the company made a loss in Q1 2083/84, on annualized EPS."},
+		{"no profit", oneQuarter(0), "No PE: the company made no profit in Q1 2083/84, on annualized EPS."},
+		{"a profit without a price", oneQuarter(4), ""},
+	} {
+		for _, c := range Build(tc.in).Checks {
+			if c.Axis != AxisValue || c.Name == "PB against the sector" {
+				continue
+			}
+			if c.Verdict != NeedsHistory || c.Finding != tc.want {
+				t.Errorf("%s, %s: got %q %q, want %q", tc.name, c.Name, c.Verdict, c.Finding, tc.want)
+			}
+		}
+	}
+}
+
+func TestRatingScale(t *testing.T) {
+	want := "A: 85% or more of the checks hold, and every check could be evaluated. B: 60% or more. C: 35% or more. D: less than that. " +
+		"Unrated: fewer than 4 checks could be evaluated. A lender with an NPL of 5% or more is C at best."
+	if got := RatingScale(); got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

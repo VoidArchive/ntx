@@ -64,10 +64,19 @@ export function formatLarge(value: number, digits = 2): string {
 	return value.toLocaleString('en-NP');
 }
 
+// A market cap or a turnover in crore, the unit NEPSE readers compare in.
+export function crore(value: number, digits = 0): string {
+	const amount = (value / 1e7).toLocaleString('en-NP', {
+		minimumFractionDigits: digits,
+		maximumFractionDigits: digits
+	});
+	return `Rs ${amount} crore`;
+}
+
 const DAY_MS = 86_400_000;
 
 // Prices oldest first from the last `days` calendar days before the newest one; 0 keeps them all.
-// At least two, so 1D after a weekend still draws the move from the previous close.
+// At least two, so a short range after a market closure still draws a line.
 export function pricesWithin<T extends { businessDate: string }>(prices: T[], days: number): T[] {
 	const sorted = [...prices].sort((a, b) => a.businessDate.localeCompare(b.businessDate));
 	if (days === 0 || sorted.length === 0) return sorted;
