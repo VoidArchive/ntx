@@ -148,6 +148,25 @@ export declare type ScreenerRow = Message<"ntx.v1.ScreenerRow"> & {
    * @generated from field: string rating_coverage = 16;
    */
   ratingCoverage: string;
+
+  /**
+   * Nepal Rastra Bank's figures, lenders only; their quarter can trail `period`.
+   *
+   * @generated from field: optional double npl_percent = 17;
+   */
+  nplPercent?: number;
+
+  /**
+   * @generated from field: optional double car_percent = 18;
+   */
+  carPercent?: number;
+
+  /**
+   * "Q1 2083/84"; "" without a row
+   *
+   * @generated from field: string lender_metrics_period = 19;
+   */
+  lenderMetricsPeriod: string;
 };
 
 /**

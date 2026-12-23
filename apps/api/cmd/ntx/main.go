@@ -12,9 +12,9 @@ import (
 	"github.com/voidarchive/ntx/internal/database"
 	"github.com/voidarchive/ntx/internal/database/sqlc"
 	"github.com/voidarchive/ntx/internal/hydro"
+	"github.com/voidarchive/ntx/internal/lender"
 	"github.com/voidarchive/ntx/internal/nepse"
 	"github.com/voidarchive/ntx/internal/server"
-	"github.com/voidarchive/ntx/internal/story"
 	"github.com/voidarchive/ntx/internal/worker"
 )
 
@@ -97,8 +97,20 @@ func runServer() {
 
 	w := worker.New(client, db, queries)
 	// The plant table is the CSV; every start re-reads it so a CSV edit plus a deploy is the workflow (ADR 0004).
-	if err := hydro.SyncPlants(context.Background(), queries, plantsPath()); err != nil {
+	if err := hydro.SyncPlants(
+		context.Background(),
+		queries,
+		csvPath("NTX_PLANTS_CSV", "hydro_plants.csv"),
+	); err != nil {
 		slog.Error("hydro plants sync failed", "error", err)
+		os.Exit(1)
+	}
+	if err := lender.SyncMetrics(
+		context.Background(),
+		db,
+		csvPath("NTX_LENDERS_CSV", "lender_metrics.csv"),
+	); err != nil {
+		slog.Error("lender metrics sync failed", "error", err)
 		os.Exit(1)
 	}
 	sched, err := worker.NewScheduler(w)
@@ -109,20 +121,10 @@ func runServer() {
 	go func() {
 		_ = sched.Start(context.Background())
 	}()
-	// A fresh deploy has no ratings until the post-close job runs, a deploy that
-	// changed the rules has only stale ones, and a sync that stopped part-way
-	// left some; fill them now so the screener is not blank or mixed for a day.
+	// The CSV loaded above, the rules, or a sync that stopped part-way may have left stored
+	// letters behind what the company page computes live, so every start rates again (seconds).
 	go func() {
-		ctx := context.Background()
-		n, err := queries.CountUnratedCompanies(ctx, story.RatingVersion)
-		if err != nil {
-			slog.Error("count ratings", "error", err)
-			return
-		}
-		if n == 0 {
-			return
-		}
-		if err := w.SyncRatings(ctx); err != nil {
+		if err := w.SyncRatings(context.Background()); err != nil {
 			slog.Error("initial ratings failed", "error", err)
 		}
 	}()
@@ -162,10 +164,10 @@ func setup() (*sql.DB, *sqlc.Queries, *nepse.Client) {
 	return db, queries, nepseClient
 }
 
-// plantsPath is data/hydro_plants.csv: copied beside the binary in the image, pointed at by NTX_PLANTS_CSV in dev.
-func plantsPath() string {
-	if p := os.Getenv("NTX_PLANTS_CSV"); p != "" {
+// csvPath is a file in data/: copied beside the binary in the image, pointed at by the variable env in dev.
+func csvPath(env, name string) string {
+	if p := os.Getenv(env); p != "" {
 		return p
 	}
-	return "data/hydro_plants.csv"
+	return "data/" + name
 }

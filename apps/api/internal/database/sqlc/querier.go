@@ -14,15 +14,13 @@ type Querier interface {
 	// A fall past 15.1% is read as a bonus or rights ex-date, not a decline.
 	// Evidence and the Go twin: maxDayFall in internal/story/story.go.
 	CountBreadth(ctx context.Context, businessDate string) (CountBreadthRow, error)
-	// Listed companies without a rating from the current rule set: every one after a
-	// deploy that changed the rules, the remainder after a sync that stopped part-way.
-	CountUnratedCompanies(ctx context.Context, version int64) (int64, error)
 	DeleteAllBankMetrics(ctx context.Context) error
 	DeleteAllHoldings(ctx context.Context) error
 	// Rows stored before notice ids existed; the sync replaces them with the fetched ones.
 	DeleteCorporateActionsWithoutNoticeID(ctx context.Context, companyID int64) error
 	DeleteGate(ctx context.Context, id int64) error
 	DeleteHolding(ctx context.Context, symbol string) error
+	DeleteLenderMetrics(ctx context.Context) error
 	// The owner's personal tables as one file (issue #62). Rows are exported and
 	// imported with their ids so holding_id references survive; bank rows travel by
 	// symbol, since company ids are the exchange's.
@@ -52,6 +50,7 @@ type Querier interface {
 	ImportNote(ctx context.Context, arg ImportNoteParams) error
 	ImportTransaction(ctx context.Context, arg ImportTransactionParams) error
 	InsertGate(ctx context.Context, arg InsertGateParams) (Gate, error)
+	InsertLenderMetric(ctx context.Context, arg InsertLenderMetricParams) error
 	InsertNote(ctx context.Context, arg InsertNoteParams) (HoldingNote, error)
 	InsertTransaction(ctx context.Context, arg InsertTransactionParams) (Transaction, error)
 	ListAllHydroPlants(ctx context.Context) ([]HydroPlant, error)
@@ -109,6 +108,9 @@ type Querier interface {
 	ListScreener(ctx context.Context, version int64) ([]ListScreenerRow, error)
 	ListSectorCounts(ctx context.Context) ([]ListSectorCountsRow, error)
 	ListSectorEPS(ctx context.Context, sector string) ([]float64, error)
+	// Every quarter of every lender in a sector, newest first. A delisted lender's page still
+	// shows its own row; status keeps it out of the median.
+	ListSectorLenderMetrics(ctx context.Context, sector string) ([]ListSectorLenderMetricsRow, error)
 	ListSectorPB(ctx context.Context, sector string) ([]float64, error)
 	ListSectorPeers(ctx context.Context, sector string) ([]ListSectorPeersRow, error)
 	// Cash dividend is a percentage of the Rs 100 par, so percent yield = cash% * 100 / close.

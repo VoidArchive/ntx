@@ -6,7 +6,7 @@ import {
 } from '#lib/gen/ntx/v1/common_pb.js';
 import type { ScreenerRow } from '#lib/gen/ntx/v1/company_pb.js';
 import type { GetCompanyStoryResponse } from '#lib/gen/ntx/v1/story_pb.js';
-import { SITE_URL, sectorNames } from '#lib/utils.js';
+import { SITE_URL, isLender, sectorNames } from '#lib/utils.js';
 
 // ADR 0002: a period or source the API does not have is named as missing, never left out.
 const MISSING = 'not recorded';
@@ -42,6 +42,9 @@ const RATIOS: Record<string, { name: string; unit: string; basis: string }> = {
 		basis: 'Cash dividend of the period over the latest close.'
 	}
 };
+
+const LENDER_BASIS =
+	"From Nepal Rastra Bank's table of provisional figures, which can trail the latest filing. NPL is non-performing loans over total loans. CAR, the capital ratio, is total capital fund over risk-weighted assets. The sector medians cover listed lenders at the same quarter. The published check on non-performing loans reads this NPL, and a lender at 5% or more is rated C at best. An NPL below 5% counts only while it is at most two quarters behind the latest filing. No check reads CAR.";
 
 export const sectorName = (sector: Sector) => sectorNames[sector] ?? 'Others';
 export const companyUrl = (symbol: string) => `${SITE_URL}/company/${encodeURIComponent(symbol)}`;
@@ -128,6 +131,8 @@ export function buildCompanyExport(
 				own_three_year_median: s.own?.median ?? null
 			};
 		}),
+		// Undefined for a company that does not lend, which leaves the key out of the JSON.
+		lender_health: isLender(company.sector) ? lenderHealth(story.lenderHealth) : undefined,
 		checks: story.checks.map(({ name, rule, verdict, axis }) => ({ name, rule, verdict, axis })),
 		fiscal_years: story.fiscalYears.map((y) => {
 			// The engine takes the annual filing and falls back to Q4, so its source follows that order.
@@ -191,6 +196,21 @@ export function buildCompanyExport(
 	};
 }
 
+function lenderHealth(h: GetCompanyStoryResponse['lenderHealth']) {
+	return {
+		period: recorded(h?.period),
+		published_date: recorded(h?.publishedDate),
+		source_url: recorded(h?.sourceUrl),
+		npl_percent: h?.nplPercent ?? null,
+		npl_sector_median_percent: h?.nplSector?.median ?? null,
+		npl_sector_median_company_count: h?.nplSector?.count ?? null,
+		car_percent: h?.carPercent ?? null,
+		car_sector_median_percent: h?.carSector?.median ?? null,
+		car_sector_median_company_count: h?.carSector?.count ?? null,
+		basis: LENDER_BASIS
+	};
+}
+
 export type CompanyExport = ReturnType<typeof buildCompanyExport>;
 
 // The API sends unrounded float64; four decimals keeps small ratios readable.
@@ -210,6 +230,37 @@ function table(head: string[], rows: (string | number)[][]): string {
 	const line = (cells: (string | number)[]) =>
 		`| ${cells.map((c) => String(c).replaceAll('|', '\\|')).join(' | ')} |`;
 	return [line(head), line(head.map(() => '---')), ...rows.map(line)].join('\n');
+}
+
+function lenderSection(h: CompanyExport['lender_health']): string {
+	if (!h) return '';
+	const row = (name: string, value: number | null, median: number | null, count: number | null) => [
+		name,
+		withUnit(value, '%'),
+		h.period,
+		withUnit(median, '%'),
+		count ?? MISSING,
+		h.published_date,
+		link(h.source_url)
+	];
+	return `## Lender health
+
+${table(
+	['Figure', 'Value', 'Period', 'Sector median', 'Companies in median', 'Published', 'Source'],
+	[
+		row('NPL', h.npl_percent, h.npl_sector_median_percent, h.npl_sector_median_company_count),
+		row(
+			'Capital ratio (CAR)',
+			h.car_percent,
+			h.car_sector_median_percent,
+			h.car_sector_median_company_count
+		)
+	]
+)}
+
+${h.basis}
+
+`;
 }
 
 export function toMarkdown(d: CompanyExport): string {
@@ -260,7 +311,7 @@ ${table(
 ${d.ratios.map((r) => `- ${r.name}: ${r.basis}`).join('\n')}
 - Sector medians are over each company's latest filed quarter; source URL ${MISSING}.
 
-## Checks
+${lenderSection(d.lender_health)}## Checks
 
 ${table(
 	['Check', 'Verdict', 'Rule'],

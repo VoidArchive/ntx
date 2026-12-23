@@ -1,6 +1,9 @@
 package story
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Verdicts of a Check (GLOSSARY: Check, Holds / Watch). Neither is a recommendation.
 const (
@@ -65,11 +68,20 @@ var rules = []struct {
 	},
 }
 
-// Checks evaluates every published rule on the story's own figures.
+// Checks evaluates every published rule that applies to the company on the story's own figures.
 func Checks(s Story, in Input) []Check {
 	out := make([]Check, 0, len(rules))
 	for _, r := range rules {
 		out = append(out, Check{Name: r.name, Rule: r.rule, Verdict: r.eval(s, in), Axis: r.axis})
+	}
+	// Only a lender has loans to judge; for anyone else the check would read as missing history.
+	if IsLender(in.Company.Sector) {
+		out = append(out, Check{
+			Name:    nplCheck,
+			Rule:    "Non-performing loans are below 5% of total loans; a lender at 5% or more is rated C at best.",
+			Verdict: nonPerformingLoans(in),
+			Axis:    AxisHealth,
+		})
 	}
 	return out
 }
@@ -91,7 +103,8 @@ var letterFloors = []struct {
 }{{"A", 85}, {"B", 60}, {"C", 35}}
 
 func rating(checks []Check) Rating {
-	r := Rating{Total: int32(len(checks))} //nolint:gosec // ten checks
+	badLoans := slices.ContainsFunc(checks, func(c Check) bool { return c.Name == nplCheck && c.Verdict == Watch })
+	r := Rating{Total: int32(len(checks))} //nolint:gosec // about ten checks
 	for _, c := range checks {
 		if c.Verdict == NeedsHistory {
 			continue
@@ -105,6 +118,10 @@ func rating(checks []Check) Rating {
 		return r
 	}
 	for _, g := range letterFloors {
+		// No other strength makes up for bad loans (ADR 0007).
+		if badLoans && (g.letter == "A" || g.letter == "B") {
+			continue
+		}
 		// An A means the whole record was seen.
 		if g.letter == "A" && r.Evaluated < r.Total {
 			continue

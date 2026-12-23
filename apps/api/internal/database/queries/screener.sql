@@ -22,7 +22,8 @@ SELECT c.id, c.symbol, c.name, c.sector,
   f.eps, f.book_value,
   ca.cash_dividend, ca.bonus_percentage, ca.right_percentage,
   r.letter AS rating, r.holds, r.evaluated, r.total, r.dividend_record,
-  f.fiscal_year, f.quarter, f.fiscal_year_np, p.business_date
+  f.fiscal_year, f.quarter, f.fiscal_year_np, p.business_date,
+  lm.npl_percent, lm.car_percent, lm.fiscal_year AS lender_fiscal_year, lm.quarter AS lender_quarter
 FROM companies c
 LEFT JOIN ownership o ON o.company_id = c.id
 LEFT JOIN prices p ON p.id = (
@@ -49,12 +50,10 @@ LEFT JOIN corporate_actions ca ON ca.id = (
   LIMIT 1
 )
 LEFT JOIN company_ratings r ON r.company_id = c.id AND r.version = sqlc.arg('version')
+LEFT JOIN lender_metrics lm ON lm.id = (
+  SELECT lm2.id FROM lender_metrics lm2
+  WHERE lm2.company_id = c.id
+  ORDER BY lm2.fiscal_year DESC, lm2.quarter DESC LIMIT 1
+)
 WHERE c.status = 'A'
 ORDER BY c.symbol;
-
--- Listed companies without a rating from the current rule set: every one after a
--- deploy that changed the rules, the remainder after a sync that stopped part-way.
--- name: CountUnratedCompanies :one
-SELECT COUNT(*) FROM companies c
-WHERE c.status = 'A'
-  AND NOT EXISTS (SELECT 1 FROM company_ratings r WHERE r.company_id = c.id AND r.version = ?);

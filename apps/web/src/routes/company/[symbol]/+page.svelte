@@ -22,7 +22,7 @@
 	import type { Claim, Check } from '#lib/gen/ntx/v1/story_pb.js';
 	import BankMetricForm from '#lib/components/portfolio/BankMetricForm.svelte';
 	import { companyJsonLd, companyUrl } from '#lib/company-export.js';
-	import { sectorNames } from '#lib/utils.js';
+	import { isLender, sectorNames } from '#lib/utils.js';
 
 	let { data } = $props();
 
@@ -71,6 +71,8 @@
 		return ratio === 'eps' ? `Rs ${n}` : ratio === 'yield' ? `${n}%` : `${n}x`;
 	}
 
+	const percent = (v: number) => `${v.toLocaleString('en-NP', { maximumFractionDigits: 2 })}%`;
+
 	function claims(...kinds: string[]): Claim[] {
 		return (story?.claims ?? []).filter((c) => kinds.includes(c.kind));
 	}
@@ -111,7 +113,7 @@
 					: 'border-border text-foreground'}"
 		title={verdicts.length
 			? verdicts.map((c) => `${c.name}: ${VERDICT[c.verdict]}`).join('; ')
-			: 'None of the ten published checks reads this section'}
+			: 'None of the published checks reads this section'}
 	>
 		{#if s.total === 0}
 			<CircleDashed class="size-3.5" aria-hidden="true" /> no checks
@@ -246,9 +248,9 @@
 						{:else}
 							Too few checks have history to rate.
 						{/if}
-						Each axis is the share of all its checks that hold, from the ten published rules, drawn out
-						from a small core. A check on watch or without history scores zero, and no company is rated
-						A while a check lacks history. Not a recommendation.
+						Each axis is the share of all its checks that hold, from the published rules, drawn out from
+						a small core. A check on watch or without history scores zero, and no company is rated A while
+						a check lacks history. Not a recommendation.
 					</p>
 				</div>
 			</div>
@@ -460,13 +462,43 @@
 				[],
 				axis('health'),
 				story?.fiscalYears.length
-					? 'Book value, profit and shares per fiscal year, from full-year filings.'
+					? `Book value, profit and shares per fiscal year, from full-year filings${isLender(company.sector) ? '; NPL and capital ratio, from Nepal Rastra Bank' : ''}.`
 					: `No full-year filings. ${lastFiling}`
 			)}
 			{#if story?.fiscalYears.length}
 				<div class="mt-6">
 					<FiscalYears years={story.fiscalYears} growth={story.growth} />
 				</div>
+			{/if}
+			{#if isLender(company.sector)}
+				{@const lender = story?.lenderHealth}
+				<dl class="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+					{#each [['NPL', lender?.nplPercent, lender?.nplSector], ['Capital ratio', lender?.carPercent, lender?.carSector]] as const as [label, value, sector] (label)}
+						<div>
+							<dt class="text-xs text-muted-foreground">{label}</dt>
+							<dd class="mt-0.5 font-serif text-2xl font-medium tabular-nums">
+								{value !== undefined ? percent(value) : 'not recorded'}
+							</dd>
+							<dd class="text-xs text-muted-foreground tabular-nums">
+								{sector ? `sector median ${percent(sector.median)}` : 'no sector figures'}
+							</dd>
+						</div>
+					{/each}
+				</dl>
+				<p class="mt-2 text-xs text-muted-foreground">
+					{#if lender}
+						{lender.period}, from
+						<a href={lender.sourceUrl} class="underline hover:text-foreground" rel="noreferrer"
+							>Nepal Rastra Bank's table</a
+						>
+						published {lender.publishedDate}; medians cover {lender.nplSector?.count ?? 0} listed lenders
+						at that quarter.
+					{/if}
+					NPL is the share of loans that borrowers have stopped repaying; at 5% or more a lender is rated
+					C at best. The capital ratio is the lender's own capital against its loans and other assets,
+					weighted by risk; no check reads it. Nepal Rastra Bank's figures are provisional and can trail
+					the latest filing.
+				</p>
 			{/if}
 		</section>
 

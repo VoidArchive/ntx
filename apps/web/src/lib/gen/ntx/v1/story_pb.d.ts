@@ -144,7 +144,7 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
   ownership: OwnershipObservation[];
 
   /**
-   * The ten published rules, in a fixed order (GLOSSARY: Check).
+   * The published rules that apply to the company, in a fixed order; lenders have one more (GLOSSARY: Check).
    *
    * @generated from field: repeated ntx.v1.Check checks = 30;
    */
@@ -186,6 +186,13 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
    * @generated from field: bool filed_at_seen = 43;
    */
   filedAtSeen: boolean;
+
+  /**
+   * Lenders only, and only with a row from Nepal Rastra Bank. The non-performing loans check reads its NPL; no check reads its CAR.
+   *
+   * @generated from field: ntx.v1.LenderHealth lender_health = 50;
+   */
+  lenderHealth?: LenderHealth;
 };
 
 /**
@@ -193,6 +200,61 @@ export declare type GetCompanyStoryResponse = Message<"ntx.v1.GetCompanyStoryRes
  * Use `create(GetCompanyStoryResponseSchema)` to create a new message.
  */
 export declare const GetCompanyStoryResponseSchema: GenMessage<GetCompanyStoryResponse>;
+
+/**
+ * A lender's latest NPL and capital ratio as Nepal Rastra Bank published them (GLOSSARY: NPL,
+ * Capital ratio). The sector ranges cover its listed lenders at the same quarter.
+ *
+ * @generated from message ntx.v1.LenderHealth
+ */
+export declare type LenderHealth = Message<"ntx.v1.LenderHealth"> & {
+  /**
+   * "Q1 2083/84"
+   *
+   * @generated from field: string period = 1;
+   */
+  period: string;
+
+  /**
+   * "2026-11-27"
+   *
+   * @generated from field: string published_date = 2;
+   */
+  publishedDate: string;
+
+  /**
+   * @generated from field: string source_url = 3;
+   */
+  sourceUrl: string;
+
+  /**
+   * @generated from field: double npl_percent = 4;
+   */
+  nplPercent: number;
+
+  /**
+   * negative when losses exceed capital
+   *
+   * @generated from field: double car_percent = 5;
+   */
+  carPercent: number;
+
+  /**
+   * @generated from field: ntx.v1.Range npl_sector = 6;
+   */
+  nplSector?: Range;
+
+  /**
+   * @generated from field: ntx.v1.Range car_sector = 7;
+   */
+  carSector?: Range;
+};
+
+/**
+ * Describes the message ntx.v1.LenderHealth.
+ * Use `create(LenderHealthSchema)` to create a new message.
+ */
+export declare const LenderHealthSchema: GenMessage<LenderHealth>;
 
 /**
  * @generated from message ntx.v1.Peer

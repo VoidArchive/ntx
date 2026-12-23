@@ -24,6 +24,12 @@ export const sectorNames: Record<number, string> = {
 	[Sector.OTHERS]: 'Others'
 };
 
+// The four sectors Nepal Rastra Bank licenses to lend (GLOSSARY: Lender).
+export const isLender = (sector: Sector) =>
+	[Sector.COMMERCIAL_BANK, Sector.DEVELOPMENT_BANK, Sector.FINANCE, Sector.MICROFINANCE].includes(
+		sector
+	);
+
 // Large rupee amounts and counts in arba, crore and lakh.
 export function formatLarge(value: number, digits = 2): string {
 	if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(digits)} Arba`;

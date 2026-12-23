@@ -175,6 +175,14 @@ func TestListScreener(t *testing.T) {
 		),
 	)
 
+	// The newest NRB quarter wins; it need not be the filing's.
+	for _, m := range []sqlc.InsertLenderMetricParams{
+		{CompanyID: 131, FiscalYear: "2083/84", Quarter: "Q1", NplPercent: 4.06, CarPercent: 11.66},
+		{CompanyID: 131, FiscalYear: "2082/83", Quarter: "Q4", NplPercent: 3, CarPercent: 12},
+	} {
+		must(q.InsertLenderMetric(ctx, m))
+	}
+
 	// Bonus alone is 0% cash; NABIL's notice has no figure, so it has no yield.
 	must(q.UpsertCorporateAction(ctx, sqlc.UpsertCorporateActionParams{
 		CompanyID: 300, FiscalYear: "2025-2026", BonusPercentage: sql.NullFloat64{Float64: 10, Valid: true},
@@ -204,6 +212,7 @@ func TestListScreener(t *testing.T) {
 			Roe:       proto.Float64(34.5 * 100 / 240),
 			MarketCap: proto.Float64(552 * 270_000_000), Turnover: proto.Float64(1e8),
 			Period: "Q1 2083/84", CloseDate: "2026-11-03", RatingCoverage: "5 of 8 hold, 7 evaluated",
+			NplPercent: proto.Float64(4.06), CarPercent: proto.Float64(11.66), LenderMetricsPeriod: "Q1 2083/84",
 		},
 		{Symbol: "UNF", Name: "Unfiled Co", Sector: ntxv1.Sector_SECTOR_HOTEL},
 	}

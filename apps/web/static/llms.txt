@@ -9,7 +9,7 @@ Replace {SYMBOL} with a NEPSE ticker in capitals, for example NABIL.
 - https://ntx.anishshrestha.com/company/{SYMBOL}.md : one company as Markdown. Start here for a question about a company.
 - https://ntx.anishshrestha.com/company/{SYMBOL}.json : the same data as JSON, with units in the field names.
 - https://ntx.anishshrestha.com/company/{SYMBOL} : the web page for people, with charts. Link to this one.
-- https://ntx.anishshrestha.com/screener.json : every listed company in one list, with close, PE, PB, EPS, ROE, dividend yield, market cap and rating. Use it to compare companies.
+- https://ntx.anishshrestha.com/screener.json : every listed company in one list, with close, PE, PB, EPS, ROE, dividend yield, market cap and rating, and NPL and capital ratio for lenders. Use it to compare companies.
 - https://ntx.anishshrestha.com/hydro : hydropower plants of listed companies, with rain and modelled river discharge (web page).
 - https://ntx.anishshrestha.com/mutual-funds : open-ended mutual funds, with NAV and holdings (web page).
 
@@ -23,11 +23,12 @@ Fetch https://ntx.anishshrestha.com/screener.json and search the `name` field. A
 
 - Prices are daily closes, stored after trading ends at 15:05 Nepal time, Monday to Friday. There are no live prices.
 - Filings are checked on the same days. A company's newest filing and its date are under "Data dates".
+- NPL and capital ratio (CAR) of banks, finance companies and microfinance are under "Lender health". They are Nepal Rastra Bank's provisional figures, published weeks after a quarter ends, so their quarter can be older than the newest filing.
 - Mutual fund NAVs and holdings come from monthly reports; each fund page names its month.
 
 ## Citing
 
-Give the figure with its period and its source URL, which is the filing on nepalstock.com.np. Where NTX has no period or source it says "not recorded"; repeat that and do not guess. Link to the company page, and give the close date with any price or ratio.
+Give the figure with its period and its source URL, which is the filing on nepalstock.com.np, or the table on nrb.org.np for NPL and capital ratio. Where NTX has no period or source it says "not recorded"; repeat that and do not guess. Link to the company page, and give the close date with any price or ratio.
 
 ## Limits
 
@@ -35,4 +36,4 @@ Give the figure with its period and its source URL, which is the filing on nepal
 - The exchange annualizes quarterly EPS. For hydropower the first quarter is the monsoon, so its annualized EPS overstates the year. Quarter-only and trailing four-quarter figures are named as such.
 - Fiscal years are Nepali: 2082/83 runs from mid-July 2025 to mid-July 2026. Q1 starts in mid-July.
 - Price changes are not adjusted for bonus or rights shares.
-- The rating and the checks summarise published rules. Nothing here is investment advice.
+- The rating and the checks summarise published rules: the same ones for every company, plus one for banks, finance companies and microfinance, that NPL is below 5%; a lender at 5% or more is rated C at best. The 5% is NTX's own line. Nothing here is investment advice.

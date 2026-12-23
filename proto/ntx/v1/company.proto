@@ -40,6 +40,10 @@ message ScreenerRow {
   optional double change_percent = 14; // %, on the previous close; unset without one or on an ex-date
   optional double roe = 15;            // %, `eps` over book value per share; unset without both
   string rating_coverage = 16;         // "5 of 10 hold, 9 evaluated"; "" when unrated
+  // Nepal Rastra Bank's figures, lenders only; their quarter can trail `period`.
+  optional double npl_percent = 17;
+  optional double car_percent = 18;
+  string lender_metrics_period = 19; // "Q1 2083/84"; "" without a row
 }
 
 message ListCompaniesRequest {

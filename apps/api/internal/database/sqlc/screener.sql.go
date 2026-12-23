@@ -10,21 +10,6 @@ import (
 	"database/sql"
 )
 
-const countUnratedCompanies = `-- name: CountUnratedCompanies :one
-SELECT COUNT(*) FROM companies c
-WHERE c.status = 'A'
-  AND NOT EXISTS (SELECT 1 FROM company_ratings r WHERE r.company_id = c.id AND r.version = ?)
-`
-
-// Listed companies without a rating from the current rule set: every one after a
-// deploy that changed the rules, the remainder after a sync that stopped part-way.
-func (q *Queries) CountUnratedCompanies(ctx context.Context, version int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUnratedCompanies, version)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const listScreener = `-- name: ListScreener :many
 SELECT c.id, c.symbol, c.name, c.sector,
   o.listed_shares,
@@ -33,7 +18,8 @@ SELECT c.id, c.symbol, c.name, c.sector,
   f.eps, f.book_value,
   ca.cash_dividend, ca.bonus_percentage, ca.right_percentage,
   r.letter AS rating, r.holds, r.evaluated, r.total, r.dividend_record,
-  f.fiscal_year, f.quarter, f.fiscal_year_np, p.business_date
+  f.fiscal_year, f.quarter, f.fiscal_year_np, p.business_date,
+  lm.npl_percent, lm.car_percent, lm.fiscal_year AS lender_fiscal_year, lm.quarter AS lender_quarter
 FROM companies c
 LEFT JOIN ownership o ON o.company_id = c.id
 LEFT JOIN prices p ON p.id = (
@@ -60,33 +46,42 @@ LEFT JOIN corporate_actions ca ON ca.id = (
   LIMIT 1
 )
 LEFT JOIN company_ratings r ON r.company_id = c.id AND r.version = ?1
+LEFT JOIN lender_metrics lm ON lm.id = (
+  SELECT lm2.id FROM lender_metrics lm2
+  WHERE lm2.company_id = c.id
+  ORDER BY lm2.fiscal_year DESC, lm2.quarter DESC LIMIT 1
+)
 WHERE c.status = 'A'
 ORDER BY c.symbol
 `
 
 type ListScreenerRow struct {
-	ID              int64           `json:"id"`
-	Symbol          string          `json:"symbol"`
-	Name            string          `json:"name"`
-	Sector          string          `json:"sector"`
-	ListedShares    sql.NullInt64   `json:"listed_shares"`
-	ClosePrice      sql.NullFloat64 `json:"close_price"`
-	Turnover        sql.NullFloat64 `json:"turnover"`
-	PrevClose       sql.NullFloat64 `json:"prev_close"`
-	Eps             sql.NullFloat64 `json:"eps"`
-	BookValue       sql.NullFloat64 `json:"book_value"`
-	CashDividend    sql.NullFloat64 `json:"cash_dividend"`
-	BonusPercentage sql.NullFloat64 `json:"bonus_percentage"`
-	RightPercentage sql.NullFloat64 `json:"right_percentage"`
-	Rating          sql.NullString  `json:"rating"`
-	Holds           sql.NullInt64   `json:"holds"`
-	Evaluated       sql.NullInt64   `json:"evaluated"`
-	Total           sql.NullInt64   `json:"total"`
-	DividendRecord  sql.NullString  `json:"dividend_record"`
-	FiscalYear      sql.NullString  `json:"fiscal_year"`
-	Quarter         sql.NullString  `json:"quarter"`
-	FiscalYearNp    sql.NullString  `json:"fiscal_year_np"`
-	BusinessDate    sql.NullString  `json:"business_date"`
+	ID               int64           `json:"id"`
+	Symbol           string          `json:"symbol"`
+	Name             string          `json:"name"`
+	Sector           string          `json:"sector"`
+	ListedShares     sql.NullInt64   `json:"listed_shares"`
+	ClosePrice       sql.NullFloat64 `json:"close_price"`
+	Turnover         sql.NullFloat64 `json:"turnover"`
+	PrevClose        sql.NullFloat64 `json:"prev_close"`
+	Eps              sql.NullFloat64 `json:"eps"`
+	BookValue        sql.NullFloat64 `json:"book_value"`
+	CashDividend     sql.NullFloat64 `json:"cash_dividend"`
+	BonusPercentage  sql.NullFloat64 `json:"bonus_percentage"`
+	RightPercentage  sql.NullFloat64 `json:"right_percentage"`
+	Rating           sql.NullString  `json:"rating"`
+	Holds            sql.NullInt64   `json:"holds"`
+	Evaluated        sql.NullInt64   `json:"evaluated"`
+	Total            sql.NullInt64   `json:"total"`
+	DividendRecord   sql.NullString  `json:"dividend_record"`
+	FiscalYear       sql.NullString  `json:"fiscal_year"`
+	Quarter          sql.NullString  `json:"quarter"`
+	FiscalYearNp     sql.NullString  `json:"fiscal_year_np"`
+	BusinessDate     sql.NullString  `json:"business_date"`
+	NplPercent       sql.NullFloat64 `json:"npl_percent"`
+	CarPercent       sql.NullFloat64 `json:"car_percent"`
+	LenderFiscalYear sql.NullString  `json:"lender_fiscal_year"`
+	LenderQuarter    sql.NullString  `json:"lender_quarter"`
 }
 
 // One row per listed company with the inputs of the screener columns; ratios
@@ -125,6 +120,10 @@ func (q *Queries) ListScreener(ctx context.Context, version int64) ([]ListScreen
 			&i.Quarter,
 			&i.FiscalYearNp,
 			&i.BusinessDate,
+			&i.NplPercent,
+			&i.CarPercent,
+			&i.LenderFiscalYear,
+			&i.LenderQuarter,
 		); err != nil {
 			return nil, err
 		}

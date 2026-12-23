@@ -42,7 +42,16 @@ const story = create(GetCompanyStoryResponseSchema, {
 	],
 	fiscalYears: [{ year: '2082/83', eps: 28.36, cash: 10.8, payout: 'paid' }],
 	quarters: [{ period: 'Q1 2083/84', profit: 2555105000, isMonsoon: true, annualizedEps: 33.89 }],
-	peers
+	peers,
+	lenderHealth: {
+		period: 'Q1 2083/84',
+		publishedDate: '2026-11-27',
+		sourceUrl: 'https://www.nrb.org.np/bsd/',
+		nplPercent: 4.06,
+		carPercent: 11.66,
+		nplSector: { median: 4.92, count: 19 },
+		carSector: { median: 12.17, count: 19 }
+	}
 });
 const rows = [
 	create(ScreenerRowSchema, {
@@ -101,6 +110,30 @@ describe('formats', () => {
 			'| Q1 2083/84 | Rs 2,555,105,000 | not recorded | Rs 33.89 (monsoon quarter, overstates the year) | not recorded | not recorded |'
 		);
 		expect(md).toContain(`- Up 45.4% on Q1 2082/83. Period: Q1 2083/84. Source: <${FILING}>`);
+	});
+});
+
+describe('lender health', () => {
+	const bare = create(GetCompanyStoryResponseSchema);
+
+	it('prints both figures with median, quarter, date and source', () => {
+		expect(toMarkdown(data)).toContain(
+			'| NPL | 4.06% | Q1 2083/84 | 4.92% | 19 | 2026-11-27 | <https://www.nrb.org.np/bsd/> |\n' +
+				'| Capital ratio (CAR) | 11.66% | Q1 2083/84 | 12.17% | 19 | 2026-11-27 | <https://www.nrb.org.np/bsd/> |'
+		);
+	});
+
+	it('says "not recorded" for a lender without a row, as from an API that lacks the field', () => {
+		const d = buildCompanyExport(company, [], bare, []);
+		expect(d.lender_health).toMatchObject({ npl_percent: null, period: 'not recorded' });
+		expect(toMarkdown(d)).toContain('| NPL | not recorded | not recorded |');
+	});
+
+	it('leaves the section out for a company that does not lend', () => {
+		const hydro = create(CompanySchema, { symbol: 'UPPER', sector: Sector.HYDROPOWER });
+		const d = buildCompanyExport(hydro, [], bare, []);
+		expect(JSON.parse(toJson(d))).not.toHaveProperty('lender_health');
+		expect(toMarkdown(d)).not.toContain('Lender health');
 	});
 });
 

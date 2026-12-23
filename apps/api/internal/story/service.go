@@ -58,6 +58,7 @@ func (s *Service) GetCompanyStory(
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("sector peers: %w", err))
 	}
 	res.Peers = peers(rows, in.Quarterly)
+	res.LenderHealth = lenderHealth(in.LenderMetrics, in.Company.ID)
 	return connect.NewResponse(res), nil
 }
 
@@ -135,6 +136,10 @@ func (s *Service) load(ctx context.Context, symbol string) (Input, error) {
 	}
 	if in.Ownership, err = s.queries.ListOwnershipHistory(ctx, c.ID); err != nil {
 		return Input{}, fmt.Errorf("ownership history: %w", err)
+	}
+	// At most a few hundred rows a sector, so the rating loop reads them per company like the rest.
+	if in.LenderMetrics, err = s.queries.ListSectorLenderMetrics(ctx, c.Sector); err != nil {
+		return Input{}, fmt.Errorf("lender metrics: %w", err)
 	}
 	earningsRows, err := s.queries.ListEarningsRows(ctx, c.Sector)
 	if err != nil {

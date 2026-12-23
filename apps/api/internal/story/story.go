@@ -38,7 +38,9 @@ type Input struct {
 	Ownership    []sqlc.OwnershipHistory      // oldest first
 	Funds        *Funds                       // nil when the web matched none
 	Quarterly    map[int64][]sqlc.Fundamental // the sector's quarterly rows by company, for pricing peers
-	Today        string                       // "2026-11-03"; the time-based checks' reference date, now when ""
+	// The sector's NRB rows, newest first; the company's own is among them.
+	LenderMetrics []sqlc.ListSectorLenderMetricsRow
+	Today         string // "2026-11-03"; the time-based checks' reference date, now when ""
 }
 
 func (in Input) today() time.Time {

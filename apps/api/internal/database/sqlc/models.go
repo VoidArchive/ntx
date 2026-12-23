@@ -134,6 +134,17 @@ type HydroReading struct {
 	FetchedAt       time.Time       `json:"fetched_at"`
 }
 
+type LenderMetric struct {
+	ID            int64   `json:"id"`
+	CompanyID     int64   `json:"company_id"`
+	FiscalYear    string  `json:"fiscal_year"`
+	Quarter       string  `json:"quarter"`
+	NplPercent    float64 `json:"npl_percent"`
+	CarPercent    float64 `json:"car_percent"`
+	PublishedDate string  `json:"published_date"`
+	SourceUrl     string  `json:"source_url"`
+}
+
 type MarketDay struct {
 	BusinessDate       string    `json:"business_date"`
 	IndexClose         float64   `json:"index_close"`

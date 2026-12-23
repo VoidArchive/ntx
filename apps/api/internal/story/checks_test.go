@@ -146,8 +146,12 @@ func TestRatingNeverAWithMissingHistory(t *testing.T) {
 
 func TestChecksAllPublished(t *testing.T) {
 	s := Build(nabilFull())
-	if len(s.Checks) != 10 {
-		t.Fatalf("checks = %d, want 10", len(s.Checks))
+	if len(s.Checks) != 11 {
+		t.Fatalf("a lender's checks = %d, want 11", len(s.Checks))
+	}
+	hydro := Build(Input{Company: api, Fundamentals: fundamentals(697, apiRows)})
+	if len(hydro.Checks) != 10 || verdict(hydro, "Non-performing loans") != "missing" {
+		t.Fatalf("a company that does not lend has the ten common checks, got %v", hydro.Checks)
 	}
 	axes := map[string]int{}
 	for _, c := range s.Checks {
@@ -160,7 +164,7 @@ func TestChecksAllPublished(t *testing.T) {
 	if want := map[string]int{
 		"value":     3,
 		"past":      3,
-		"health":    1,
+		"health":    2,
 		"dividend":  2,
 		"ownership": 1,
 	}; !maps.Equal(
@@ -172,9 +176,9 @@ func TestChecksAllPublished(t *testing.T) {
 }
 
 func TestRating(t *testing.T) {
-	// NABIL on 2026-11-03 with its notices: 5 hold, 4 watch, promoter holding needs history.
+	// NABIL on 2026-11-03 with its notices: 5 hold, 4 watch, promoter holding and NPL need history.
 	got := Build(nabilFull()).Rating
-	if got != (Rating{Letter: "C", Holds: 5, Evaluated: 9, Total: 10}) {
+	if got != (Rating{Letter: "C", Holds: 5, Evaluated: 9, Total: 11}) {
 		t.Errorf("nabil rating = %+v", got)
 	}
 	short := Build(Input{Company: nabil, Fundamentals: fundamentals(131, nabilRows[18:22])}).Rating
