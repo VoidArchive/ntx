@@ -17,7 +17,7 @@ const (
 )
 
 // point is one figure of a metric's series with its provenance; series run oldest first.
-// Missing marks a period the owner has yet to enter a figure for.
+// Missing marks a period without the figure, filed or not.
 type point struct {
 	Value          float64
 	Period, Source string
@@ -114,8 +114,8 @@ func evaluate(direction string, threshold float64, periods int, series []point) 
 	return v
 }
 
-// unread is a row the gate cannot judge: no provenance, a quarter the owner has
-// not entered, or for a ratchet a missing prior quarter to ratchet against.
+// unread is a row the gate cannot judge: no provenance, a period without the
+// figure, or for a ratchet a missing prior period to ratchet against.
 func unread(series []point, i int, direction string) bool {
 	p := series[i]
 	return p.Period == "" || p.Missing || (isPrior(direction) && series[i-1].Missing)

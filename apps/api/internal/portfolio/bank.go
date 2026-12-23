@@ -5,9 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -59,11 +57,7 @@ func bankSeries(fundamentals []sqlc.Fundamental, bank []sqlc.BankMetric, metric 
 			byRank[f.rank()] = point{Period: f.period(), Missing: true}
 		}
 	}
-	var out []point
-	for _, r := range slices.Sorted(maps.Keys(byRank)) {
-		out = append(out, byRank[r])
-	}
-	return out
+	return everyQuarter(byRank)
 }
 
 func (s *Service) UpsertBankMetric(

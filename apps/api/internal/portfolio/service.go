@@ -19,8 +19,17 @@ import (
 	"github.com/voidarchive/ntx/internal/story"
 )
 
-// now is the sheet's and calendar's clock; tests pin it.
+// now is the page's clock; tests pin it.
 var now = time.Now
+
+var nepalTime = time.FixedZone("NPT", 5*3600+45*60)
+
+// nepalToday is the calendar day in Nepal as a UTC midnight, the form every stored day
+// parses to; the server's own UTC day is still yesterday from 18:15.
+func nepalToday() time.Time {
+	y, m, d := now().In(nepalTime).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
 
 // TokenHeader carries the owner token on every personal call.
 const TokenHeader = "Ntx-Owner-Token" //nolint:gosec // a header name, not a credential
@@ -116,7 +125,7 @@ func (s *Service) portfolio(ctx context.Context, navs map[string]float64) (*ntxv
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	today := now()
+	today := nepalToday()
 	res.OrderSheet = sheet(month(today), rules, index, holdings)
 	res.Calendar = calendar(today, holdings)
 	res.CalendarOpening = calendarOpening(res.Calendar)
@@ -453,30 +462,29 @@ func (s *Service) AddTransaction(
 	req *connect.Request[ntxv1.AddTransactionRequest],
 ) (*connect.Response[ntxv1.AddTransactionResponse], error) {
 	m := req.Msg
-	if _, err := time.Parse(time.DateOnly, m.GetDay()); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	added := sqlc.Transaction{
+		Day: m.GetDay(), Kind: kindOf(m.GetKind()), Quantity: m.GetQuantity(), Price: m.GetPrice(),
 	}
-	if m.GetKind() == ntxv1.TransactionKind_TRANSACTION_KIND_UNSPECIFIED || m.GetQuantity() <= 0 || m.GetPrice() < 0 {
-		return nil, connect.NewError(
-			connect.CodeInvalidArgument,
-			errors.New("kind, a positive quantity and a price are required"),
-		)
+	if err := validTransaction(added); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	h, err := s.holding(ctx, m.GetSymbol())
 	if err != nil {
 		return nil, err
 	}
-	if m.GetKind() == ntxv1.TransactionKind_TRANSACTION_KIND_SELL {
+	// Only a sale can take the count below zero; a credit is always let in, so a book
+	// already short can be repaired by entering the purchase it lacks.
+	if isSale(added) {
 		txs, err := s.queries.ListTransactionsByHolding(ctx, h.ID)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-		if held, _ := position(txs); m.GetQuantity() > held {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("only %d shares held", held))
+		if err := oversold(append(txs, added)); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
 	}
 	tx, err := s.queries.InsertTransaction(ctx, sqlc.InsertTransactionParams{
-		HoldingID: h.ID, Day: m.GetDay(), Kind: kindOf(m.GetKind()), Quantity: m.GetQuantity(), Price: m.GetPrice(),
+		HoldingID: h.ID, Day: added.Day, Kind: added.Kind, Quantity: added.Quantity, Price: added.Price,
 	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
