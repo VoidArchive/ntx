@@ -15,6 +15,16 @@ ON CONFLICT(symbol) DO UPDATE SET
     review_date = excluded.review_date
 RETURNING *;
 
+-- name: InsertHolding :one
+-- No row comes back when the symbol is already held, and that row is left as it was.
+INSERT INTO holdings (
+    symbol, status, target_shares, allocation_percent, carry_rs,
+    drawdown_gate, thesis, frozen_reason, review_date
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(symbol) DO NOTHING
+RETURNING *;
+
 -- name: GetHolding :one
 SELECT * FROM holdings WHERE symbol = ?;
 

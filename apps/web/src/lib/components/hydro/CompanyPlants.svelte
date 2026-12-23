@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Plant } from '#lib/gen/ntx/v1/hydro_pb.js';
-	import { STATUS_LABEL, discharge, num } from '#lib/hydro.js';
+	import { STATUS_LABEL, discharge, num, rain } from '#lib/hydro.js';
 	import StateMark from './StateMark.svelte';
 
 	let { plants }: { plants: Plant[] } = $props();
@@ -39,7 +39,7 @@
 					<!-- Each row names its own reading day and sources (ADR 0002). -->
 					<td class="min-w-44 py-1.5 text-xs whitespace-normal text-muted-foreground">
 						{#if p.latest}
-							{p.latest.day} · {num(p.latest.rainMm)} mm · {discharge(p, p.latest.dischargeM3s)}
+							{p.latest.day} · {rain(p.latest.rainMm)} · {discharge(p, p.latest.dischargeM3s)}
 						{:else}
 							not recorded
 						{/if}

@@ -17,7 +17,8 @@
 	import { EarningsChart } from '#lib/components/charts/index.js';
 	import CompanyPlants from '#lib/components/hydro/CompanyPlants.svelte';
 	import Gates from '#lib/components/portfolio/Gates.svelte';
-	import { enhance } from '$app/forms';
+	import ActionForm from '#lib/components/portfolio/ActionForm.svelte';
+	import { byFiling } from '#lib/components/portfolio/gates.js';
 	import { onMount } from 'svelte';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -38,10 +39,10 @@
 	let thesis = $derived(data.thesis);
 	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
 	const bankColumns = [
-		['nplPercent', 'NPL %'],
-		['carPercent', 'CAR %'],
-		['loanGrowthPercent', 'Loan growth %'],
-		['distributableProfit', 'Distributable profit Rs']
+		['npl_percent', 'NPL %'],
+		['car_percent', 'CAR %'],
+		['loan_growth_percent', 'Loan growth %'],
+		['distributable_profit', 'Distributable profit Rs']
 	] as const;
 	const today = new Date().toISOString().slice(0, 10);
 	let lastFiling = $derived(
@@ -409,12 +410,7 @@
 								<li class="text-muted-foreground">No notes yet.</li>
 							{/each}
 						</ul>
-						<form
-							method="POST"
-							action="?/note"
-							use:enhance
-							class="mt-3 flex flex-wrap gap-2 text-sm"
-						>
+						<ActionForm action="?/note" class="mt-3 flex flex-wrap gap-2 text-sm">
 							<input type="hidden" name="symbol" value={h.symbol} />
 							<input type="date" name="day" defaultValue={today} required class={field} />
 							<input
@@ -429,13 +425,13 @@
 								class="h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent"
 								>Add</button
 							>
-						</form>
+						</ActionForm>
 					</div>
 				</div>
-				<!-- Bank figures the exchange does not publish; the owner types each with its filing (ADR 0002) -->
-				{#if /bank|finance/i.test(h.sector) || thesis.bankMetrics.length}
+				<!-- The figures the owner typed and the ones Nepal Rastra Bank published, each with its own source (ADR 0002) -->
+				{#if /bank|finance/i.test(h.sector) || thesis.bankFigures.length}
 					<div class="mt-6">
-						<h3 class="text-xs text-muted-foreground">Bank figures, as filed</h3>
+						<h3 class="text-xs text-muted-foreground">Bank figures</h3>
 						<div class="table-scroll mt-1">
 							<table class="w-full text-sm whitespace-nowrap [&_td+td]:pl-3 [&_th+th]:pl-3">
 								<thead class="text-xs text-muted-foreground">
@@ -444,34 +440,34 @@
 										{#each bankColumns as [, label] (label)}
 											<th class="py-1 text-right font-normal">{label}</th>
 										{/each}
-										<th class="py-1 text-left font-normal">Published</th>
+										<th class="py-1 text-left font-normal">Source, date published</th>
 									</tr>
 								</thead>
 								<tbody>
-									{#each thesis.bankMetrics as m (m.fiscalYear + m.quarter)}
+									{#each byFiling(thesis.bankFigures) as row (row.key)}
 										<tr class="border-t border-border/60">
-											<td class="py-1">{m.quarter} {m.fiscalYear}</td>
-											{#each bankColumns as [key] (key)}
+											<td class="py-1">{row.from.period}</td>
+											{#each bankColumns as [metric] (metric)}
 												<td class="py-1 text-right tabular-nums">
-													{m[key] === undefined ? 'not recorded' : m[key].toLocaleString('en-IN')}
+													{row.values.get(metric)?.toLocaleString('en-IN') ?? 'not recorded'}
 												</td>
 											{/each}
 											<td class="py-1">
-												<a href={m.sourceUrl} class="underline" rel="noreferrer"
-													>{m.publishedDate}</a
+												<a href={row.from.sourceUrl} class="underline" rel="noreferrer"
+													>{row.from.sourceName}, {row.from.publishedDate}</a
 												>
 											</td>
 										</tr>
 									{:else}
 										<tr
-											><td colspan="6" class="py-1 text-muted-foreground">No figures entered.</td
+											><td colspan="6" class="py-1 text-muted-foreground">No figures recorded.</td
 											></tr
 										>
 									{/each}
 								</tbody>
 							</table>
 						</div>
-						<BankMetricForm symbol={h.symbol} />
+						<BankMetricForm symbol={h.symbol} known={thesis.bankFigures} />
 					</div>
 				{/if}
 			</section>

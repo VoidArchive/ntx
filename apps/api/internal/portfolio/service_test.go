@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
 	"github.com/voidarchive/ntx/gen/go/ntx/v1/ntxv1connect"
@@ -248,6 +249,39 @@ func TestDeletingAHoldingDropsItsRows(t *testing.T) {
 	must(t, err)
 	if again.Msg.GetHolding().GetQuantity() != 0 || len(again.Msg.GetHolding().GetTransactions()) != 0 {
 		t.Errorf("rows survived the delete: %v", again.Msg.GetHolding())
+	}
+}
+
+// An add never overwrites a holding the owner already wrote up; an edit does.
+func TestAddingAHeldSymbolIsRefused(t *testing.T) {
+	c := client(t, testToken)
+	ctx := context.Background()
+	add := &ntxv1.UpsertHoldingRequest{
+		Symbol: "men", Create: true, Status: ntxv1.HoldingStatus_HOLDING_STATUS_BUILD, TargetShares: 150,
+		CarryRs: 900, Thesis: "first", ReviewDate: "2027-01-10",
+	}
+	first, err := c.UpsertHolding(ctx, connect.NewRequest(add))
+	must(t, err)
+
+	_, err = c.UpsertHolding(
+		ctx,
+		connect.NewRequest(&ntxv1.UpsertHoldingRequest{Symbol: "MEN ", Create: true, Thesis: "second"}),
+	)
+	var refused *connect.Error
+	if !errors.As(err, &refused) || refused.Code() != connect.CodeAlreadyExists ||
+		refused.Message() != "You already have MEN. Open it to edit." {
+		t.Fatalf("second add: %v", err)
+	}
+	res, err := c.GetPortfolio(ctx, connect.NewRequest(&ntxv1.GetPortfolioRequest{}))
+	must(t, err)
+	if hs := res.Msg.GetHoldings(); len(hs) != 1 || !proto.Equal(hs[0], first.Msg.GetHolding()) {
+		t.Fatalf("the refused add changed the row: %v", hs)
+	}
+
+	edit, err := c.UpsertHolding(ctx, connect.NewRequest(&ntxv1.UpsertHoldingRequest{Symbol: "MEN", Thesis: "second"}))
+	must(t, err)
+	if h := edit.Msg.GetHolding(); h.GetThesis() != "second" || h.GetCarryRs() != 0 {
+		t.Errorf("edit stored %v", h)
 	}
 }
 

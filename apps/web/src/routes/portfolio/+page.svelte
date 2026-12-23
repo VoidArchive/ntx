@@ -7,6 +7,7 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import type { Candidate, Gate, Holding } from '#lib/gen/ntx/v1/portfolio_pb.js';
 	import { HoldingStatus, TransactionKind } from '#lib/gen/ntx/v1/portfolio_pb.js';
+	import Figure from '#lib/components/Figure.svelte';
 	import ActionForm from '#lib/components/portfolio/ActionForm.svelte';
 	import GoalChart from '#lib/components/charts/GoalChart.svelte';
 	import BankMetricForm from '#lib/components/portfolio/BankMetricForm.svelte';
@@ -42,7 +43,7 @@
 	];
 	const kindLabel = new Map(kinds.map((k) => [k.value, k.label]));
 
-	const field = 'h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm';
+	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
 	const button = 'h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent';
 	const table = 'w-full text-sm whitespace-nowrap tabular-nums sm:[&_td+td]:pl-3 [&_th+th]:pl-3';
 	const th = 'py-2 font-normal';
@@ -263,9 +264,11 @@
 		action="?/holding"
 		reset={!h}
 		onSaved={h ? stored('holding') : added}
+		onHeld={open}
 		oninput={() => (saved = '')}
 		class="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4"
 	>
+		{#if !h}<input type="hidden" name="create" value="1" />{/if}
 		<label class="flex flex-col gap-1">
 			Symbol
 			<input
@@ -289,6 +292,7 @@
 				name="target_shares"
 				min="0"
 				step="1"
+				required
 				value={Number(h?.targetShares ?? 0)}
 				class={field}
 			/>
@@ -301,13 +305,22 @@
 				min="0"
 				max="100"
 				step="1"
+				required
 				value={h?.allocationPercent ?? 0}
 				class={field}
 			/>
 		</label>
 		<label class="flex flex-col gap-1">
 			Carry (Rs)
-			<input type="number" name="carry_rs" min="0" step="1" value={h?.carryRs ?? 0} class={field} />
+			<input
+				type="number"
+				name="carry_rs"
+				min="0"
+				step="1"
+				required
+				value={h?.carryRs ?? 0}
+				class={field}
+			/>
 		</label>
 		<label class="flex flex-col gap-1">
 			Review date
@@ -322,7 +335,7 @@
 			<textarea
 				name="thesis"
 				rows="2"
-				class="rounded-md border border-input bg-background px-2 py-1 text-base sm:text-sm"
+				class="rounded-md border border-input bg-background px-2 py-1 text-sm"
 				>{h?.thesis ?? ''}</textarea
 			>
 		</label>
@@ -362,7 +375,7 @@
 		<span class={tone(h.profitRs)}>{signed(h.profitRs)}</span>
 		<span class="text-xs sm:block {tone(h.profitRs)}">({percent(h.profitPercent)})</span>
 	{:else}
-		<span class="text-xs text-muted-foreground">{h.profitNote || '—'}</span>
+		<span class="text-xs text-muted-foreground">{h.profitNote || 'not held'}</span>
 	{/if}
 {/snippet}
 
@@ -376,7 +389,7 @@
 			: `Enter ${wanted(c).quarter ?? ''} ${wanted(c).fiscalYear ?? ''} for ${c.symbol}`}</button
 	>
 	{#if entering === c.symbol}
-		<BankMetricForm symbol={c.symbol} {...wanted(c)} known={c.figures} />
+		<BankMetricForm symbol={c.symbol} {...wanted(c)} known={[...c.figures, ...c.typedFigures]} />
 	{/if}
 {/snippet}
 
@@ -548,9 +561,9 @@
 												<td class="font-medium sm:py-1.5">{l.symbol}</td>
 												<td
 													class="max-sm:col-start-1 max-sm:row-start-2 max-sm:text-xs sm:py-1.5 sm:text-right"
-													>{@render phoneLabel('Available')}{l.availableRs
-														? rs(l.availableRs, 0)
-														: '—'}</td
+													>{@render phoneLabel('Available')}<Figure
+														text={l.availableRs ? rs(l.availableRs, 0) : 'none'}
+													/></td
 												>
 												<td
 													class="max-sm:col-start-1 max-sm:row-start-3 max-sm:text-xs max-sm:whitespace-normal sm:py-1.5 sm:text-right"
@@ -563,10 +576,14 @@
 													{/if}
 												</td>
 												<td class="text-right sm:py-1.5"
-													>{@render phoneLabel('Shares')}{l.shares ? n(l.shares) : '—'}</td
+													>{@render phoneLabel('Shares')}<Figure
+														text={l.shares ? n(l.shares) : 'none'}
+													/></td
 												>
 												<td class="text-right sm:py-1.5"
-													>{@render phoneLabel('Cost')}{l.costRs ? rs(l.costRs, 0) : '—'}</td
+													>{@render phoneLabel('Cost')}<Figure
+														text={l.costRs ? rs(l.costRs, 0) : 'none'}
+													/></td
 												>
 												<td
 													class="text-right max-sm:col-span-2 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-2 max-sm:text-xs sm:py-1.5"
@@ -652,7 +669,7 @@
 					<div>
 						<dt class="text-xs text-muted-foreground">Next date</dt>
 						<dd class="mt-1 font-serif text-3xl font-medium tabular-nums">
-							{nextDate?.day ?? '—'}
+							{nextDate?.day ?? 'none'}
 						</dd>
 						<dd class="mt-1 text-muted-foreground">
 							{#if nextDate}<a href="#calendar">{nextDate.symbol} {nextDate.what}</a
@@ -733,10 +750,12 @@
 							<a href={href(h)} class="py-1 font-medium hover:underline">{h.symbol}</a>
 							{@render openButton(h.symbol)}
 							<span class="text-muted-foreground">{statusLabel.get(h.status)}</span>
-							<span class="ml-auto">{h.close === undefined ? '—' : `Rs ${rs(h.value, 0)}`}</span>
-							<span class="w-12 text-right"
-								>{h.close === undefined ? '—' : `${rs(h.weightPercent, 1)}%`}</span
+							<span class="ml-auto"
+								><Figure text={h.close === undefined ? 'no price' : `Rs ${rs(h.value, 0)}`} /></span
 							>
+							{#if h.close !== undefined}
+								<span class="w-12 text-right">{rs(h.weightPercent, 1)}%</span>
+							{/if}
 						</div>
 						<p class="mt-1 flex flex-wrap gap-x-3 text-xs">
 							<span
@@ -810,17 +829,23 @@
 										>
 									{/if}
 								</td>
-								<td class="py-1.5 text-right">{h.quantity ? rs(h.wac) : '—'}</td>
+								<td class="py-1.5 text-right"
+									><Figure text={h.quantity ? rs(h.wac) : 'not held'} /></td
+								>
 								<td class="py-1.5 text-right">
 									{h.close === undefined ? 'not recorded' : rs(h.close)}
 									{#if ownDate(h)}
 										<span class="block text-xs text-muted-foreground">{ownDate(h)}</span>
 									{/if}
 								</td>
-								<td class="py-1.5 text-right">{h.close === undefined ? '—' : rs(h.value, 0)}</td>
+								<td class="py-1.5 text-right"
+									><Figure text={h.close === undefined ? 'no price' : rs(h.value, 0)} /></td
+								>
 								<td class="py-1.5 text-right">{@render profitOf(h)}</td>
 								<td class="py-1.5 text-right">
-									{h.close === undefined ? '—' : `${rs(h.weightPercent, 1)}%`}
+									<Figure
+										text={h.close === undefined ? 'no price' : `${rs(h.weightPercent, 1)}%`}
+									/>
 									{#if VERDICT[h.capVerdict]}
 										<span class="block text-xs text-muted-foreground"
 											>cap: {VERDICT[h.capVerdict].toLowerCase()}</span
@@ -1203,7 +1228,7 @@
 							{#each group as [name, text, value] (name)}
 								<label class="flex flex-col gap-1">
 									{text}
-									<input type="number" {name} step="any" min="0" {value} class={field} />
+									<input type="number" {name} step="any" min="0" required {value} class={field} />
 								</label>
 							{/each}
 							{#if ruleGroups[i] === 'Candidates'}

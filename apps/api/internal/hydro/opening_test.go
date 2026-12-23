@@ -56,16 +56,25 @@ func TestMapOpening(t *testing.T) {
 		{Name: "Gandaki", State: ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE, PlantCount: 2},
 		{Name: "Kankai", State: ntxv1.PlantState_PLANT_STATE_NORMAL, PlantCount: 2},
 	}
-	normal := func(name string) *ntxv1.Basin {
-		return &ntxv1.Basin{Name: name, State: ntxv1.PlantState_PLANT_STATE_NORMAL, PlantCount: 1}
+	at := func(name string, state ntxv1.PlantState) *ntxv1.Basin {
+		return &ntxv1.Basin{Name: name, State: state, PlantCount: 1}
 	}
+	normal := func(name string) *ntxv1.Basin { return at(name, ntxv1.PlantState_PLANT_STATE_NORMAL) }
 	for _, c := range []struct {
 		basins []*ntxv1.Basin
 		want   string
 	}{
-		{basins, "Basins on 2026-11-05: Karnali unknown, Gandaki high discharge, Kankai normal."},
-		{append(basins, normal("Bagmati")), "Basins on 2026-11-05: Karnali unknown, Gandaki high discharge, the other 2 normal."},
+		{basins, "On 2026-11-05: high discharge in the Gandaki basin. State unknown in the Karnali basin. The Kankai basin is normal."},
+		{append(basins, normal("Bagmati")), "On 2026-11-05: high discharge in the Gandaki basin. State unknown in the Karnali basin. The other 2 are normal."},
 		{[]*ntxv1.Basin{{Name: "Koshi"}, normal("Kankai"), normal("Bagmati")}, "All 2 basins are normal on 2026-11-05."},
+		{
+			[]*ntxv1.Basin{
+				at("Koshi", ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE), at("Kankai", ntxv1.PlantState_PLANT_STATE_HEAVY_RAIN),
+				at("Gandaki", ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE), normal("Bagmati"),
+				at("Karnali", ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE), normal("Mechi"),
+			},
+			"On 2026-11-05: high discharge in the Koshi, Gandaki and Karnali basins. Heavy rain in the Kankai basin. The other 2 are normal.",
+		},
 	} {
 		want := "4 plants of 3 listed companies on 3 rivers. " + c.want
 		if got := MapOpening(plants, c.basins); got != want {

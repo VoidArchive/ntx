@@ -7,11 +7,12 @@
 	// One holding's gates with their verdicts, a remove per row and the entry form.
 	let { symbol, gates }: { symbol: string; gates: Gate[] } = $props();
 
-	const field = 'h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm';
+	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
 	const button = 'h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent';
 	const today = new Date().toISOString().slice(0, 10);
 
 	let kind = $state(GateKind.METRIC);
+	let direction = $state(GateDirection.BELOW);
 	let sorted = $derived([...gates].sort(byVerdict));
 </script>
 
@@ -87,16 +88,14 @@
 		<select name="metric" class={field} aria-label="Metric">
 			{#each metrics as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
 		</select>
-		<select name="direction" class={field} aria-label="Direction">
-			{#each directions as d (d.value)}<option
-					value={d.value}
-					selected={d.value === GateDirection.BELOW}>{d.label}</option
-				>{/each}
+		<select name="direction" bind:value={direction} class={field} aria-label="Direction">
+			{#each directions as d (d.value)}<option value={d.value}>{d.label}</option>{/each}
 		</select>
 		<input
 			type="number"
 			name="threshold"
 			step="any"
+			required={direction === GateDirection.ABOVE || direction === GateDirection.BELOW}
 			aria-label="Threshold"
 			placeholder="number"
 			class="{field} w-28"

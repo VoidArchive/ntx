@@ -560,7 +560,7 @@ func (s *Service) GetHoldingStory(
 	if res.BonusHint, err = s.bonusHint(ctx, h); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	if res.BankMetrics, err = s.bankRows(ctx, h); err != nil {
+	if res.BankFigures, err = s.storyFigures(ctx, h); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(res), nil

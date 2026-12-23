@@ -307,6 +307,14 @@ export declare type Candidate = Message<"ntx.v1.Candidate"> & {
    * @generated from field: repeated ntx.v1.BankFigure figures = 25;
    */
   figures: BankFigure[];
+
+  /**
+   * Every figure the owner typed, any quarter: saving a quarter replaces its row, so the form
+   * must show what is there.
+   *
+   * @generated from field: repeated ntx.v1.BankFigure typed_figures = 26;
+   */
+  typedFigures: BankFigure[];
 };
 
 /**
@@ -1167,6 +1175,14 @@ export declare type UpsertHoldingRequest = Message<"ntx.v1.UpsertHoldingRequest"
    * @generated from field: string review_date = 9;
    */
   reviewDate: string;
+
+  /**
+   * An add: refused with ALREADY_EXISTS when the symbol is held, its row left as it was.
+   * Unset, the call replaces the row.
+   *
+   * @generated from field: bool create = 10;
+   */
+  create: boolean;
 };
 
 /**
@@ -1485,11 +1501,12 @@ export declare type GetHoldingStoryResponse = Message<"ntx.v1.GetHoldingStoryRes
   bonusHint: string;
 
   /**
-   * The owner's bank figures for this company, oldest first; empty for a non-bank.
+   * Every figure of a lender, oldest quarter first: the ones typed, then the ones Nepal Rastra
+   * Bank published for that quarter, whether or not one was typed. Empty for a non-lender.
    *
-   * @generated from field: repeated ntx.v1.BankMetric bank_metrics = 3;
+   * @generated from field: repeated ntx.v1.BankFigure bank_figures = 4;
    */
-  bankMetrics: BankMetric[];
+  bankFigures: BankFigure[];
 };
 
 /**

@@ -537,7 +537,10 @@ type Candidate struct {
 	MetricsPeriod       string   `protobuf:"bytes,23,opt,name=metrics_period,json=metricsPeriod,proto3" json:"metrics_period,omitempty"`
 	// Every figure known, each with its own period and source; one from an older quarter is
 	// shown but never judged.
-	Figures       []*BankFigure `protobuf:"bytes,25,rep,name=figures,proto3" json:"figures,omitempty"`
+	Figures []*BankFigure `protobuf:"bytes,25,rep,name=figures,proto3" json:"figures,omitempty"`
+	// Every figure the owner typed, any quarter: saving a quarter replaces its row, so the form
+	// must show what is there.
+	TypedFigures  []*BankFigure `protobuf:"bytes,26,rep,name=typed_figures,json=typedFigures,proto3" json:"typed_figures,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -736,6 +739,13 @@ func (x *Candidate) GetMetricsPeriod() string {
 func (x *Candidate) GetFigures() []*BankFigure {
 	if x != nil {
 		return x.Figures
+	}
+	return nil
+}
+
+func (x *Candidate) GetTypedFigures() []*BankFigure {
+	if x != nil {
+		return x.TypedFigures
 	}
 	return nil
 }
@@ -2162,10 +2172,13 @@ type UpsertHoldingRequest struct {
 	AllocationPercent float64                `protobuf:"fixed64,4,opt,name=allocation_percent,json=allocationPercent,proto3" json:"allocation_percent,omitempty"`
 	CarryRs           float64                `protobuf:"fixed64,5,opt,name=carry_rs,json=carryRs,proto3" json:"carry_rs,omitempty"`
 	// Unset on a new holding means the sector's default: on for hydropower, off elsewhere.
-	DrawdownGate  *bool  `protobuf:"varint,6,opt,name=drawdown_gate,json=drawdownGate,proto3,oneof" json:"drawdown_gate,omitempty"`
-	Thesis        string `protobuf:"bytes,7,opt,name=thesis,proto3" json:"thesis,omitempty"`
-	FrozenReason  string `protobuf:"bytes,8,opt,name=frozen_reason,json=frozenReason,proto3" json:"frozen_reason,omitempty"`
-	ReviewDate    string `protobuf:"bytes,9,opt,name=review_date,json=reviewDate,proto3" json:"review_date,omitempty"`
+	DrawdownGate *bool  `protobuf:"varint,6,opt,name=drawdown_gate,json=drawdownGate,proto3,oneof" json:"drawdown_gate,omitempty"`
+	Thesis       string `protobuf:"bytes,7,opt,name=thesis,proto3" json:"thesis,omitempty"`
+	FrozenReason string `protobuf:"bytes,8,opt,name=frozen_reason,json=frozenReason,proto3" json:"frozen_reason,omitempty"`
+	ReviewDate   string `protobuf:"bytes,9,opt,name=review_date,json=reviewDate,proto3" json:"review_date,omitempty"`
+	// An add: refused with ALREADY_EXISTS when the symbol is held, its row left as it was.
+	// Unset, the call replaces the row.
+	Create        bool `protobuf:"varint,10,opt,name=create,proto3" json:"create,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2261,6 +2274,13 @@ func (x *UpsertHoldingRequest) GetReviewDate() string {
 		return x.ReviewDate
 	}
 	return ""
+}
+
+func (x *UpsertHoldingRequest) GetCreate() bool {
+	if x != nil {
+		return x.Create
+	}
+	return false
 }
 
 type UpsertHoldingResponse struct {
@@ -2989,8 +3009,9 @@ type GetHoldingStoryResponse struct {
 	Holding *Holding               `protobuf:"bytes,1,opt,name=holding,proto3" json:"holding,omitempty"`
 	// A bonus the exchange has published that no bonus transaction credits yet; empty otherwise.
 	BonusHint string `protobuf:"bytes,2,opt,name=bonus_hint,json=bonusHint,proto3" json:"bonus_hint,omitempty"`
-	// The owner's bank figures for this company, oldest first; empty for a non-bank.
-	BankMetrics   []*BankMetric `protobuf:"bytes,3,rep,name=bank_metrics,json=bankMetrics,proto3" json:"bank_metrics,omitempty"`
+	// Every figure of a lender, oldest quarter first: the ones typed, then the ones Nepal Rastra
+	// Bank published for that quarter, whether or not one was typed. Empty for a non-lender.
+	BankFigures   []*BankFigure `protobuf:"bytes,4,rep,name=bank_figures,json=bankFigures,proto3" json:"bank_figures,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3039,9 +3060,9 @@ func (x *GetHoldingStoryResponse) GetBonusHint() string {
 	return ""
 }
 
-func (x *GetHoldingStoryResponse) GetBankMetrics() []*BankMetric {
+func (x *GetHoldingStoryResponse) GetBankFigures() []*BankFigure {
 	if x != nil {
-		return x.BankMetrics
+		return x.BankFigures
 	}
 	return nil
 }
@@ -3525,7 +3546,7 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\aopening\x18\t \x01(\tR\aopening\x12'\n" +
 	"\x05lines\x18\n" +
 	" \x03(\v2\x11.ntx.v1.OrderLineR\x05linesB\x0e\n" +
-	"\f_index_close\"\xd5\x06\n" +
+	"\f_index_close\"\x8e\a\n" +
 	"\tCandidate\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -3553,7 +3574,8 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"carPercent\x88\x01\x01\x126\n" +
 	"\x14distributable_profit\x18\x16 \x01(\x01H\x05R\x13distributableProfit\x88\x01\x01\x12%\n" +
 	"\x0emetrics_period\x18\x17 \x01(\tR\rmetricsPeriod\x12,\n" +
-	"\afigures\x18\x19 \x03(\v2\x12.ntx.v1.BankFigureR\afiguresB\x05\n" +
+	"\afigures\x18\x19 \x03(\v2\x12.ntx.v1.BankFigureR\afigures\x127\n" +
+	"\rtyped_figures\x18\x1a \x03(\v2\x12.ntx.v1.BankFigureR\ftypedFiguresB\x05\n" +
 	"\x03_peB\x13\n" +
 	"\x11_sector_pe_medianB\x10\n" +
 	"\x0e_annualized_peB\x0e\n" +
@@ -3722,7 +3744,7 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x0eprofit_opening\x18\x10 \x01(\tR\rprofitOpeningB\f\n" +
 	"\n" +
 	"_profit_rsB\x11\n" +
-	"\x0f_profit_percent\"\xe6\x02\n" +
+	"\x0f_profit_percent\"\xfe\x02\n" +
 	"\x14UpsertHoldingRequest\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12-\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x15.ntx.v1.HoldingStatusR\x06status\x12#\n" +
@@ -3733,7 +3755,9 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\x06thesis\x18\a \x01(\tR\x06thesis\x12#\n" +
 	"\rfrozen_reason\x18\b \x01(\tR\ffrozenReason\x12\x1f\n" +
 	"\vreview_date\x18\t \x01(\tR\n" +
-	"reviewDateB\x10\n" +
+	"reviewDate\x12\x16\n" +
+	"\x06create\x18\n" +
+	" \x01(\bR\x06createB\x10\n" +
 	"\x0e_drawdown_gate\"B\n" +
 	"\x15UpsertHoldingResponse\x12)\n" +
 	"\aholding\x18\x01 \x01(\v2\x0f.ntx.v1.HoldingR\aholding\".\n" +
@@ -3779,12 +3803,12 @@ const file_ntx_v1_portfolio_proto_rawDesc = "" +
 	"\tfund_navs\x18\x02 \x03(\v2,.ntx.v1.GetHoldingStoryRequest.FundNavsEntryR\bfundNavs\x1a;\n" +
 	"\rFundNavsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\x9a\x01\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\xa0\x01\n" +
 	"\x17GetHoldingStoryResponse\x12)\n" +
 	"\aholding\x18\x01 \x01(\v2\x0f.ntx.v1.HoldingR\aholding\x12\x1d\n" +
 	"\n" +
 	"bonus_hint\x18\x02 \x01(\tR\tbonusHint\x125\n" +
-	"\fbank_metrics\x18\x03 \x03(\v2\x12.ntx.v1.BankMetricR\vbankMetrics\"\xaf\x03\n" +
+	"\fbank_figures\x18\x04 \x03(\v2\x12.ntx.v1.BankFigureR\vbankFiguresJ\x04\b\x03\x10\x04\"\xaf\x03\n" +
 	"\n" +
 	"BankMetric\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1f\n" +
@@ -3926,71 +3950,72 @@ var file_ntx_v1_portfolio_proto_depIdxs = []int32{
 	2,  // 0: ntx.v1.OrderLine.status:type_name -> ntx.v1.HoldingStatus
 	4,  // 1: ntx.v1.OrderSheet.lines:type_name -> ntx.v1.OrderLine
 	7,  // 2: ntx.v1.Candidate.figures:type_name -> ntx.v1.BankFigure
-	8,  // 3: ntx.v1.Goal.series:type_name -> ntx.v1.GoalPoint
-	8,  // 4: ntx.v1.Goal.band:type_name -> ntx.v1.GoalPoint
-	0,  // 5: ntx.v1.Gate.kind:type_name -> ntx.v1.GateKind
-	1,  // 6: ntx.v1.Gate.direction:type_name -> ntx.v1.GateDirection
-	7,  // 7: ntx.v1.Gate.last_known:type_name -> ntx.v1.BankFigure
-	3,  // 8: ntx.v1.Transaction.kind:type_name -> ntx.v1.TransactionKind
-	2,  // 9: ntx.v1.Holding.status:type_name -> ntx.v1.HoldingStatus
-	14, // 10: ntx.v1.Holding.transactions:type_name -> ntx.v1.Transaction
-	15, // 11: ntx.v1.Holding.notes:type_name -> ntx.v1.Note
-	11, // 12: ntx.v1.Holding.gates:type_name -> ntx.v1.Gate
-	44, // 13: ntx.v1.GetPortfolioRequest.fund_navs:type_name -> ntx.v1.GetPortfolioRequest.FundNavsEntry
-	16, // 14: ntx.v1.GetPortfolioResponse.holdings:type_name -> ntx.v1.Holding
-	12, // 15: ntx.v1.GetPortfolioResponse.caps:type_name -> ntx.v1.Cap
-	13, // 16: ntx.v1.GetPortfolioResponse.rules:type_name -> ntx.v1.Rules
-	5,  // 17: ntx.v1.GetPortfolioResponse.order_sheet:type_name -> ntx.v1.OrderSheet
-	10, // 18: ntx.v1.GetPortfolioResponse.calendar:type_name -> ntx.v1.CalendarEntry
-	6,  // 19: ntx.v1.GetPortfolioResponse.candidates:type_name -> ntx.v1.Candidate
-	9,  // 20: ntx.v1.GetPortfolioResponse.goal:type_name -> ntx.v1.Goal
-	2,  // 21: ntx.v1.UpsertHoldingRequest.status:type_name -> ntx.v1.HoldingStatus
-	16, // 22: ntx.v1.UpsertHoldingResponse.holding:type_name -> ntx.v1.Holding
-	3,  // 23: ntx.v1.AddTransactionRequest.kind:type_name -> ntx.v1.TransactionKind
-	14, // 24: ntx.v1.AddTransactionResponse.transaction:type_name -> ntx.v1.Transaction
-	15, // 25: ntx.v1.AddNoteResponse.note:type_name -> ntx.v1.Note
-	0,  // 26: ntx.v1.UpsertGateRequest.kind:type_name -> ntx.v1.GateKind
-	1,  // 27: ntx.v1.UpsertGateRequest.direction:type_name -> ntx.v1.GateDirection
-	11, // 28: ntx.v1.UpsertGateResponse.gate:type_name -> ntx.v1.Gate
-	13, // 29: ntx.v1.UpdateRulesRequest.rules:type_name -> ntx.v1.Rules
-	13, // 30: ntx.v1.UpdateRulesResponse.rules:type_name -> ntx.v1.Rules
-	45, // 31: ntx.v1.GetHoldingStoryRequest.fund_navs:type_name -> ntx.v1.GetHoldingStoryRequest.FundNavsEntry
-	16, // 32: ntx.v1.GetHoldingStoryResponse.holding:type_name -> ntx.v1.Holding
-	35, // 33: ntx.v1.GetHoldingStoryResponse.bank_metrics:type_name -> ntx.v1.BankMetric
-	35, // 34: ntx.v1.UpsertBankMetricRequest.metric:type_name -> ntx.v1.BankMetric
-	35, // 35: ntx.v1.UpsertBankMetricResponse.metric:type_name -> ntx.v1.BankMetric
-	46, // 36: ntx.v1.MarkMonthExecutedRequest.carries:type_name -> ntx.v1.MarkMonthExecutedRequest.CarriesEntry
-	17, // 37: ntx.v1.PortfolioService.GetPortfolio:input_type -> ntx.v1.GetPortfolioRequest
-	19, // 38: ntx.v1.PortfolioService.UpsertHolding:input_type -> ntx.v1.UpsertHoldingRequest
-	21, // 39: ntx.v1.PortfolioService.DeleteHolding:input_type -> ntx.v1.DeleteHoldingRequest
-	23, // 40: ntx.v1.PortfolioService.AddTransaction:input_type -> ntx.v1.AddTransactionRequest
-	25, // 41: ntx.v1.PortfolioService.AddNote:input_type -> ntx.v1.AddNoteRequest
-	27, // 42: ntx.v1.PortfolioService.UpsertGate:input_type -> ntx.v1.UpsertGateRequest
-	29, // 43: ntx.v1.PortfolioService.DeleteGate:input_type -> ntx.v1.DeleteGateRequest
-	31, // 44: ntx.v1.PortfolioService.UpdateRules:input_type -> ntx.v1.UpdateRulesRequest
-	33, // 45: ntx.v1.PortfolioService.GetHoldingStory:input_type -> ntx.v1.GetHoldingStoryRequest
-	38, // 46: ntx.v1.PortfolioService.MarkMonthExecuted:input_type -> ntx.v1.MarkMonthExecutedRequest
-	36, // 47: ntx.v1.PortfolioService.UpsertBankMetric:input_type -> ntx.v1.UpsertBankMetricRequest
-	40, // 48: ntx.v1.PortfolioService.ExportPersonal:input_type -> ntx.v1.ExportPersonalRequest
-	42, // 49: ntx.v1.PortfolioService.ImportPersonal:input_type -> ntx.v1.ImportPersonalRequest
-	18, // 50: ntx.v1.PortfolioService.GetPortfolio:output_type -> ntx.v1.GetPortfolioResponse
-	20, // 51: ntx.v1.PortfolioService.UpsertHolding:output_type -> ntx.v1.UpsertHoldingResponse
-	22, // 52: ntx.v1.PortfolioService.DeleteHolding:output_type -> ntx.v1.DeleteHoldingResponse
-	24, // 53: ntx.v1.PortfolioService.AddTransaction:output_type -> ntx.v1.AddTransactionResponse
-	26, // 54: ntx.v1.PortfolioService.AddNote:output_type -> ntx.v1.AddNoteResponse
-	28, // 55: ntx.v1.PortfolioService.UpsertGate:output_type -> ntx.v1.UpsertGateResponse
-	30, // 56: ntx.v1.PortfolioService.DeleteGate:output_type -> ntx.v1.DeleteGateResponse
-	32, // 57: ntx.v1.PortfolioService.UpdateRules:output_type -> ntx.v1.UpdateRulesResponse
-	34, // 58: ntx.v1.PortfolioService.GetHoldingStory:output_type -> ntx.v1.GetHoldingStoryResponse
-	39, // 59: ntx.v1.PortfolioService.MarkMonthExecuted:output_type -> ntx.v1.MarkMonthExecutedResponse
-	37, // 60: ntx.v1.PortfolioService.UpsertBankMetric:output_type -> ntx.v1.UpsertBankMetricResponse
-	41, // 61: ntx.v1.PortfolioService.ExportPersonal:output_type -> ntx.v1.ExportPersonalResponse
-	43, // 62: ntx.v1.PortfolioService.ImportPersonal:output_type -> ntx.v1.ImportPersonalResponse
-	50, // [50:63] is the sub-list for method output_type
-	37, // [37:50] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	7,  // 3: ntx.v1.Candidate.typed_figures:type_name -> ntx.v1.BankFigure
+	8,  // 4: ntx.v1.Goal.series:type_name -> ntx.v1.GoalPoint
+	8,  // 5: ntx.v1.Goal.band:type_name -> ntx.v1.GoalPoint
+	0,  // 6: ntx.v1.Gate.kind:type_name -> ntx.v1.GateKind
+	1,  // 7: ntx.v1.Gate.direction:type_name -> ntx.v1.GateDirection
+	7,  // 8: ntx.v1.Gate.last_known:type_name -> ntx.v1.BankFigure
+	3,  // 9: ntx.v1.Transaction.kind:type_name -> ntx.v1.TransactionKind
+	2,  // 10: ntx.v1.Holding.status:type_name -> ntx.v1.HoldingStatus
+	14, // 11: ntx.v1.Holding.transactions:type_name -> ntx.v1.Transaction
+	15, // 12: ntx.v1.Holding.notes:type_name -> ntx.v1.Note
+	11, // 13: ntx.v1.Holding.gates:type_name -> ntx.v1.Gate
+	44, // 14: ntx.v1.GetPortfolioRequest.fund_navs:type_name -> ntx.v1.GetPortfolioRequest.FundNavsEntry
+	16, // 15: ntx.v1.GetPortfolioResponse.holdings:type_name -> ntx.v1.Holding
+	12, // 16: ntx.v1.GetPortfolioResponse.caps:type_name -> ntx.v1.Cap
+	13, // 17: ntx.v1.GetPortfolioResponse.rules:type_name -> ntx.v1.Rules
+	5,  // 18: ntx.v1.GetPortfolioResponse.order_sheet:type_name -> ntx.v1.OrderSheet
+	10, // 19: ntx.v1.GetPortfolioResponse.calendar:type_name -> ntx.v1.CalendarEntry
+	6,  // 20: ntx.v1.GetPortfolioResponse.candidates:type_name -> ntx.v1.Candidate
+	9,  // 21: ntx.v1.GetPortfolioResponse.goal:type_name -> ntx.v1.Goal
+	2,  // 22: ntx.v1.UpsertHoldingRequest.status:type_name -> ntx.v1.HoldingStatus
+	16, // 23: ntx.v1.UpsertHoldingResponse.holding:type_name -> ntx.v1.Holding
+	3,  // 24: ntx.v1.AddTransactionRequest.kind:type_name -> ntx.v1.TransactionKind
+	14, // 25: ntx.v1.AddTransactionResponse.transaction:type_name -> ntx.v1.Transaction
+	15, // 26: ntx.v1.AddNoteResponse.note:type_name -> ntx.v1.Note
+	0,  // 27: ntx.v1.UpsertGateRequest.kind:type_name -> ntx.v1.GateKind
+	1,  // 28: ntx.v1.UpsertGateRequest.direction:type_name -> ntx.v1.GateDirection
+	11, // 29: ntx.v1.UpsertGateResponse.gate:type_name -> ntx.v1.Gate
+	13, // 30: ntx.v1.UpdateRulesRequest.rules:type_name -> ntx.v1.Rules
+	13, // 31: ntx.v1.UpdateRulesResponse.rules:type_name -> ntx.v1.Rules
+	45, // 32: ntx.v1.GetHoldingStoryRequest.fund_navs:type_name -> ntx.v1.GetHoldingStoryRequest.FundNavsEntry
+	16, // 33: ntx.v1.GetHoldingStoryResponse.holding:type_name -> ntx.v1.Holding
+	7,  // 34: ntx.v1.GetHoldingStoryResponse.bank_figures:type_name -> ntx.v1.BankFigure
+	35, // 35: ntx.v1.UpsertBankMetricRequest.metric:type_name -> ntx.v1.BankMetric
+	35, // 36: ntx.v1.UpsertBankMetricResponse.metric:type_name -> ntx.v1.BankMetric
+	46, // 37: ntx.v1.MarkMonthExecutedRequest.carries:type_name -> ntx.v1.MarkMonthExecutedRequest.CarriesEntry
+	17, // 38: ntx.v1.PortfolioService.GetPortfolio:input_type -> ntx.v1.GetPortfolioRequest
+	19, // 39: ntx.v1.PortfolioService.UpsertHolding:input_type -> ntx.v1.UpsertHoldingRequest
+	21, // 40: ntx.v1.PortfolioService.DeleteHolding:input_type -> ntx.v1.DeleteHoldingRequest
+	23, // 41: ntx.v1.PortfolioService.AddTransaction:input_type -> ntx.v1.AddTransactionRequest
+	25, // 42: ntx.v1.PortfolioService.AddNote:input_type -> ntx.v1.AddNoteRequest
+	27, // 43: ntx.v1.PortfolioService.UpsertGate:input_type -> ntx.v1.UpsertGateRequest
+	29, // 44: ntx.v1.PortfolioService.DeleteGate:input_type -> ntx.v1.DeleteGateRequest
+	31, // 45: ntx.v1.PortfolioService.UpdateRules:input_type -> ntx.v1.UpdateRulesRequest
+	33, // 46: ntx.v1.PortfolioService.GetHoldingStory:input_type -> ntx.v1.GetHoldingStoryRequest
+	38, // 47: ntx.v1.PortfolioService.MarkMonthExecuted:input_type -> ntx.v1.MarkMonthExecutedRequest
+	36, // 48: ntx.v1.PortfolioService.UpsertBankMetric:input_type -> ntx.v1.UpsertBankMetricRequest
+	40, // 49: ntx.v1.PortfolioService.ExportPersonal:input_type -> ntx.v1.ExportPersonalRequest
+	42, // 50: ntx.v1.PortfolioService.ImportPersonal:input_type -> ntx.v1.ImportPersonalRequest
+	18, // 51: ntx.v1.PortfolioService.GetPortfolio:output_type -> ntx.v1.GetPortfolioResponse
+	20, // 52: ntx.v1.PortfolioService.UpsertHolding:output_type -> ntx.v1.UpsertHoldingResponse
+	22, // 53: ntx.v1.PortfolioService.DeleteHolding:output_type -> ntx.v1.DeleteHoldingResponse
+	24, // 54: ntx.v1.PortfolioService.AddTransaction:output_type -> ntx.v1.AddTransactionResponse
+	26, // 55: ntx.v1.PortfolioService.AddNote:output_type -> ntx.v1.AddNoteResponse
+	28, // 56: ntx.v1.PortfolioService.UpsertGate:output_type -> ntx.v1.UpsertGateResponse
+	30, // 57: ntx.v1.PortfolioService.DeleteGate:output_type -> ntx.v1.DeleteGateResponse
+	32, // 58: ntx.v1.PortfolioService.UpdateRules:output_type -> ntx.v1.UpdateRulesResponse
+	34, // 59: ntx.v1.PortfolioService.GetHoldingStory:output_type -> ntx.v1.GetHoldingStoryResponse
+	39, // 60: ntx.v1.PortfolioService.MarkMonthExecuted:output_type -> ntx.v1.MarkMonthExecutedResponse
+	37, // 61: ntx.v1.PortfolioService.UpsertBankMetric:output_type -> ntx.v1.UpsertBankMetricResponse
+	41, // 62: ntx.v1.PortfolioService.ExportPersonal:output_type -> ntx.v1.ExportPersonalResponse
+	43, // 63: ntx.v1.PortfolioService.ImportPersonal:output_type -> ntx.v1.ImportPersonalResponse
+	51, // [51:64] is the sub-list for method output_type
+	38, // [38:51] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_ntx_v1_portfolio_proto_init() }

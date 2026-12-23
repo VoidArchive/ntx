@@ -344,6 +344,11 @@ func (b rulebook) bankFigures(row sqlc.ListScreenerRow, c *ntxv1.Candidate) stri
 			c.Figures = append(c.Figures, f)
 		}
 	}
+	for _, f := range figuresOf(bank) {
+		if f.GetTyped() {
+			c.TypedFigures = append(c.TypedFigures, f)
+		}
+	}
 	return period
 }
 

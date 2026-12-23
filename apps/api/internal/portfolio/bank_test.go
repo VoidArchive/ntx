@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -32,7 +34,7 @@ func seedFiling(t *testing.T, q *sqlc.Queries, fy, quarter string) {
 
 // A bank row without its period, filing date or source is refused (ADR 0002).
 func TestBankRowsNeedProvenance(t *testing.T) {
-	c, _ := clientAndDB(t, testToken)
+	c, q := clientAndDB(t, testToken)
 	book(t, c)
 	full := func() *ntxv1.BankMetric {
 		return &ntxv1.BankMetric{
@@ -59,15 +61,28 @@ func TestBankRowsNeedProvenance(t *testing.T) {
 		}
 	}
 	must(t, bankRow(t, c, full()))
+	must(t, q.InsertLenderMetric(context.Background(), sqlc.InsertLenderMetricParams{
+		CompanyID: 1, FiscalYear: "2082/83", Quarter: "Q4", NplPercent: 3.4, CarPercent: 12.5,
+		PublishedDate: "2026-09-01", SourceUrl: "https://www.nrb.org.np/q4",
+	}))
 	res, err := c.GetHoldingStory(
 		context.Background(),
 		connect.NewRequest(&ntxv1.GetHoldingStoryRequest{Symbol: "MEN"}),
 	)
 	must(t, err)
-	rows := res.Msg.GetBankMetrics()
-	if len(rows) != 1 || rows[0].GetQuarter() != "Q4" || rows[0].GetFiscalYear() != "2082/83" ||
-		rows[0].GetNplPercent() != 3.1 || rows[0].CarPercent != nil {
-		t.Fatalf("bank rows %v", rows)
+	// Each figure keeps its own source: the published NPL is listed beside the typed one.
+	var got []string
+	for _, f := range res.Msg.GetBankFigures() {
+		got = append(got, fmt.Sprintf("%s %s %g %s %s",
+			f.GetPeriod(), f.GetMetric(), f.GetValue(), f.GetSourceName(), f.GetPublishedDate()))
+	}
+	want := []string{
+		"Q4 2082/83 npl_percent 3.1 you typed 2026-08-20",
+		"Q4 2082/83 npl_percent 3.4 Nepal Rastra Bank 2026-09-01",
+		"Q4 2082/83 car_percent 12.5 Nepal Rastra Bank 2026-09-01",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("bank figures %q", got)
 	}
 }
 

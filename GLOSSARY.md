@@ -65,7 +65,7 @@ Non-performing loans over a Lender's total loans, as a percentage, gross of prov
 _Avoid_: net NPL, bad loans (as the display word), NPA
 
 **Bank figure**:
-One figure of a Lender for one quarter: NPL, capital ratio, loan growth or distributable profit. The owner types it from the filing, or, for NPL and capital ratio only, Nepal Rastra Bank publishes it. For the same quarter the typed figure wins, figure by figure. It always shows its quarter and who gave it, "Nepal Rastra Bank" or "you typed".
+One figure of a Lender for one quarter: NPL, capital ratio, loan growth or distributable profit. The owner types it from the filing, or, for NPL and capital ratio only, Nepal Rastra Bank publishes it. For the same quarter the typed figure wins, figure by figure, and the holding's company page lists both. It always shows its quarter and who gave it, "Nepal Rastra Bank" or "you typed".
 _Avoid_: bank row (for what is shown), bank data
 
 **Capital ratio**:

@@ -162,9 +162,8 @@ func TestListPlantsAppliesRulesAndBasins(t *testing.T) {
 	if len(res.Msg.Rules) != 6 || res.Msg.LastRun == "" {
 		t.Fatalf("rules %d, last run %q", len(res.Msg.Rules), res.Msg.LastRun)
 	}
-	wantOpening := "3 plants of 3 listed companies on 3 rivers. Basins on " + day(
-		0,
-	) + ": Gandaki high discharge, Kankai normal."
+	wantOpening := "3 plants of 3 listed companies on 3 rivers. On " + day(0) +
+		": high discharge in the Gandaki basin. The Kankai basin is normal."
 	if res.Msg.Opening != wantOpening {
 		t.Fatalf("opening %q", res.Msg.Opening)
 	}
@@ -301,7 +300,7 @@ func TestAMissingDischargeIsNotNormal(t *testing.T) {
 	if p := res.Msg.Plants[2]; p.State != ntxv1.PlantState_PLANT_STATE_UNSPECIFIED || p.Stale {
 		t.Fatalf("state %v stale %v", p.State, p.Stale)
 	}
-	if !strings.HasSuffix(res.Msg.Opening, "Gandaki high discharge, Kankai unknown.") {
+	if !strings.HasSuffix(res.Msg.Opening, "high discharge in the Gandaki basin. State unknown in the Kankai basin.") {
 		t.Fatalf("opening %q", res.Msg.Opening)
 	}
 }

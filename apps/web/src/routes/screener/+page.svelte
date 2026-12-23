@@ -371,7 +371,7 @@
 					value={ratingFilter}
 					onchange={(e) => setParams({ rating: e.currentTarget.value })}
 					aria-label="Rating"
-					class="{inputClass} max-sm:w-25 max-sm:px-1"
+					class="{inputClass} max-sm:w-28 max-sm:px-1"
 				>
 					<option value="">Any rating</option>
 					{#each ['A', 'B', 'C', 'D'] as letter (letter)}

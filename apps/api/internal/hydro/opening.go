@@ -8,16 +8,18 @@ import (
 	ntxv1 "github.com/voidarchive/ntx/gen/go/ntx/v1"
 )
 
-// stateWords are the prose forms of the states; the enum names are for code.
-var stateWords = map[ntxv1.PlantState]string{
-	ntxv1.PlantState_PLANT_STATE_UNSPECIFIED:    "unknown",
-	ntxv1.PlantState_PLANT_STATE_NORMAL:         "normal",
-	ntxv1.PlantState_PLANT_STATE_HEAVY_RAIN:     "heavy rain",
-	ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE: "high discharge",
+// statePhrases are the states in prose, worst first, each before the basins it holds in.
+var statePhrases = []struct {
+	state ntxv1.PlantState
+	text  string
+}{
+	{ntxv1.PlantState_PLANT_STATE_HIGH_DISCHARGE, "high discharge in"},
+	{ntxv1.PlantState_PLANT_STATE_HEAVY_RAIN, "heavy rain in"},
+	{ntxv1.PlantState_PLANT_STATE_UNSPECIFIED, "state unknown in"},
 }
 
-// MapOpening is the /hydro page's first sentence: counts, then the basins with
-// plants whose state on the newest reading day is not normal.
+// MapOpening opens the /hydro page: counts, then the basins with plants grouped by their
+// state on the newest reading day, the normal ones last.
 func MapOpening(plants []*ntxv1.Plant, basins []*ntxv1.Basin) string {
 	companies, rivers := map[string]bool{}, map[string]bool{}
 	day := ""
@@ -30,25 +32,47 @@ func MapOpening(plants []*ntxv1.Plant, basins []*ntxv1.Basin) string {
 	if day == "" {
 		return s + " No readings yet."
 	}
-	var states, normal []string
+	byState := map[ntxv1.PlantState][]string{}
 	for _, b := range basins {
-		if b.PlantCount == 0 {
-			continue
+		if b.PlantCount > 0 {
+			byState[b.State] = append(byState[b.State], b.Name)
 		}
-		if b.State == ntxv1.PlantState_PLANT_STATE_NORMAL {
-			normal = append(normal, b.Name+" normal")
-			continue
-		}
-		states = append(states, b.Name+" "+stateWords[b.State])
 	}
-	if len(normal) > 1 && len(states) == 0 {
+	normal := byState[ntxv1.PlantState_PLANT_STATE_NORMAL]
+	var parts []string
+	for _, p := range statePhrases {
+		if names := byState[p.state]; len(names) > 0 {
+			parts = append(parts, p.text+" "+theBasins(names)+".")
+		}
+	}
+	switch {
+	case len(parts) == 0 && len(normal) > 1:
 		return fmt.Sprintf("%s All %d basins are normal on %s.", s, len(normal), day)
+	case len(normal) > 1:
+		parts = append(parts, fmt.Sprintf("the other %d are normal.", len(normal)))
+	case len(normal) == 1:
+		parts = append(parts, theBasins(normal)+" is normal.")
 	}
-	if len(normal) > 1 {
-		normal = []string{fmt.Sprintf("the other %d normal", len(normal))}
+	for i := 1; i < len(parts); i++ {
+		parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
 	}
-	states = append(states, normal...)
-	return s + " Basins on " + day + ": " + strings.Join(states, ", ") + "."
+	return s + " On " + day + ": " + strings.Join(parts, " ")
+}
+
+// theBasins names basins in prose: "the Koshi, Gandaki and Karnali basins".
+func theBasins(names []string) string {
+	if len(names) == 1 {
+		return "the " + names[0] + " basin"
+	}
+	return "the " + list(names) + " basins"
+}
+
+// list joins names as prose: "A", "A and B", "A, B and C".
+func list(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
 // CompanyOpening heads the company page's Plants section:
@@ -77,11 +101,7 @@ func CompanyOpening(plants []*ntxv1.Plant) string {
 			names[i] += " (" + basinOf(plants, r) + ")"
 		}
 	}
-	where := strings.Join(names[:len(names)-1], ", ")
-	if where != "" {
-		where += " and "
-	}
-	where += names[len(names)-1]
+	where := list(names)
 	if len(basins) == 1 {
 		where += " (" + plants[0].Basin + ")"
 	}

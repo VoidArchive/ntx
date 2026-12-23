@@ -50,11 +50,20 @@ export function stateFromKey(key: string): PlantState | undefined {
 }
 
 export function num(value: number | undefined, digits = 1): string {
-	if (value === undefined) return '—';
+	if (value === undefined) return 'not recorded';
 	return value.toLocaleString('en-NP', {
 		minimumFractionDigits: digits,
 		maximumFractionDigits: digits
 	});
+}
+
+export const rain = (mm: number | undefined) =>
+	mm === undefined ? 'rain not recorded' : `${num(mm)} mm rain`;
+
+// A plant's PE, or why there is none; a period without one means the company made no profit.
+export function peText(p: { pe?: number; close?: number; period: string }): string {
+	if (p.pe !== undefined) return `${num(p.pe)}x`;
+	return p.period && p.close !== undefined ? 'none, no profit' : 'not recorded';
 }
 
 // Every discharge figure says it is modelled, and a plant the grid misses says why it has none.

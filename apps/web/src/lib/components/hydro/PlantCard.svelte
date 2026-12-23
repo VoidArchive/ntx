@@ -1,7 +1,8 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
+	import Figure from '#lib/components/Figure.svelte';
 	import type { Plant, PlantState } from '#lib/gen/ntx/v1/hydro_pb.js';
-	import { STATUS_LABEL, discharge, num } from '#lib/hydro.js';
+	import { STATUS_LABEL, discharge, num, peText, rain } from '#lib/hydro.js';
 	import StateMark from './StateMark.svelte';
 
 	// The readings route serves plain JSON, not proto messages.
@@ -52,7 +53,7 @@
 		<StateMark state={p.state} stale={p.stale} />
 		{#if p.latest}
 			<span class="text-muted-foreground tabular-nums">
-				· {p.latest.day}: {num(p.latest.rainMm)} mm rain, {discharge(p, p.latest.dischargeM3s)}
+				· {p.latest.day}: {rain(p.latest.rainMm)}, {discharge(p, p.latest.dischargeM3s)}
 			</span>
 		{:else}
 			<span class="text-muted-foreground">· no readings recorded</span>
@@ -84,8 +85,9 @@
 					{#each readings as r (r.day)}
 						<tr>
 							<td>{r.day.slice(5)}</td>
-							<td class="text-right">{num(r.rainMm)}</td>
-							{#if !p.dischargeNote}<td class="text-right">{num(r.dischargeM3s)}</td>{/if}
+							<td class="text-right"><Figure text={num(r.rainMm)} /></td>
+							{#if !p.dischargeNote}<td class="text-right"><Figure text={num(r.dischargeM3s)} /></td
+								>{/if}
 							<td><StateMark state={r.state} /></td>
 						</tr>
 					{/each}
@@ -95,8 +97,7 @@
 	</div>
 
 	<p class="mt-2 border-t border-border pt-2 text-muted-foreground tabular-nums">
-		Close {num(p.close, 2)} · PE {p.pe === undefined ? '—' : `${num(p.pe)}x`} · rating {p.rating ||
-			'—'}
+		Close {num(p.close, 2)} · PE {peText(p)} · {p.rating ? `rating ${p.rating}` : 'not rated'}
 		{#if p.period}· {p.period}{/if}
 	</p>
 	{#if onShowOnMap}

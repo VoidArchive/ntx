@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { tick } from 'svelte';
 	import { SvelteMap, SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
+	import Figure from '#lib/components/Figure.svelte';
 	import HydroMap from '#lib/components/hydro/HydroMap.svelte';
 	import PlantCard from '#lib/components/hydro/PlantCard.svelte';
 	import StateMark from '#lib/components/hydro/StateMark.svelte';
@@ -17,6 +18,8 @@
 		dayText,
 		discharge,
 		num,
+		peText,
+		rain,
 		stateFromKey
 	} from '#lib/hydro.js';
 
@@ -223,7 +226,7 @@
 				<select
 					value={statusFilter}
 					onchange={(e) => setParams({ status: e.currentTarget.value })}
-					class="h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm"
+					class="h-8 rounded-md border border-input bg-background px-2 text-sm"
 				>
 					<option value="">any</option>
 					<option value="operating">operating</option>
@@ -235,7 +238,7 @@
 				<select
 					value={stateFilter === undefined ? '' : STATE[stateFilter].key}
 					onchange={(e) => setParams({ state: e.currentTarget.value })}
-					class="h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm"
+					class="h-8 rounded-md border border-input bg-background px-2 text-sm"
 				>
 					<option value="">any</option>
 					{#each STATES as s (s)}
@@ -289,7 +292,7 @@
 						value={sortCol.key}
 						onchange={(e) =>
 							sortBy(columns.find((c) => c.key === e.currentTarget.value) ?? columns[0])}
-						class="h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm"
+						class="h-8 rounded-md border border-input bg-background px-2 text-sm"
 					>
 						{#each columns as col (col.key)}
 							<option value={col.key}>{col.label}</option>
@@ -316,7 +319,8 @@
 							{p.basin}
 							{#if b}
 								<span class="font-normal text-muted-foreground">
-									· {b.plantCount} plants
+									· {b.plantCount}
+									{b.plantCount === 1 ? 'plant' : 'plants'}
 									<span class="ml-3"><StateMark state={b.state} /></span>
 								</span>
 							{/if}
@@ -348,7 +352,7 @@
 									<StateMark state={p.state} stale={p.stale} />
 									{#if p.latest}
 										<span class="text-muted-foreground">
-											· {num(p.latest.rainMm)} mm · {discharge(p, p.latest.dischargeM3s)}</span
+											· {rain(p.latest.rainMm)} · {discharge(p, p.latest.dischargeM3s)}</span
 										>
 									{:else}
 										<span class="text-muted-foreground">· not recorded</span>
@@ -360,7 +364,7 @@
 							</span>
 							<span class="shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 								<span class="block text-sm text-foreground">{num(p.close, 2)}</span>
-								PE {p.pe === undefined ? '—' : `${num(p.pe)}x`} · {p.rating || '—'}
+								PE {peText(p)} · {p.rating || 'not rated'}
 							</span>
 						</button>
 						{#if inRow && selected?.id === p.id}
@@ -440,7 +444,8 @@
 											{p.basin}
 											{#if b}
 												<span class="font-normal text-muted-foreground">
-													· {b.plantCount} plants
+													· {b.plantCount}
+													{b.plantCount === 1 ? 'plant' : 'plants'}
 													<span class="ml-3"><StateMark state={b.state} /></span>
 												</span>
 											{/if}
@@ -500,7 +505,7 @@
 									<StateMark state={p.state} stale={p.stale} />
 									{#if p.latest}
 										<span class="text-xs text-muted-foreground">
-											· {num(p.latest.rainMm)} mm · {discharge(
+											· {rain(p.latest.rainMm)} · {discharge(
 												p,
 												p.latest.dischargeM3s
 											)}{#if p.latest.day !== readingDay}
@@ -510,9 +515,11 @@
 										<span class="text-xs text-muted-foreground">· not recorded</span>
 									{/if}
 								</td>
-								<td class="py-1.5 text-right">{num(p.close, 2)}</td>
-								<td class="py-1.5 text-right">{p.pe === undefined ? '—' : `${num(p.pe)}x`}</td>
-								<td class="py-1.5">{p.rating || '—'}</td>
+								<td class="py-1.5 text-right"><Figure text={num(p.close, 2)} /></td>
+								<td class="py-1.5 text-right"><Figure text={peText(p)} /></td>
+								<td class="py-1.5"
+									>{#if p.rating}{p.rating}{:else}<Figure text="not rated" />{/if}</td
+								>
 								{#if hasExceptions}
 									<td class="min-w-24 py-1.5 text-xs whitespace-normal text-muted-foreground"
 										>{exception(p)}</td
@@ -549,11 +556,13 @@
 													{#each days as r (r.day)}
 														<tr>
 															<td>{r.day}</td>
-															<td class="text-right">{num(r.rainMm)}</td>
+															<td class="text-right"><Figure text={num(r.rainMm)} /></td>
 															<td class="text-muted-foreground">{r.rainSource || 'not recorded'}</td
 															>
 															<td class="text-right"
-																>{p.dischargeNote ? 'not usable' : num(r.dischargeM3s)}</td
+																><Figure
+																	text={p.dischargeNote ? 'not usable' : num(r.dischargeM3s)}
+																/></td
 															>
 															<td class="text-muted-foreground"
 																>{r.dischargeSource ||

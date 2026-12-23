@@ -54,6 +54,18 @@ export function figure(v: number | undefined, unit: string) {
 	return unit === 'Rs' ? `Rs ${n}` : `${n}${unit}`;
 }
 
+// A lender's figures as table rows, one per quarter and source, so no figure sits beside a link
+// it did not come from.
+export function byFiling(figures: BankFigure[]) {
+	const rows = new Map<string, { key: string; from: BankFigure; values: Map<string, number> }>();
+	for (const f of figures) {
+		const key = `${f.period}, ${f.sourceName}`;
+		if (!rows.has(key)) rows.set(key, { key, from: f, values: new Map() });
+		rows.get(key)?.values.set(f.metric, f.value);
+	}
+	return [...rows.values()];
+}
+
 // A lender's figures in one line per quarter and source: "NPL 1.08% · CAR 12.37%" over
 // "Q1 2083/84, Nepal Rastra Bank".
 export function bySource(figures: BankFigure[]) {

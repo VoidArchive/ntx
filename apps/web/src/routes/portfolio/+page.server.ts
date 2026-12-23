@@ -4,7 +4,7 @@ import { apiBaseUrl, createApiClient } from '#lib/api/client.js';
 import navData from '#lib/data/nav.json';
 import { HoldingStatus } from '#lib/gen/ntx/v1/portfolio_pb.js';
 import { OWNER_COOKIE, forgetOwner, rememberOwner } from '#lib/owner.js';
-import { forward, holdingActions, num, str } from '#lib/owner-actions.js';
+import { blank, forward, holdingActions, num, str } from '#lib/owner-actions.js';
 import type { Fund } from '#lib/types/fund.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -62,7 +62,12 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const symbol = str(form, 'symbol').toUpperCase();
 		if (!symbol) return fail(400, { message: 'Enter a symbol.' });
-		return forward(cookies, async (api) => {
+		if (blank(form, 'target_shares', 'allocation_percent', 'carry_rs'))
+			return fail(400, {
+				message: 'Enter the shares, the allocation and the carry. Use 0 for none.'
+			});
+		const create = form.has('create');
+		const saved = await forward(cookies, async (api) => {
 			// A symbol the API has never heard of would otherwise be stored as a priceless fund.
 			if (!(await isListed(symbol)))
 				throw new ConnectError(`${symbol} is not a listed company or fund.`, Code.InvalidArgument);
@@ -78,9 +83,13 @@ export const actions: Actions = {
 					: undefined,
 				thesis: str(form, 'thesis'),
 				frozenReason: str(form, 'frozen_reason'),
-				reviewDate: str(form, 'review_date')
+				reviewDate: str(form, 'review_date'),
+				create
 			});
 		});
+		if ('status' in saved && saved.data.code === Code.AlreadyExists)
+			return fail(400, { message: saved.data.message, held: symbol });
+		return saved;
 	},
 	delete: async ({ request, cookies }) => {
 		const form = await request.formData();
@@ -106,6 +115,8 @@ export const actions: Actions = {
 	},
 	rules: async ({ request, cookies }) => {
 		const form = await request.formData();
+		if (blank(form, ...form.keys()))
+			return fail(400, { message: 'Every rule needs a number. Use 0 to switch one off.' });
 		return forward(cookies, (api) =>
 			api.updateRules({
 				rules: {

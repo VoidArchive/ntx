@@ -189,6 +189,15 @@
 	}
 }
 
+/* iOS zooms the page into a field under 16px. Unlayered, so it beats a field's own text-sm. */
+@media (width < 40rem) {
+	input,
+	select,
+	textarea {
+		font-size: 1rem;
+	}
+}
+
 /* The report card every page section sits in (DESIGN.md: Report card). */
 @utility card-report {
 	/* Anchors clear the phone's 3rem top bar */

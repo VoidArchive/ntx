@@ -10,44 +10,6 @@ import (
 	"database/sql"
 )
 
-const listBankMetricsByCompany = `-- name: ListBankMetricsByCompany :many
-SELECT id, company_id, fiscal_year, quarter, npl_percent, car_percent, loan_growth_percent, distributable_profit, published_date, source_url FROM bank_metrics WHERE company_id = ? ORDER BY fiscal_year, quarter
-`
-
-func (q *Queries) ListBankMetricsByCompany(ctx context.Context, companyID int64) ([]BankMetric, error) {
-	rows, err := q.db.QueryContext(ctx, listBankMetricsByCompany, companyID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []BankMetric
-	for rows.Next() {
-		var i BankMetric
-		if err := rows.Scan(
-			&i.ID,
-			&i.CompanyID,
-			&i.FiscalYear,
-			&i.Quarter,
-			&i.NplPercent,
-			&i.CarPercent,
-			&i.LoanGrowthPercent,
-			&i.DistributableProfit,
-			&i.PublishedDate,
-			&i.SourceUrl,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const upsertBankMetric = `-- name: UpsertBankMetric :one
 INSERT INTO bank_metrics (company_id, fiscal_year, quarter, npl_percent, car_percent, loan_growth_percent, distributable_profit, published_date, source_url)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)

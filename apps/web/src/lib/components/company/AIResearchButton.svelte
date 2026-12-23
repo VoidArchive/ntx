@@ -19,7 +19,7 @@
 	let copied = $state(false);
 
 	function fmt(value: number | undefined): string {
-		if (value === undefined) return '—';
+		if (value === undefined) return 'not recorded';
 		return value.toLocaleString('en-NP', { maximumFractionDigits: 2 });
 	}
 
@@ -94,7 +94,7 @@ Cite the filing or page for every figure you use, and say "not found" where you 
 			<Button variant="secondary" size="sm" class="self-end" onclick={copyPrompt}>
 				{#if copied}
 					<Check class="size-4" />
-					Copied!
+					Copied
 				{:else}
 					<Copy class="size-4" />
 					Copy

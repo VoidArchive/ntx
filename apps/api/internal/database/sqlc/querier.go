@@ -50,12 +50,13 @@ type Querier interface {
 	ImportNote(ctx context.Context, arg ImportNoteParams) error
 	ImportTransaction(ctx context.Context, arg ImportTransactionParams) error
 	InsertGate(ctx context.Context, arg InsertGateParams) (Gate, error)
+	// No row comes back when the symbol is already held, and that row is left as it was.
+	InsertHolding(ctx context.Context, arg InsertHoldingParams) (Holding, error)
 	InsertLenderMetric(ctx context.Context, arg InsertLenderMetricParams) error
 	InsertNote(ctx context.Context, arg InsertNoteParams) (HoldingNote, error)
 	InsertTransaction(ctx context.Context, arg InsertTransactionParams) (Transaction, error)
 	ListAllHydroPlants(ctx context.Context) ([]HydroPlant, error)
 	ListBankMetrics(ctx context.Context) ([]ListBankMetricsRow, error)
-	ListBankMetricsByCompany(ctx context.Context, companyID int64) ([]BankMetric, error)
 	ListCompanies(ctx context.Context, arg ListCompaniesParams) ([]ListCompaniesRow, error)
 	ListCompaniesBySector(ctx context.Context, arg ListCompaniesBySectorParams) ([]Company, error)
 	// Newest first: notice ids grow with time, and rows without one were stored in the feed's newest-first order.

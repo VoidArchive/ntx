@@ -395,7 +395,7 @@ func (s *Service) UpsertHolding(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	if _, err := s.queries.UpsertHolding(ctx, sqlc.UpsertHoldingParams{
+	row := sqlc.UpsertHoldingParams{
 		Symbol:            symbol,
 		Status:            statusOf(m.GetStatus()),
 		TargetShares:      m.GetTargetShares(),
@@ -405,7 +405,17 @@ func (s *Service) UpsertHolding(
 		Thesis:            m.GetThesis(),
 		FrozenReason:      m.GetFrozenReason(),
 		ReviewDate:        m.GetReviewDate(),
-	}); err != nil {
+	}
+	if m.GetCreate() {
+		_, err = s.queries.InsertHolding(ctx, sqlc.InsertHoldingParams(row))
+	} else {
+		_, err = s.queries.UpsertHolding(ctx, row)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		held := errors.New("You already have " + symbol + ". Open it to edit.")
+		return nil, connect.NewError(connect.CodeAlreadyExists, held)
+	}
+	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	p, err := s.portfolio(ctx, nil)

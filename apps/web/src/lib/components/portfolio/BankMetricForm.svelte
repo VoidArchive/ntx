@@ -24,10 +24,12 @@
 	let q = $state(untrack(() => quarter));
 	let have = $derived(known.filter((f) => f.period === `${q} ${year.trim()}`));
 	let typed = $derived(have.filter((f) => f.typed));
-	let published = $derived(have.filter((f) => !f.typed));
+	let published = $derived(
+		have.filter((f) => !f.typed && !typed.some((t) => t.metric === f.metric))
+	);
 	const typedValue = (metric: string) => typed.find((f) => f.metric === metric)?.value ?? '';
 
-	const field = 'h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm';
+	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
 	const bankColumns = [
 		['nplPercent', 'npl_percent', 'NPL %'],
 		['carPercent', 'car_percent', 'CAR %'],

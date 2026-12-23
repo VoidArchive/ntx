@@ -43,6 +43,58 @@ func (q *Queries) GetHolding(ctx context.Context, symbol string) (Holding, error
 	return i, err
 }
 
+const insertHolding = `-- name: InsertHolding :one
+INSERT INTO holdings (
+    symbol, status, target_shares, allocation_percent, carry_rs,
+    drawdown_gate, thesis, frozen_reason, review_date
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(symbol) DO NOTHING
+RETURNING id, symbol, status, target_shares, allocation_percent, carry_rs, drawdown_gate, thesis, frozen_reason, review_date, created_at
+`
+
+type InsertHoldingParams struct {
+	Symbol            string  `json:"symbol"`
+	Status            string  `json:"status"`
+	TargetShares      int64   `json:"target_shares"`
+	AllocationPercent float64 `json:"allocation_percent"`
+	CarryRs           float64 `json:"carry_rs"`
+	DrawdownGate      int64   `json:"drawdown_gate"`
+	Thesis            string  `json:"thesis"`
+	FrozenReason      string  `json:"frozen_reason"`
+	ReviewDate        string  `json:"review_date"`
+}
+
+// No row comes back when the symbol is already held, and that row is left as it was.
+func (q *Queries) InsertHolding(ctx context.Context, arg InsertHoldingParams) (Holding, error) {
+	row := q.db.QueryRowContext(ctx, insertHolding,
+		arg.Symbol,
+		arg.Status,
+		arg.TargetShares,
+		arg.AllocationPercent,
+		arg.CarryRs,
+		arg.DrawdownGate,
+		arg.Thesis,
+		arg.FrozenReason,
+		arg.ReviewDate,
+	)
+	var i Holding
+	err := row.Scan(
+		&i.ID,
+		&i.Symbol,
+		&i.Status,
+		&i.TargetShares,
+		&i.AllocationPercent,
+		&i.CarryRs,
+		&i.DrawdownGate,
+		&i.Thesis,
+		&i.FrozenReason,
+		&i.ReviewDate,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const insertNote = `-- name: InsertNote :one
 INSERT INTO holding_notes (holding_id, day, text)
 VALUES (?, ?, ?)

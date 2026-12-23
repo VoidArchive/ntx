@@ -1,6 +1,7 @@
 package portfolio
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -228,9 +229,9 @@ func bankToProto(symbol string, m sqlc.BankMetric) *ntxv1.BankMetric {
 	}
 }
 
-// bankRows is a holding's owner-entered bank figures for the story, oldest first
-// (the canonical "2082/83" and "Q1" strings sort in the query).
-func (s *Service) bankRows(ctx context.Context, h *ntxv1.Holding) ([]*ntxv1.BankMetric, error) {
+// storyFigures is every bank figure of one holding, oldest quarter first. A published figure
+// stays listed beside the one the owner typed for the same quarter.
+func (s *Service) storyFigures(ctx context.Context, h *ntxv1.Holding) ([]*ntxv1.BankFigure, error) {
 	if h.GetIsFund() {
 		return nil, nil
 	}
@@ -238,13 +239,28 @@ func (s *Service) bankRows(ctx context.Context, h *ntxv1.Holding) ([]*ntxv1.Bank
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.queries.ListBankMetricsByCompany(ctx, c.ID)
+	typed, err := s.queries.ListBankMetrics(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []*ntxv1.BankMetric
-	for _, r := range rows {
-		out = append(out, bankToProto(c.Symbol, r))
+	published, err := s.queries.ListLenderMetrics(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	quarters := slices.Concat(bankQuarters(typed, nil)[c.ID], bankQuarters(nil, published)[c.ID])
+	slices.SortStableFunc(quarters, func(a, b bankQuarter) int { return cmp.Compare(a.rank(), b.rank()) })
+	return figuresOf(quarters), nil
+}
+
+// figuresOf lists quarters figure by figure.
+func figuresOf(quarters []bankQuarter) []*ntxv1.BankFigure {
+	var out []*ntxv1.BankFigure
+	for _, q := range quarters {
+		for _, metric := range bankFigures {
+			if f, ok := q.figures[metric]; ok {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
 }

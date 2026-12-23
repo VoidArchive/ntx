@@ -104,6 +104,9 @@ message Candidate {
   // Every figure known, each with its own period and source; one from an older quarter is
   // shown but never judged.
   repeated BankFigure figures = 25;
+  // Every figure the owner typed, any quarter: saving a quarter replaces its row, so the form
+  // must show what is there.
+  repeated BankFigure typed_figures = 26;
 }
 
 // BankFigure is one figure of a lender for one quarter: typed by the owner, or published by
@@ -347,6 +350,9 @@ message UpsertHoldingRequest {
   string thesis = 7;
   string frozen_reason = 8;
   string review_date = 9;
+  // An add: refused with ALREADY_EXISTS when the symbol is held, its row left as it was.
+  // Unset, the call replaces the row.
+  bool create = 10;
 }
 
 message UpsertHoldingResponse { Holding holding = 1; }
@@ -405,8 +411,10 @@ message GetHoldingStoryResponse {
   Holding holding = 1;
   // A bonus the exchange has published that no bonus transaction credits yet; empty otherwise.
   string bonus_hint = 2;
-  // The owner's bank figures for this company, oldest first; empty for a non-bank.
-  repeated BankMetric bank_metrics = 3;
+  reserved 3;
+  // Every figure of a lender, oldest quarter first: the ones typed, then the ones Nepal Rastra
+  // Bank published for that quarter, whether or not one was typed. Empty for a non-lender.
+  repeated BankFigure bank_figures = 4;
 }
 
 // BankMetric is one quarter of owner-entered bank figures with its provenance. An
