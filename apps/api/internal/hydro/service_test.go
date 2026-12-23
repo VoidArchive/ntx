@@ -156,10 +156,10 @@ func TestListPlantsAppliesRulesAndBasins(t *testing.T) {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	if p := res.Msg.Plants[1]; *p.DischargeP95 != 20 ||
-		p.Threshold != "High discharge for this plant is above 20.0 m³/s, its ten-year 95th percentile." {
+		p.Threshold != "High discharge for this plant is above 20.0 m³/s modelled, its ten-year 95th percentile." {
 		t.Fatalf("SJCL p95 %v, threshold %q", *p.DischargeP95, p.Threshold)
 	}
-	if len(res.Msg.Rules) != 5 || res.Msg.LastRun == "" {
+	if len(res.Msg.Rules) != 6 || res.Msg.LastRun == "" {
 		t.Fatalf("rules %d, last run %q", len(res.Msg.Rules), res.Msg.LastRun)
 	}
 	wantOpening := "3 plants of 3 listed companies on 3 rivers. Basins on " + day(
@@ -167,6 +167,57 @@ func TestListPlantsAppliesRulesAndBasins(t *testing.T) {
 	) + ": Gandaki high discharge, Kankai normal."
 	if res.Msg.Opening != wantOpening {
 		t.Fatalf("opening %q", res.Msg.Opening)
+	}
+}
+
+// Twenty days of 1..20 m³/s cannot drive 200 MW, so a spike is not high discharge, for the
+// plant or its basin, while heavy rain still is heavy rain.
+func TestDischargeTheGridMissesCountsInNoState(t *testing.T) {
+	svc := fixture(t)
+	ctx := context.Background()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(svc.queries.UpsertHydroPlant(ctx, PlantRow{
+		Symbol: "SJCL", Plant: "Sanjen", River: "Sanjen", Basin: "Gandaki", District: "Rasuwa",
+		Mw: 200, Lat: 28.2, Lon: 85.29, Status: "under_construction", SourceUrl: "https://doed.gov.np",
+	}))
+	list := func() *ntxv1.ListPlantsResponse {
+		t.Helper()
+		res, err := svc.ListPlants(ctx, connect.NewRequest(&ntxv1.ListPlantsRequest{}))
+		must(err)
+		return res.Msg
+	}
+	msg := list()
+	p := msg.Plants[1]
+	if p.State != ntxv1.PlantState_PLANT_STATE_UNSPECIFIED || p.Latest.DischargeM3S != nil ||
+		p.Latest.DischargeSource != "" || p.Latest.RainMm == nil || p.DischargeP95 != nil {
+		t.Fatalf("the missed discharge still shows: %+v", p)
+	}
+	if p.DischargeNote != "not usable: the model grid misses this river" ||
+		p.Threshold != "Modelled discharge here is not usable: the model grid misses this river. "+
+			"Its ten-year 95th percentile, 20.0 m³/s, could not make 200 MW even with a 1,000 m drop." {
+		t.Fatalf("note %q, threshold %q", p.DischargeNote, p.Threshold)
+	}
+	// Chilime's heavy rain is all that is left in Gandaki.
+	if b := msg.Basins[1]; b.State != ntxv1.PlantState_PLANT_STATE_HEAVY_RAIN {
+		t.Fatalf("%s is %v", b.Name, b.State)
+	}
+	days, err := svc.GetPlantReadings(ctx, connect.NewRequest(&ntxv1.GetPlantReadingsRequest{PlantId: p.Id}))
+	must(err)
+	for _, r := range days.Msg.Readings {
+		if r.DischargeM3S != nil || r.State != ntxv1.PlantState_PLANT_STATE_UNSPECIFIED {
+			t.Fatalf("a past day still shows it: %+v", r)
+		}
+	}
+	must(svc.queries.UpsertRainReading(ctx, sqlc.UpsertRainReadingParams{
+		PlantID: p.Id, Day: day(0), RainMm: nullFloat(60), RainSource: nullString(RainSource),
+	}))
+	if got := list().Plants[1].State; got != ntxv1.PlantState_PLANT_STATE_HEAVY_RAIN {
+		t.Fatalf("rain no longer counts: %v", got)
 	}
 }
 
@@ -311,7 +362,7 @@ func TestPercentilesAreKeptUntilTheNextWeatherRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	again, err := svc.percentiles(ctx)
-	if err != nil || first[2] != 20 {
+	if err != nil || first[2].m3s != 20 {
 		t.Fatal(err)
 	}
 	if fmt.Sprintf("%p", again) != fmt.Sprintf("%p", first) {
@@ -328,7 +379,7 @@ func TestPercentilesAreKeptUntilTheNextWeatherRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fresh[2] != 55 {
-		t.Fatalf("p95 after a new reading %v, want 55 (rank 21 of 22)", fresh[2])
+	if fresh[2].m3s != 55 {
+		t.Fatalf("p95 after a new reading %v, want 55 (rank 21 of 22)", fresh[2].m3s)
 	}
 }

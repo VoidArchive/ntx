@@ -8,11 +8,16 @@ import { formatLarge } from '#lib/utils.js';
 // NEPSE open-end funds issue units at Rs 10
 const PAR = 10;
 
-// Sign and glyph carry the direction so colour is never the only signal
+// "+1.5%". NAV has two decimals, so one decimal of percent is exact.
+export function fromPar(fund: Fund): string {
+	const pct = ((fund.nav_per_unit - PAR) / PAR) * 100;
+	return `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+}
+
 function parStanding(navPerUnit: number): string {
 	const pct = ((navPerUnit - PAR) / PAR) * 100;
-	if (pct > 0) return `▲ +${pct.toFixed(2)}% above the Rs ${PAR} par`;
-	if (pct < 0) return `▼ ${pct.toFixed(2)}% below the Rs ${PAR} par`;
+	if (pct > 0) return `${pct.toFixed(1)}% above the Rs ${PAR} par`;
+	if (pct < 0) return `${(-pct).toFixed(1)}% below the Rs ${PAR} par`;
 	return `at the Rs ${PAR} par`;
 }
 

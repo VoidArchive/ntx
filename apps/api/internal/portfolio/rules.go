@@ -25,11 +25,11 @@ type rows struct {
 	fundamentals []sqlc.Fundamental
 	actions      []sqlc.CorporateAction // newest first
 	ownership    []sqlc.OwnershipHistory
-	bank         []sqlc.BankMetric // owner-entered; the exchange publishes none
+	bank         []bankQuarter // owner-typed over Nepal Rastra Bank's; the exchange publishes none
 }
 
 // judge evaluates every metric gate of every company holding against the latest rows.
-func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding) error {
+func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding, bank map[int64][]bankQuarter) error {
 	for _, h := range holdings {
 		if len(h.GetGates()) == 0 || h.GetIsFund() {
 			continue
@@ -38,7 +38,7 @@ func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding) error {
 		if err != nil {
 			return fmt.Errorf("company %s: %w", h.GetSymbol(), err)
 		}
-		var r rows
+		r := rows{bank: bank[c.ID]}
 		if r.fundamentals, err = s.queries.ListFundamentalsByCompany(ctx, c.ID); err != nil {
 			return err
 		}
@@ -46,9 +46,6 @@ func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding) error {
 			return err
 		}
 		if r.ownership, err = s.queries.ListOwnershipHistory(ctx, c.ID); err != nil {
-			return err
-		}
-		if r.bank, err = s.queries.ListBankMetricsByCompany(ctx, c.ID); err != nil {
 			return err
 		}
 		for _, g := range h.GetGates() {
@@ -66,6 +63,10 @@ func (s *Service) judge(ctx context.Context, holdings []*ntxv1.Holding) error {
 				series(g.GetMetric(), h, r),
 			)
 			g.Verdict, g.Value, g.Prior, g.Period, g.Source = v.Verdict, v.Value, v.Prior, v.Period, v.Source
+			g.SourceName = v.SourceName
+			if v.Value == nil {
+				g.LastKnown = lastKnown(r.bank, g.GetMetric())
+			}
 		}
 	}
 	return nil

@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,41 +18,126 @@ import (
 	"github.com/voidarchive/ntx/internal/fiscal"
 )
 
-// bankFigure is the column a bank metric gate reads from the owner's row.
-func bankFigure(m sqlc.BankMetric, metric string) sql.NullFloat64 {
-	switch metric {
-	case "npl_percent":
-		return m.NplPercent
-	case "car_percent":
-		return m.CarPercent
-	case "loan_growth_percent":
-		return m.LoanGrowthPercent
-	case "distributable_profit":
-		return m.DistributableProfit
+const (
+	fromNRB   = "Nepal Rastra Bank"
+	fromOwner = "you typed"
+)
+
+// bankFigures are a lender's figures in the order they are shown and ruled on.
+var bankFigures = []string{"npl_percent", "car_percent", "distributable_profit", "loan_growth_percent"}
+
+// bankQuarter is one quarter of a lender's figures, by metric. typedURL is the filing of
+// the owner's row for it, if there is one.
+type bankQuarter struct {
+	filing
+	figures  map[string]*ntxv1.BankFigure
+	typedURL string
+}
+
+func (b bankQuarter) value(metric string) *float64 {
+	f, ok := b.figures[metric]
+	if !ok {
+		return nil
 	}
-	return sql.NullFloat64{}
+	return &f.Value
+}
+
+// bankQuarters lays the owner's rows over what Nepal Rastra Bank published, figure by
+// figure: a typed figure wins for its quarter, and a blank one leaves the published one
+// standing. Nothing is written back, so the owner's rows and their export stay as typed.
+// By company, each oldest first.
+func bankQuarters(typed []sqlc.ListBankMetricsRow, published []sqlc.LenderMetric) map[int64][]bankQuarter {
+	byRank := map[int64]map[int]bankQuarter{}
+	at := func(company int64, year, quarter string) (bankQuarter, bool) {
+		y, err := fiscal.ParseYear(year)
+		if err != nil {
+			return bankQuarter{}, false
+		}
+		q, err := fiscal.ParseQuarter(quarter)
+		if err != nil || q == fiscal.Annual {
+			return bankQuarter{}, false
+		}
+		f := filing{year: y, quarter: q}
+		if byRank[company] == nil {
+			byRank[company] = map[int]bankQuarter{}
+		}
+		if b, ok := byRank[company][f.rank()]; ok {
+			return b, true
+		}
+		return bankQuarter{filing: f, figures: map[string]*ntxv1.BankFigure{}}, true
+	}
+	put := func(b bankQuarter, metric string, v sql.NullFloat64, from, day, url string) {
+		if !v.Valid {
+			return
+		}
+		b.figures[metric] = &ntxv1.BankFigure{
+			Metric: metric, Label: metrics[metric].label, Value: v.Float64, Unit: metrics[metric].unit,
+			Period: b.period(), PublishedDate: day, SourceName: from, SourceUrl: url, Typed: from == fromOwner,
+		}
+	}
+	for _, m := range published {
+		b, ok := at(m.CompanyID, m.FiscalYear, m.Quarter)
+		if !ok {
+			continue
+		}
+		put(b, "npl_percent", nullable(&m.NplPercent), fromNRB, m.PublishedDate, m.SourceUrl)
+		put(b, "car_percent", nullable(&m.CarPercent), fromNRB, m.PublishedDate, m.SourceUrl)
+		byRank[m.CompanyID][b.rank()] = b
+	}
+	for _, m := range typed {
+		b, ok := at(m.CompanyID, m.FiscalYear, m.Quarter)
+		if !ok {
+			continue
+		}
+		b.typedURL = m.SourceUrl
+		put(b, "npl_percent", m.NplPercent, fromOwner, m.PublishedDate, m.SourceUrl)
+		put(b, "car_percent", m.CarPercent, fromOwner, m.PublishedDate, m.SourceUrl)
+		put(b, "loan_growth_percent", m.LoanGrowthPercent, fromOwner, m.PublishedDate, m.SourceUrl)
+		put(b, "distributable_profit", m.DistributableProfit, fromOwner, m.PublishedDate, m.SourceUrl)
+		byRank[m.CompanyID][b.rank()] = b
+	}
+	out := map[int64][]bankQuarter{}
+	for company, quarters := range byRank {
+		for _, rank := range slices.Sorted(maps.Keys(quarters)) {
+			out[company] = append(out[company], quarters[rank])
+		}
+	}
+	return out
+}
+
+func (s *Service) bankQuarters(ctx context.Context) (map[int64][]bankQuarter, error) {
+	typed, err := s.queries.ListBankMetrics(ctx)
+	if err != nil {
+		return nil, err
+	}
+	published, err := s.queries.ListLenderMetrics(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return bankQuarters(typed, published), nil
+}
+
+// lastKnown is the newest quarter's figure for a metric, nil when there is none.
+func lastKnown(bank []bankQuarter, metric string) *ntxv1.BankFigure {
+	for _, b := range slices.Backward(bank) {
+		if f, ok := b.figures[metric]; ok {
+			return f
+		}
+	}
+	return nil
 }
 
 // bankSeries is a bank metric by quarter, oldest first. A quarter the exchange has a
-// filing for but the owner has no figure for is a missing point, so the gate reads
-// Needs data for that quarter rather than judging the last entered one.
-func bankSeries(fundamentals []sqlc.Fundamental, bank []sqlc.BankMetric, metric string) []point {
+// filing for but nobody gives the figure for is a missing point, so the gate reads
+// Needs data for that quarter rather than judging an older one.
+func bankSeries(fundamentals []sqlc.Fundamental, bank []bankQuarter, metric string) []point {
 	byRank := map[int]point{}
-	for _, m := range bank {
-		y, err := fiscal.ParseYear(m.FiscalYear)
-		if err != nil {
-			continue
+	for _, b := range bank {
+		p := point{Period: b.period(), Source: b.typedURL, Missing: true}
+		if f, ok := b.figures[metric]; ok {
+			p.Value, p.Missing, p.Source, p.SourceName = f.Value, false, f.SourceUrl, f.SourceName
 		}
-		q, err := fiscal.ParseQuarter(m.Quarter)
-		if err != nil || q == fiscal.Annual {
-			continue
-		}
-		f := filing{year: y, quarter: q}
-		p := point{Period: f.period(), Source: m.SourceUrl, Missing: true}
-		if v := bankFigure(m, metric); v.Valid {
-			p.Value, p.Missing = v.Float64, false
-		}
-		byRank[f.rank()] = p
+		byRank[b.rank()] = p
 	}
 	for _, f := range filings(fundamentals) {
 		if _, ok := byRank[f.rank()]; !ok && f.quarter != fiscal.Annual {

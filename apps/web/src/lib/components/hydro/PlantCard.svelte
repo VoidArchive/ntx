@@ -1,7 +1,7 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
 	import type { Plant, PlantState } from '#lib/gen/ntx/v1/hydro_pb.js';
-	import { STATUS_LABEL, num } from '#lib/hydro.js';
+	import { STATUS_LABEL, discharge, num } from '#lib/hydro.js';
 	import StateMark from './StateMark.svelte';
 
 	// The readings route serves plain JSON, not proto messages.
@@ -13,9 +13,11 @@
 		readings?: Reading[] | 'loading' | 'failed';
 		pinned?: boolean;
 		onClose?: () => void;
+		// Set where the card stands in the list, away from the map.
+		onShowOnMap?: () => void;
 	}
 
-	let { plant: p, readings, pinned = false, onClose }: Props = $props();
+	let { plant: p, readings, pinned = false, onClose, onShowOnMap }: Props = $props();
 </script>
 
 <!-- One plant and its weather. Hover shows it; a click on the dot or the row pins it. -->
@@ -36,7 +38,7 @@
 			<button
 				onclick={onClose}
 				aria-label="Close"
-				class="-m-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+				class="-m-2 shrink-0 rounded p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
 			>
 				<X class="size-3.5" />
 			</button>
@@ -50,7 +52,7 @@
 		<StateMark state={p.state} stale={p.stale} />
 		{#if p.latest}
 			<span class="text-muted-foreground tabular-nums">
-				· {p.latest.day}: {num(p.latest.rainMm)} mm rain, {num(p.latest.dischargeM3s)} m³/s
+				· {p.latest.day}: {num(p.latest.rainMm)} mm rain, {discharge(p, p.latest.dischargeM3s)}
 			</span>
 		{:else}
 			<span class="text-muted-foreground">· no readings recorded</span>
@@ -74,8 +76,8 @@
 					<tr>
 						<th class="text-left font-normal">Day</th>
 						<th class="text-right font-normal">Rain, mm</th>
-						<th class="text-right font-normal">m³/s</th>
-						<th class="text-left font-normal">State</th>
+						{#if !p.dischargeNote}<th class="text-right font-normal">m³/s modelled</th>{/if}
+						<th class="text-left font-normal">River</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -83,7 +85,7 @@
 						<tr>
 							<td>{r.day.slice(5)}</td>
 							<td class="text-right">{num(r.rainMm)}</td>
-							<td class="text-right">{num(r.dischargeM3s)}</td>
+							{#if !p.dischargeNote}<td class="text-right">{num(r.dischargeM3s)}</td>{/if}
 							<td><StateMark state={r.state} /></td>
 						</tr>
 					{/each}
@@ -97,6 +99,11 @@
 			'—'}
 		{#if p.period}· {p.period}{/if}
 	</p>
+	{#if onShowOnMap}
+		<button onclick={onShowOnMap} class="mt-1 py-1 text-sm underline underline-offset-2"
+			>Show on map</button
+		>
+	{/if}
 	{#if !pinned}
 		<p class="mt-1 text-muted-foreground">Click the dot to keep this open.</p>
 	{/if}

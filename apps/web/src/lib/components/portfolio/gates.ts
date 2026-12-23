@@ -1,4 +1,9 @@
-import { GateDirection, GateKind, type Gate } from '#lib/gen/ntx/v1/portfolio_pb.js';
+import {
+	GateDirection,
+	GateKind,
+	type BankFigure,
+	type Gate
+} from '#lib/gen/ntx/v1/portfolio_pb.js';
 
 // Display words for the API's verdicts (GLOSSARY: Triggered / Holds / Needs data).
 export const VERDICT: Record<string, string> = {
@@ -47,4 +52,20 @@ export function figure(v: number | undefined, unit: string) {
 	if (v === undefined) return 'not recorded';
 	const n = v.toLocaleString('en-NP', { maximumFractionDigits: 2 });
 	return unit === 'Rs' ? `Rs ${n}` : `${n}${unit}`;
+}
+
+// A lender's figures in one line per quarter and source: "NPL 1.08% · CAR 12.37%" over
+// "Q1 2083/84, Nepal Rastra Bank".
+export function bySource(figures: BankFigure[]) {
+	const lines = new Map<string, { source: string; period: string; url: string; text: string }>();
+	for (const f of figures) {
+		const source = `${f.period}, ${f.sourceName}`;
+		const value =
+			f.unit === 'Rs' ? `Rs ${(f.value / 1e7).toFixed(2)} crore` : figure(f.value, f.unit);
+		const text = `${f.label} ${value}`;
+		const line = lines.get(source);
+		if (line) line.text += ` · ${text}`;
+		else lines.set(source, { source, period: f.period, url: f.sourceUrl, text });
+	}
+	return [...lines.values()];
 }

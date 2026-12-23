@@ -7,12 +7,15 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import type { Candidate, Gate, Holding } from '#lib/gen/ntx/v1/portfolio_pb.js';
 	import { HoldingStatus, TransactionKind } from '#lib/gen/ntx/v1/portfolio_pb.js';
+	import ActionForm from '#lib/components/portfolio/ActionForm.svelte';
 	import GoalChart from '#lib/components/charts/GoalChart.svelte';
 	import BankMetricForm from '#lib/components/portfolio/BankMetricForm.svelte';
 	import CapBars from '#lib/components/portfolio/CapBars.svelte';
+	import GatePeriod from '#lib/components/portfolio/GatePeriod.svelte';
 	import Gates from '#lib/components/portfolio/Gates.svelte';
 	import {
 		VERDICT,
+		bySource,
 		byVerdict,
 		figure,
 		isEvent,
@@ -39,7 +42,7 @@
 	];
 	const kindLabel = new Map(kinds.map((k) => [k.value, k.label]));
 
-	const field = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
+	const field = 'h-8 rounded-md border border-input bg-background px-2 text-base sm:text-sm';
 	const button = 'h-8 rounded-md border border-input bg-background px-3 text-sm hover:bg-accent';
 	const table = 'w-full text-sm whitespace-nowrap tabular-nums sm:[&_td+td]:pl-3 [&_th+th]:pl-3';
 	const th = 'py-2 font-normal';
@@ -51,8 +54,14 @@
 		v.toLocaleString('en-NP', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 	const n = (v: bigint | number) => Number(v).toLocaleString('en-NP');
 	const lakh = (v: number) => (v >= 1e5 ? `${(v / 1e5).toFixed(2)} lakh` : rs(v, 0));
-	const crore = (v: number | undefined) =>
-		v === undefined ? 'not recorded' : `Rs ${(v / 1e7).toFixed(2)} crore`;
+	// "+Rs 5,300" or "-Rs 5,300": the sign as well as the colour says which way it went.
+	const signed = (v: number) => {
+		const whole = Math.round(v);
+		return `${whole > 0 ? '+' : whole < 0 ? '-' : ''}Rs ${rs(Math.abs(whole), 0)}`;
+	};
+	const percent = (v: number) => `${v >= 0.05 ? '+' : ''}${rs(v, 1)}%`;
+	const tone = (v: number) =>
+		Math.round(v) > 0 ? 'text-positive' : Math.round(v) < 0 ? 'text-negative' : '';
 
 	function href(h: Holding) {
 		return h.isFund ? `/mutual-funds/${h.symbol}` : `/company/${h.symbol}`;
@@ -64,10 +73,14 @@
 			return data.navDates?.[h.symbol] ? `NAV, ${data.navDates[h.symbol]}` : 'date not recorded';
 		return h.closeDay === closeDay ? '' : h.closeDay || 'date not recorded';
 	}
-	// The quarter a needs-data sentence names, to prefill the form: "needs Q1 2083/84 NPL …".
+	const frozenWhy = (h: Holding) =>
+		h.status === HoldingStatus.FROZEN && h.frozenReason
+			? `${h.frozenReason}${h.reviewDate ? `, review ${h.reviewDate}` : ''}`
+			: '';
+	// The quarter the lender rules speak of, to prefill the form.
 	function wanted(c: Candidate) {
-		const m = /needs (Q[1-4]) (\d{4}\/\d{2})/.exec(c.reason);
-		return m ? { quarter: m[1], fiscalYear: m[2] } : {};
+		const [quarter, fiscalYear] = c.metricsPeriod.split(' ');
+		return fiscalYear ? { quarter, fiscalYear } : {};
 	}
 
 	let editing = $state<string | undefined>();
@@ -75,8 +88,6 @@
 	let lookup = $state('');
 	let selected = $derived(data.portfolio?.holdings.find((h) => h.symbol === editing));
 	let detailHeading = $state<HTMLElement | undefined>();
-	// An error from before the card opened belongs to another form.
-	let formAtOpen = $state.raw<ActionData>();
 	function open(symbol: string) {
 		if (unsaved()) leaving = { to: symbol };
 		else show(symbol);
@@ -87,7 +98,6 @@
 	}
 	async function show(symbol: string) {
 		editing = symbol;
-		formAtOpen = form;
 		await tick();
 		detailHeading?.focus({ preventScroll: true });
 		detailHeading?.closest('section')?.scrollIntoView();
@@ -121,17 +131,15 @@
 	// A form that shows stored values keeps them after a save: a reset would empty it, and the next
 	// save would then write the blanks.
 	let saved = $state('');
-	const keep =
-		(name: string): SubmitFunction =>
-		({ formElement }) => {
-			saved = '';
-			return async ({ result, update }) => {
-				await update({ reset: false });
-				if (result.type !== 'success') return;
-				edited.delete(formElement);
-				saved = name;
-			};
-		};
+	const stored = (name: string) => (_: FormData, form: HTMLFormElement) => {
+		edited.delete(form);
+		saved = name;
+	};
+	let adding = $state(false);
+	function added(data: FormData) {
+		adding = false;
+		open(String(data.get('symbol')).trim().toUpperCase());
+	}
 
 	// Both steps below destroy rows, so each names them first.
 	let removing = $state(false);
@@ -140,8 +148,11 @@
 	const submitLoss: SubmitFunction = () => {
 		lossError = '';
 		return async ({ result, update }) => {
+			if (result.type === 'failure') {
+				lossError = String(result.data?.message ?? 'Not saved.');
+				return;
+			}
 			if (result.type === 'success') removing = importing = false;
-			if (result.type === 'failure') lossError = String(result.data?.message ?? 'Not saved.');
 			await update();
 		};
 	};
@@ -248,10 +259,10 @@
 {/snippet}
 
 {#snippet holdingForm(h: Holding | undefined)}
-	<form
-		method="POST"
+	<ActionForm
 		action="?/holding"
-		use:enhance={h ? keep('holding') : undefined}
+		reset={!h}
+		onSaved={h ? stored('holding') : added}
 		oninput={() => (saved = '')}
 		class="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4"
 	>
@@ -311,7 +322,7 @@
 			<textarea
 				name="thesis"
 				rows="2"
-				class="rounded-md border border-input bg-background px-2 py-1 text-sm"
+				class="rounded-md border border-input bg-background px-2 py-1 text-base sm:text-sm"
 				>{h?.thesis ?? ''}</textarea
 			>
 		</label>
@@ -330,22 +341,28 @@
 			<button type="submit" class={button}>{h ? 'Save' : 'Add'}</button>
 			{#if h}{@render savedNote('holding')}{/if}
 		</div>
-	</form>
+	</ActionForm>
 {/snippet}
 
 {#snippet lenderFigures(c: Candidate)}
-	{#if c.metricsPeriod}
-		<span class="text-foreground sm:text-sm"
-			>NPL {figure(c.nplPercent, '%')} · CAR {figure(c.carPercent, '%')} · {crore(
-				c.distributableProfit
-			)}</span
-		>
-		<a href={c.metricsSource} rel="noreferrer" class="block underline max-sm:py-1"
-			>{c.metricsPeriod}</a
-		>
+	{#if c.figures.length}
+		{#each bySource(c.figures) as f (f.source)}
+			<span class="block {f.period === c.metricsPeriod ? 'text-foreground' : ''}">{f.text}</span>
+			<a href={f.url} rel="noreferrer" class="block underline max-sm:py-1">{f.source}</a>
+		{/each}
 		{#if c.reason}<span class="block">{c.reason}</span>{/if}
 	{:else}
 		{#if !c.reason && c.basin}{@render phoneLabel('Basin')}{/if}{c.reason || c.basin || c.note}
+	{/if}
+{/snippet}
+
+<!-- The profit or loss of one holding, or why there is none. -->
+{#snippet profitOf(h: Holding)}
+	{#if h.profitRs !== undefined && h.profitPercent !== undefined}
+		<span class={tone(h.profitRs)}>{signed(h.profitRs)}</span>
+		<span class="text-xs sm:block {tone(h.profitRs)}">({percent(h.profitPercent)})</span>
+	{:else}
+		<span class="text-xs text-muted-foreground">{h.profitNote || '—'}</span>
 	{/if}
 {/snippet}
 
@@ -359,7 +376,7 @@
 			: `Enter ${wanted(c).quarter ?? ''} ${wanted(c).fiscalYear ?? ''} for ${c.symbol}`}</button
 	>
 	{#if entering === c.symbol}
-		<BankMetricForm symbol={c.symbol} {...wanted(c)} />
+		<BankMetricForm symbol={c.symbol} {...wanted(c)} known={c.figures} />
 	{/if}
 {/snippet}
 
@@ -373,11 +390,9 @@
 {#snippet gatePeriod(g: Gate)}
 	{#if isEvent(g)}
 		checked {g.checkedOn || 'never'}
-	{:else if g.source}<a
-			href={g.source}
-			class="underline max-sm:inline-block max-sm:py-1"
-			rel="noreferrer">{g.period}</a
-		>{:else}{g.period || 'no period'}{/if}
+	{:else}
+		<GatePeriod gate={g} />
+	{/if}
 {/snippet}
 
 <!-- A candidate on a phone: the entry first, then every other column with its label. -->
@@ -467,7 +482,7 @@
 				The owner's holdings. Enter the owner token once; this browser keeps it as a cookie and
 				sends it only to NTX.
 			</p>
-			<form method="POST" action="?/token" use:enhance class="mt-6 flex gap-2">
+			<ActionForm action="?/token" class="mt-6 flex gap-2">
 				<input
 					type="password"
 					name="token"
@@ -477,7 +492,7 @@
 					class="{field} flex-1"
 				/>
 				<button type="submit" class={button}>Open</button>
-			</form>
+			</ActionForm>
 			{#if form?.message}<p class="mt-2 text-sm text-destructive">{form.message}</p>{/if}
 		</header>
 	{:else if data.portfolio}
@@ -506,10 +521,10 @@
 					{#if sheet}
 						<p class="mt-3 max-w-3xl font-serif text-xl leading-snug">{sheet.opening}</p>
 						{@render closeLine()}
-						<form
-							method="POST"
+						<ActionForm
 							action="?/executed"
-							use:enhance={keep('executed')}
+							reset={false}
+							onSaved={stored('executed')}
 							oninput={() => (saved = '')}
 							class="mt-1"
 						>
@@ -602,7 +617,7 @@
 									{@render savedNote('executed')}
 								</div>
 							{/if}
-						</form>
+						</ActionForm>
 					{/if}
 				</div>
 				<dl class="grid gap-5 text-sm sm:grid-cols-3 xl:grid-cols-1">
@@ -679,9 +694,36 @@
 		{/if}
 
 		<section id="holdings" class="mt-6 card-report" aria-label="Holdings">
-			<h2 class="font-serif text-xl">Holdings</h2>
+			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<h2 class="font-serif text-xl">Holdings</h2>
+				<button
+					type="button"
+					class={button}
+					aria-expanded={adding}
+					aria-controls="add-holding"
+					onclick={() => (adding = !adding)}>{adding ? 'Cancel' : 'Add a holding'}</button
+				>
+			</div>
+			<div id="add-holding">
+				{#if adding}
+					<p class="mt-3 text-sm text-muted-foreground">
+						Without shares it is a company you watch. A fund takes its price from the NAV report.
+					</p>
+					{@render holdingForm(undefined)}
+				{/if}
+			</div>
 			{#if rules}
 				<div class="mt-4"><CapBars holdings={p.holdings} {rules} /></div>
+			{/if}
+			{#if p.profitOpening}
+				<p class="mt-4 max-w-3xl font-serif text-lg leading-snug">
+					{p.profitOpening}
+				</p>
+				<p class="mt-1 max-w-3xl text-xs text-muted-foreground">
+					This counts the shares you still hold. Past sales, cash dividends, and the broker fee and
+					tax on a future sale are left out. Record bonus shares when you get them, or the result
+					looks too low.
+				</p>
 			{/if}
 			{@render closeLine('; a fund is priced at its NAV')}
 			<ul class="mt-2 text-sm tabular-nums sm:hidden" aria-label="Holdings">
@@ -708,6 +750,12 @@
 										class="text-muted-foreground">, {ownDate(h).replace('NAV, ', '')}</span
 									>{/if}</span
 							>
+							{#if h.quantity}
+								<span
+									><span class="text-muted-foreground">Profit or loss</span>
+									{@render profitOf(h)}</span
+								>
+							{/if}
 							{#if h.targetShares > 0n}
 								<span><span class="text-muted-foreground">To build</span> {n(h.targetShares)}</span>
 							{/if}
@@ -715,15 +763,11 @@
 								<span><span class="text-muted-foreground">Cap</span> {VERDICT[h.capVerdict]}</span>
 							{/if}
 							<span class="text-muted-foreground">{h.sector}</span>
-							{#if h.status === HoldingStatus.FROZEN && h.frozenReason}
-								<span class="text-muted-foreground"
-									>{h.frozenReason}{h.reviewDate ? `, review ${h.reviewDate}` : ''}</span
-								>
-							{/if}
+							{#if frozenWhy(h)}<span class="text-muted-foreground">{frozenWhy(h)}</span>{/if}
 						</p>
 					</li>
 				{:else}
-					<li class="py-12 text-center text-muted-foreground">No holdings yet. Add one below.</li>
+					<li class="py-12 text-center text-muted-foreground">No holdings yet.</li>
 				{/each}
 			</ul>
 			<div class="table-scroll mt-1 max-sm:hidden">
@@ -731,42 +775,41 @@
 					<thead class="text-xs text-muted-foreground">
 						<tr class="border-b border-border">
 							<th class="{th} text-left">Symbol</th>
-							<th class="{th} text-left">Sector</th>
 							<th class="{th} text-left">Status</th>
 							<th class="{th} text-right">Shares</th>
 							<th class="{th} text-right">WAC</th>
 							<th class="{th} text-right">Close</th>
 							<th class="{th} text-right">Value</th>
+							<th class="{th} text-right">Profit or loss</th>
 							<th class="{th} text-right">Weight</th>
-							<th class="{th} text-left">Cap</th>
-							<th class="{th} text-right">To build</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each p.holdings as h (h.symbol)}
-							<tr class="border-b border-border/50 hover:bg-accent/40">
+							<!-- Two lines a row, so every figure fits beside the sidebar at 1024px. -->
+							<tr
+								class="align-baseline hover:bg-accent/40 {frozenWhy(h)
+									? ''
+									: 'border-b border-border/50'}"
+							>
 								<td class="py-1.5">
 									<a href={href(h)} class="font-medium hover:underline">{h.symbol}</a>
 									<span class="ml-1">{@render openButton(h.symbol)}</span>
 									<span
-										class="ml-2 inline-block max-w-40 truncate align-bottom text-muted-foreground"
-										title={h.name}>{h.name}</span
+										class="block max-w-36 truncate text-xs text-muted-foreground xl:max-w-72"
+										title="{h.name}, {h.sector}"
+										>{h.isFund ? h.sector : `${h.sector} · ${h.name}`}</span
 									>
 								</td>
-								<td class="py-1.5 text-muted-foreground">{h.sector}</td>
-								<td
-									class="py-1.5 {h.status === HoldingStatus.FROZEN && h.frozenReason
-										? 'max-w-xs min-w-44 whitespace-normal'
-										: ''}"
-								>
-									{statusLabel.get(h.status)}
-									{#if h.status === HoldingStatus.FROZEN && h.frozenReason}
-										<span class="text-xs text-muted-foreground"
-											>· {h.frozenReason}{h.reviewDate ? `, review ${h.reviewDate}` : ''}</span
+								<td class="py-1.5">{statusLabel.get(h.status)}</td>
+								<td class="py-1.5 text-right">
+									{h.quantity ? n(h.quantity) : 'watched'}
+									{#if h.targetShares > 0n}
+										<span class="block text-xs text-muted-foreground"
+											>to build {n(h.targetShares)}</span
 										>
 									{/if}
 								</td>
-								<td class="py-1.5 text-right">{h.quantity ? n(h.quantity) : 'watched'}</td>
 								<td class="py-1.5 text-right">{h.quantity ? rs(h.wac) : '—'}</td>
 								<td class="py-1.5 text-right">
 									{h.close === undefined ? 'not recorded' : rs(h.close)}
@@ -775,18 +818,27 @@
 									{/if}
 								</td>
 								<td class="py-1.5 text-right">{h.close === undefined ? '—' : rs(h.value, 0)}</td>
-								<td class="py-1.5 text-right"
-									>{h.close === undefined ? '—' : `${rs(h.weightPercent, 1)}%`}</td
-								>
-								<td class="py-1.5 text-xs">{VERDICT[h.capVerdict] ?? '—'}</td>
-								<td class="py-1.5 text-right text-muted-foreground">
-									{h.targetShares > 0n ? n(h.targetShares) : '—'}
+								<td class="py-1.5 text-right">{@render profitOf(h)}</td>
+								<td class="py-1.5 text-right">
+									{h.close === undefined ? '—' : `${rs(h.weightPercent, 1)}%`}
+									{#if VERDICT[h.capVerdict]}
+										<span class="block text-xs text-muted-foreground"
+											>cap: {VERDICT[h.capVerdict].toLowerCase()}</span
+										>
+									{/if}
 								</td>
 							</tr>
+							{#if frozenWhy(h)}
+								<tr class="border-b border-border/50">
+									<td colspan="8" class="pb-1.5 text-xs whitespace-normal text-muted-foreground"
+										>Frozen: {frozenWhy(h)}</td
+									>
+								</tr>
+							{/if}
 						{:else}
 							<tr
-								><td colspan="10" class="py-12 text-center text-muted-foreground"
-									>No holdings yet. Add one below.</td
+								><td colspan="8" class="py-12 text-center text-muted-foreground"
+									>No holdings yet.</td
 								></tr
 							>
 						{/each}
@@ -818,9 +870,6 @@
 						</h2>
 						<button type="button" class={button} onclick={close}>Close</button>
 					</div>
-					{#if form?.message && form !== formAtOpen}
-						<p class="mt-2 text-sm text-destructive" role="alert">{form.message}</p>
-					{/if}
 					{#if selected.thesis}<p class="mt-2 max-w-3xl font-serif leading-snug">
 							{selected.thesis}
 						</p>{/if}
@@ -846,10 +895,8 @@
 									{/each}
 								</tbody>
 							</table>
-							<form
-								method="POST"
+							<ActionForm
 								action="?/transaction"
-								use:enhance
 								class="mt-3 flex flex-wrap items-center gap-2 text-sm"
 							>
 								<input type="hidden" name="symbol" value={selected.symbol} />
@@ -878,7 +925,7 @@
 									class="{field} w-28"
 								/>
 								<button type="submit" class={button}>Record</button>
-							</form>
+							</ActionForm>
 						</div>
 
 						<div>
@@ -893,12 +940,7 @@
 									<li class="text-muted-foreground">No notes yet.</li>
 								{/each}
 							</ul>
-							<form
-								method="POST"
-								action="?/note"
-								use:enhance
-								class="mt-3 flex flex-wrap gap-2 text-sm"
-							>
+							<ActionForm action="?/note" class="mt-3 flex flex-wrap gap-2 text-sm">
 								<input type="hidden" name="symbol" value={selected.symbol} />
 								<input type="date" name="day" defaultValue={today} required class={field} />
 								<input
@@ -910,7 +952,7 @@
 									class="{field} min-w-64 flex-1"
 								/>
 								<button type="submit" class={button}>Add</button>
-							</form>
+							</ActionForm>
 						</div>
 					</div>
 
@@ -1002,8 +1044,8 @@
 				What your rules admit from the screener, not a ranking: not held, rated at least the
 				minimum, the dividend record holding, sector headroom after a minimum entry, PE within the
 				sector rule, no second hydro in a basin you hold, and for a lender your NPL, CAR and
-				distributable-profit rules read from the figures you typed. Entry is the smallest whole lot
-				that reaches the minimum.
+				distributable-profit rules. Those read the figures you typed, and Nepal Rastra Bank's NPL
+				and CAR where you typed none. Entry is the smallest whole lot that reaches the minimum.
 			</p>
 			{@render closeLine()}
 			<ul class="mt-1 text-sm tabular-nums sm:hidden" aria-label="Candidates">
@@ -1047,8 +1089,9 @@
 			{#if needing.length}
 				<h3 class="mt-6 font-serif text-lg">Needs data</h3>
 				<p class="mt-1 text-sm text-muted-foreground">
-					Lenders every other rule admits, waiting on the figures from their latest filing. None
-					passes until its quarter is typed with the filing's date and URL.
+					Lenders every other rule admits, waiting on a figure for their latest quarter. Each row
+					names what is missing. NPL and CAR come from Nepal Rastra Bank once it publishes that
+					quarter; type the rest from the filing, with its date and link.
 				</p>
 				{@render closeLine()}
 				<ul class="mt-1 text-sm tabular-nums sm:hidden" aria-label="Candidates that need data">
@@ -1137,14 +1180,6 @@
 		</section>
 
 		<!-- The forms sit below the monthly read, closed until needed. -->
-		<details class="mt-6 card-report">
-			<summary class={summary}>Add a holding</summary>
-			<p class="mt-1 text-sm text-muted-foreground">
-				A symbol with no shares is watched. A fund symbol is priced from the NAV snapshot.
-			</p>
-			{@render holdingForm(undefined)}
-		</details>
-
 		{#if rules}
 			<details class="mt-6 card-report">
 				<summary class={summary}>Rules</summary>
@@ -1153,10 +1188,10 @@
 					above read. One row, yours to edit. A ceiling, floor or multiple of zero switches that
 					rule off.
 				</p>
-				<form
-					method="POST"
+				<ActionForm
 					action="?/rules"
-					use:enhance={keep('rules')}
+					reset={false}
+					onSaved={stored('rules')}
 					oninput={() => (saved = '')}
 					class="mt-3 grid gap-6 text-sm sm:grid-cols-2 lg:grid-cols-4"
 				>
@@ -1216,7 +1251,7 @@
 						<button type="submit" class={button}>Save rules</button>
 						{@render savedNote('rules')}
 					</div>
-				</form>
+				</ActionForm>
 			</details>
 		{/if}
 
@@ -1259,7 +1294,6 @@
 					>
 				</form>
 			</div>
-			{#if form?.message}<p class="mt-2 text-sm text-destructive">{form.message}</p>{/if}
 		</details>
 
 		<Dialog.Root bind:open={() => !!leaving, (o) => !o && (leaving = undefined)}>

@@ -2,6 +2,7 @@ package hydro
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -27,9 +28,16 @@ type Service struct {
 
 	// The percentile pass sorts every plant's ten years of rows, seconds of work
 	// that only changes when the weather job writes; it is kept until it does.
-	mu      sync.Mutex
-	p95     map[int64]float64
-	p95AsOf string
+	mu        sync.Mutex
+	lines     map[int64]highLine
+	linesAsOf string
+}
+
+// highLine is a plant's ten-year 95th percentile of modelled discharge; missed when
+// the model's figures there are not usable (GridMisses).
+type highLine struct {
+	m3s    float64
+	missed bool
 }
 
 func NewService(queries *sqlc.Queries) *Service {
@@ -95,14 +103,14 @@ func (s *Service) GetPlantReadings(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	p95, err := s.percentiles(ctx)
+	lines, err := s.percentiles(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	res := &ntxv1.GetPlantReadingsResponse{}
 	for _, r := range rows {
-		v, ok := p95[req.Msg.PlantId]
-		res.Readings = append(res.Readings, toReading(r, v, ok))
+		line, ok := lines[req.Msg.PlantId]
+		res.Readings = append(res.Readings, toReading(r, line, ok))
 	}
 	return connect.NewResponse(res), nil
 }
@@ -129,7 +137,7 @@ func (s *Service) plants(ctx context.Context) ([]*ntxv1.Plant, error) {
 	for _, r := range latestRows {
 		latest[r.PlantID] = r
 	}
-	p95, err := s.percentiles(ctx)
+	lines, err := s.percentiles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -137,12 +145,15 @@ func (s *Service) plants(ctx context.Context) ([]*ntxv1.Plant, error) {
 	out := make([]*ntxv1.Plant, 0, len(rows))
 	for _, r := range rows {
 		p := toPlant(r, quarterly[r.CompanyID.Int64])
-		if v, ok := p95[r.ID]; ok {
-			p.DischargeP95 = &v
-			p.Threshold = Threshold(v)
+		line, hasLine := lines[r.ID]
+		switch {
+		case line.missed:
+			p.DischargeNote, p.Threshold = GridMissNote, GridMissReason(line.m3s, r.Mw)
+		case hasLine:
+			p.DischargeP95, p.Threshold = &line.m3s, Threshold(line.m3s)
 		}
 		if l, ok := latest[r.ID]; ok {
-			p.Latest = toReading(l, p95[r.ID], p.DischargeP95 != nil)
+			p.Latest = toReading(l, line, hasLine)
 			p.State = p.Latest.State
 			p.Stale = Stale(l.Day, today)
 		}
@@ -151,30 +162,38 @@ func (s *Service) plants(ctx context.Context) ([]*ntxv1.Plant, error) {
 	return out, nil
 }
 
-// percentiles is each plant's ten-year 95th percentile of discharge, absent until
-// it has rows. Recomputed only after a weather run; the day the window's floor
+// percentiles is each plant's high-discharge line, absent until it has rows. Recomputed only after a weather run; the day the window's floor
 // moves without one, the map is a day old, which no rule can notice.
-func (s *Service) percentiles(ctx context.Context) (map[int64]float64, error) {
+func (s *Service) percentiles(ctx context.Context) (map[int64]highLine, error) {
 	lastRun, err := s.queries.GetLastWeatherRun(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("last weather run: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.p95 != nil && s.p95AsOf == lastRun {
-		return s.p95, nil
+	if s.lines != nil && s.linesAsOf == lastRun {
+		return s.lines, nil
+	}
+	plants, err := s.queries.ListAllHydroPlants(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list plants: %w", err)
+	}
+	mw := make(map[int64]float64, len(plants))
+	for _, p := range plants {
+		mw[p.ID] = p.Mw
 	}
 	floor := s.now().In(nepalTime).AddDate(-dischargeYears, 0, 0).Format(time.DateOnly)
 	rows, err := s.queries.ListDischargeP95(ctx, floor)
 	if err != nil {
 		return nil, fmt.Errorf("discharge percentile: %w", err)
 	}
-	p95 := make(map[int64]float64, len(rows))
+	lines := make(map[int64]highLine, len(rows))
 	for _, r := range rows {
-		p95[r.PlantID] = r.DischargeM3s.Float64
+		v := r.DischargeM3s.Float64
+		lines[r.PlantID] = highLine{m3s: v, missed: GridMisses(v, mw[r.PlantID])}
 	}
-	s.p95, s.p95AsOf = p95, lastRun
-	return p95, nil
+	s.lines, s.linesAsOf = lines, lastRun
+	return lines, nil
 }
 
 func toPlant(r sqlc.ListHydroPlantsRow, quarterly []sqlc.Fundamental) *ntxv1.Plant {
@@ -198,10 +217,13 @@ func toPlant(r sqlc.ListHydroPlantsRow, quarterly []sqlc.Fundamental) *ntxv1.Pla
 	return p
 }
 
-func toReading(r sqlc.HydroReading, p95 float64, hasP95 bool) *ntxv1.Reading {
+func toReading(r sqlc.HydroReading, line highLine, hasLine bool) *ntxv1.Reading {
+	if line.missed {
+		r.DischargeM3s, r.DischargeSource = sql.NullFloat64{}, sql.NullString{}
+	}
 	out := &ntxv1.Reading{
 		Day: r.Day, RainSource: r.RainSource.String, DischargeSource: r.DischargeSource.String,
-		State: PlantState(r, p95, hasP95),
+		State: PlantState(r, line.m3s, hasLine),
 	}
 	if r.RainMm.Valid {
 		out.RainMm = &r.RainMm.Float64
