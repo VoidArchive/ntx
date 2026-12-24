@@ -36,6 +36,11 @@ func TestPriceView(t *testing.T) {
 	thin := priced(1, 1, 1, 1)
 	thin.Strips[0].Sector.Count, thin.Strips[0].Own.Count = 4, 7
 	thin.Strips[1].Own.Count = 7
+	closed := func(date string) Story {
+		s := priced(0.8, 0.8, 0.8, 0.8)
+		s.Quote.Date = date
+		return s
+	}
 	for _, tc := range []struct {
 		name string
 		s    Story
@@ -68,10 +73,16 @@ func TestPriceView(t *testing.T) {
 		{"another face value", priced(1, 1, 1, 1), shl, PriceView{
 			Text: "No price label: the face value of its share is not Rs 100, so PE and PB cannot be compared.",
 		}},
+		{"a close 31 days old", closed("2026-11-23"), bank, PriceView{
+			Text: "No price label: the last close on record is from 2026-11-23, more than 30 days ago.",
+		}},
 	} {
 		if got := priceView(tc.s, tc.in); got != tc.want {
 			t.Errorf("%s:\n got %+v\nwant %+v", tc.name, got, tc.want)
 		}
+	}
+	if got := priceView(closed("2026-11-24"), bank).Label; got != "low" {
+		t.Errorf("a close 30 days old = %q", got)
 	}
 	if got := priceView(loss, bank).Label; got != "low" {
 		t.Errorf("a loss-maker's two PB comparisons at half = %q", got)

@@ -30,6 +30,9 @@ const (
 	minOwnQuarters = 8
 )
 
+// A close older than this many days says nothing about what the shares cost now.
+const maxPriceAge = 30
+
 // otherFaceValue are the companies whose shares are not Rs 100, which every PE here assumes.
 var otherFaceValue = []string{"SHL", "HATHY"}
 
@@ -61,6 +64,11 @@ func priceView(s Story, in Input) PriceView {
 		return PriceView{
 			Text: "No price label: fewer than two comparisons of PE and PB with the sector or its own past can be made.",
 		}
+	}
+	if s.Quote.Date < day(in.today().AddDate(0, 0, -maxPriceAge)) {
+		return PriceView{Text: fmt.Sprintf(
+			"No price label: the last close on record is from %s, more than %d days ago.", s.Quote.Date, maxPriceAge,
+		)}
 	}
 	factor, bonuses := uncountedBonuses(in, quarters)
 	m := Median(multiples).Median * factor

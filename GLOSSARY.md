@@ -31,7 +31,7 @@ What stands in place of a Quality letter when three or more of its Checks cannot
 _Avoid_: unrated, not rated, D
 
 **Price label**:
-Low, fair or high: the median of the company's PE and PB, each against the sector's median and its own three-year median, at 0.80 or less, between, or at 1.25 or more. Allows for a bonus that is not yet in the filed share count. Says nothing about Quality, and is not a recommendation.
+Low, fair or high: the median of the company's PE and PB, each against the sector's median and its own three-year median, at 0.80 or less, between, or at 1.25 or more. Allows for a bonus that is not yet in the filed share count. None when the last close is more than 30 days old. Says nothing about Quality, and is not a recommendation.
 _Avoid_: cheap, expensive, undervalued, overvalued
 
 **Checked**:
