@@ -113,22 +113,39 @@ func TestSyncReadingsStoresOnlyPastDaysInsideTheWindow(t *testing.T) {
 	}
 }
 
-func TestSyncReadingsSkipsAFailedPlant(t *testing.T) {
+func TestSyncReadingsFailsAboveOnePlantInTen(t *testing.T) {
 	ctx := context.Background()
 	q := database.OpenTestDB(t)
-	seedPlant(t, q)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusTooManyRequests)
-		_, _ = w.Write([]byte(`{"error":true,"reason":"limit"}`))
-	}))
-	defer srv.Close()
-	w := &Weather{HTTP: srv.Client(), ForecastURL: srv.URL + "/forecast", FloodURL: srv.URL + "/flood"}
-	if err := SyncReadings(ctx, q, w, today); err != nil {
-		t.Fatalf("one failed plant must not fail the run: %v", err)
+	for i := range 10 {
+		if err := q.UpsertHydroPlant(ctx, PlantRow{
+			Symbol: "CHCL", Plant: fmt.Sprint(i), River: "Chilime", Basin: "Gandaki", District: "Rasuwa",
+			Mw: 22, Lat: float64(i), Lon: 85, Status: "operating", SourceUrl: "https://doed.gov.np",
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	span, err := q.GetDischargeSpan(ctx, 1)
-	if err != nil || span.Days != 0 {
-		t.Fatalf("stored %d rows (err %v)", span.Days, err)
+	for limited, want := range map[string]string{
+		"0.0000":        "",
+		"0.0000 1.0000": "weather: 2 of 10 plants failed",
+	} {
+		tried := map[string]bool{}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			lat := r.URL.Query().Get("latitude")
+			tried[lat] = true
+			if strings.Contains(limited, lat) {
+				w.WriteHeader(http.StatusTooManyRequests)
+			}
+			_, _ = w.Write([]byte(`{}`))
+		}))
+		w := &Weather{HTTP: srv.Client(), ForecastURL: srv.URL + "/forecast", FloodURL: srv.URL + "/flood"}
+		got := ""
+		if err := SyncReadings(ctx, q, w, today); err != nil {
+			got = err.Error()
+		}
+		srv.Close()
+		if got != want || len(tried) != 10 {
+			t.Errorf("plants at %s failing: %d tried, error %q, want %q", limited, len(tried), got, want)
+		}
 	}
 }
 
