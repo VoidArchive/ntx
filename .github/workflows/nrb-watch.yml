@@ -1,0 +1,21 @@
+name: NRB new tables
+
+# A failed scheduled run makes GitHub email the owner.
+on:
+  schedule:
+    - cron: '30 3 * * *' # 09:15 NPT
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/check_nrb.py --open-issues
+        env:
+          GH_TOKEN: ${{ github.token }}
