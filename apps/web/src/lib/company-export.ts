@@ -10,8 +10,8 @@ import { qualityText } from '#lib/rating.js';
 import { SITE_URL, isLender, sectorNames } from '#lib/utils.js';
 
 // ADR 0002: a period or source the API does not have is named as missing, never left out.
-const MISSING = 'not recorded';
-const recorded = (text: string | undefined) => text || MISSING;
+export const MISSING = 'not recorded';
+export const recorded = (text: string | undefined) => text || MISSING;
 
 export const NOTICE =
 	'Data compiled from NEPSE closing prices and company filings. It is data, not investment advice.';
@@ -19,7 +19,7 @@ export const NOTICE =
 const RECENT_QUARTERS = 8;
 const PEERS_EACH_SIDE = 5;
 
-const RATIOS: Record<string, { name: string; unit: string; basis: string }> = {
+export const RATIOS: Record<string, { name: string; unit: string; basis: string }> = {
 	pe: {
 		name: 'PE',
 		unit: 'x',
@@ -233,7 +233,7 @@ export const toJson = (data: unknown) =>
 
 const num = (v: number | null) =>
 	v === null ? MISSING : v.toLocaleString('en-US', { maximumFractionDigits: 2 });
-const withUnit = (v: number | null, unit: string | null) => {
+export const withUnit = (v: number | null, unit: string | null) => {
 	if (v === null) return MISSING;
 	return unit === 'Rs' ? `Rs ${num(v)}` : `${num(v)}${unit ?? ''}`;
 };
