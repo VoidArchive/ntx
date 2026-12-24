@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/voidarchive/ntx/internal/database/sqlc"
@@ -50,7 +51,8 @@ type Company = sqlc.ListCompaniesRow
 
 // EachCompany runs step for every listed company, at most concurrency at a time.
 // A company whose step fails is logged and skipped: one bad feed answer must not
-// stop the run for the other ~280 companies.
+// stop the run for the other ~280 companies. More than one failure in ten is the
+// feed, not a company, and is returned once every company has been tried.
 func (w *Worker) EachCompany(
 	ctx context.Context,
 	concurrency int,
@@ -66,6 +68,7 @@ func (w *Worker) EachCompany(
 	slog.Info(name+" sync started", "companies", len(companies), "concurrency", concurrency)
 
 	var wg sync.WaitGroup
+	var failed atomic.Int64
 	sem := make(chan struct{}, concurrency)
 	for _, c := range companies {
 		wg.Add(1)
@@ -76,14 +79,21 @@ func (w *Worker) EachCompany(
 
 			if err := step(ctx, c); err != nil {
 				slog.Warn("skip "+name, "symbol", c.Symbol, "err", err)
+				failed.Add(1)
 			}
 		}()
 	}
 	wg.Wait()
 
-	slog.Info(name+" sync finished", "took", time.Since(start))
+	slog.Info(name+" sync finished", "failed", failed.Load(), "took", time.Since(start))
 	// A deadline hit mid-run left companies unsynced; report it so the step is logged as failed.
-	return ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if n := int(failed.Load()); n*10 > len(companies) {
+		return fmt.Errorf("%s: %d of %d companies failed", name, n, len(companies))
+	}
+	return nil
 }
 
 func (w *Worker) SyncCompanies(ctx context.Context) error {
@@ -105,7 +115,8 @@ func (w *Worker) storeCompanies(ctx context.Context, companies []nepse.Company) 
 	for _, c := range companies {
 		ids = append(ids, c.ID)
 	}
-	return w.inTx(ctx, func(q *sqlc.Queries) error {
+	failed := 0
+	err := w.inTx(ctx, func(q *sqlc.Queries) error {
 		if err := q.MarkCompaniesDelistedExcept(ctx, ids); err != nil {
 			return fmt.Errorf("delist missing companies: %w", err)
 		}
@@ -118,11 +129,16 @@ func (w *Worker) storeCompanies(ctx context.Context, companies []nepse.Company) 
 			}
 			claimed[symbol] = true
 			if err := storeCompany(ctx, q, c); err != nil {
+				failed++
 				slog.Warn("skip company", "id", c.ID, "symbol", c.Symbol, "err", err)
 			}
 		}
 		return nil
 	})
+	if err == nil && failed*10 > len(companies) {
+		return fmt.Errorf("companies: %d of %d could not be stored", failed, len(companies))
+	}
+	return err
 }
 
 func storeCompany(ctx context.Context, q *sqlc.Queries, c nepse.Company) error {
@@ -308,6 +324,9 @@ func (w *Worker) SyncPrices(ctx context.Context, businessDate string) error {
 	prices, err := w.nepse.LiveMarket(ctx)
 	if err != nil {
 		return fmt.Errorf("fetch prices: %w", err)
+	}
+	if len(prices) == 0 {
+		return errors.New("the market traded but the live feed has no prices")
 	}
 
 	var failed error

@@ -22,9 +22,21 @@ _Avoid_: pass, fail, buy, sell, bullish, bearish
 The one sentence that says why a Check is on Watch, with the figure, what it was compared with and the period: "PB is 1.69x, above the sector median of 1.56x (Q1 2083/84)." A Check that holds or needs more history has one only where its rule or verdict would mislead: a loss that narrowed, or a loss that leaves no PE.
 _Avoid_: reason, failure, warning
 
-**Rating**:
-One letter, A to D, summarising a company's Checks: the share of Holds among all the published Checks that apply to it (ten, and an eleventh on NPL for a Lender, ADR 0007), so a Check without history counts as not holding (A at 85% or more, B at 60%, C at 35%, else D). Unrated when fewer than four Checks evaluate; never A while any Check lacks history, and never above C for a Lender whose NPL is 5% or more. Shown with its coverage, "B · 6 of 10 hold, 9 evaluated". A summary of published rules, not a recommendation (ADR 0005).
+**Quality**:
+One letter, A to D, for how a company's own results read, from the Checks that count towards it: six for every company, and two more for a Lender, one more for an insurer or a hydro company. A when all could be judged and none is on Watch, B for one on Watch or a clean record with something unjudged, C for two or three, D for four or more. Never above C for a Lender whose NPL is 5% or more, or after a loss over the last four quarters. Says nothing about the price (ADR 0008). "Rating" in field names and tables.
 _Avoid_: score, grade, signal, buy, sell
+
+**Not enough data**:
+What stands in place of a Quality letter when three or more of its Checks cannot be judged, the latest filing is more than two quarters behind, or a hydro company has no plant running. Always shown with its reason; it is not a low letter.
+_Avoid_: unrated, not rated, D
+
+**Price label**:
+Low, fair or high: the median of the company's PE and PB, each against the sector's median and its own three-year median, at 0.80 or less, between, or at 1.25 or more. Allows for a bonus that is not yet in the filed share count. None when the last trade is more than 30 days old. Says nothing about Quality, and is not a recommendation.
+_Avoid_: cheap, expensive, undervalued, overvalued
+
+**Checked**:
+How many of the Checks that count towards Quality could be judged, "7 of 8 checked".
+_Avoid_: coverage (as the display word), confidence
 
 **Axis**:
 One of the five groups a Check belongs to, named by the story engine: Value, Past, Health, Dividend, Ownership. Each is a company page section and one arm of the Snowflake, whose length is the axis's share of Holds among all its Checks.

@@ -16,7 +16,7 @@ ON CONFLICT(symbol, plant) DO UPDATE SET
 -- name: ListHydroPlants :many
 SELECT hp.*, c.id AS company_id, c.name AS company_name,
   p.close_price, p.business_date AS close_date,
-  r.letter AS rating
+  r.letter AS rating, r.reason AS rating_reason, r.price_label
 FROM hydro_plants hp
 LEFT JOIN companies c ON c.symbol = hp.symbol
 LEFT JOIN prices p ON p.id = (

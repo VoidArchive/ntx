@@ -18,6 +18,7 @@ SELECT c.id, c.symbol, c.name, c.sector,
   f.eps, f.book_value,
   ca.cash_dividend, ca.bonus_percentage, ca.right_percentage,
   r.letter AS rating, r.holds, r.evaluated, r.total, r.dividend_record,
+  r.reason AS rating_reason, r.cap_reason, r.price_label, r.price_text,
   f.fiscal_year, f.quarter, f.fiscal_year_np, p.business_date,
   lm.npl_percent, lm.car_percent, lm.fiscal_year AS lender_fiscal_year, lm.quarter AS lender_quarter
 FROM companies c
@@ -74,6 +75,10 @@ type ListScreenerRow struct {
 	Evaluated        sql.NullInt64   `json:"evaluated"`
 	Total            sql.NullInt64   `json:"total"`
 	DividendRecord   sql.NullString  `json:"dividend_record"`
+	RatingReason     sql.NullString  `json:"rating_reason"`
+	CapReason        sql.NullString  `json:"cap_reason"`
+	PriceLabel       sql.NullString  `json:"price_label"`
+	PriceText        sql.NullString  `json:"price_text"`
 	FiscalYear       sql.NullString  `json:"fiscal_year"`
 	Quarter          sql.NullString  `json:"quarter"`
 	FiscalYearNp     sql.NullString  `json:"fiscal_year_np"`
@@ -116,6 +121,10 @@ func (q *Queries) ListScreener(ctx context.Context, version int64) ([]ListScreen
 			&i.Evaluated,
 			&i.Total,
 			&i.DividendRecord,
+			&i.RatingReason,
+			&i.CapReason,
+			&i.PriceLabel,
+			&i.PriceText,
 			&i.FiscalYear,
 			&i.Quarter,
 			&i.FiscalYearNp,
@@ -139,8 +148,11 @@ func (q *Queries) ListScreener(ctx context.Context, version int64) ([]ListScreen
 }
 
 const upsertCompanyRating = `-- name: UpsertCompanyRating :exec
-INSERT INTO company_ratings (company_id, letter, holds, evaluated, total, version, dividend_record, computed_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+INSERT INTO company_ratings (
+  company_id, letter, holds, evaluated, total, version, dividend_record,
+  reason, cap_reason, price_label, price_text, computed_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
 ON CONFLICT(company_id) DO UPDATE SET
   letter = excluded.letter,
   holds = excluded.holds,
@@ -148,6 +160,10 @@ ON CONFLICT(company_id) DO UPDATE SET
   total = excluded.total,
   version = excluded.version,
   dividend_record = excluded.dividend_record,
+  reason = excluded.reason,
+  cap_reason = excluded.cap_reason,
+  price_label = excluded.price_label,
+  price_text = excluded.price_text,
   computed_at = excluded.computed_at
 `
 
@@ -159,6 +175,10 @@ type UpsertCompanyRatingParams struct {
 	Total          int64  `json:"total"`
 	Version        int64  `json:"version"`
 	DividendRecord string `json:"dividend_record"`
+	Reason         string `json:"reason"`
+	CapReason      string `json:"cap_reason"`
+	PriceLabel     string `json:"price_label"`
+	PriceText      string `json:"price_text"`
 }
 
 func (q *Queries) UpsertCompanyRating(ctx context.Context, arg UpsertCompanyRatingParams) error {
@@ -170,6 +190,10 @@ func (q *Queries) UpsertCompanyRating(ctx context.Context, arg UpsertCompanyRati
 		arg.Total,
 		arg.Version,
 		arg.DividendRecord,
+		arg.Reason,
+		arg.CapReason,
+		arg.PriceLabel,
+		arg.PriceText,
 	)
 	return err
 }

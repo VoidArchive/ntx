@@ -161,7 +161,7 @@ func (b rulebook) turnedAway(row sqlc.ListScreenerRow) string {
 	case b.held[row.Symbol]:
 		return "held"
 	case !rated:
-		return "unrated"
+		return "not enough data"
 	case rank > b.minRank:
 		return fmt.Sprintf("rated %s, below %s", row.Rating.String, b.rules.CandidateMinRating)
 	case !row.ClosePrice.Valid || row.ClosePrice.Float64 <= 0:

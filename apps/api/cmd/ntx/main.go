@@ -129,7 +129,7 @@ func runServer() {
 		}
 	}()
 
-	srv := server.NewServer(db, queries)
+	srv := server.NewServer(db, queries, w.ServeSyncHealth)
 	if err := srv.Start(); err != nil {
 		slog.Error("server error", "error", err)
 		os.Exit(1)

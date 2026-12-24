@@ -183,11 +183,13 @@ type Plant struct {
 	CloseDate string   `protobuf:"bytes,18,opt,name=close_date,json=closeDate,proto3" json:"close_date,omitempty"`
 	Pe        *float64 `protobuf:"fixed64,19,opt,name=pe,proto3,oneof" json:"pe,omitempty"`
 	Period    string   `protobuf:"bytes,20,opt,name=period,proto3" json:"period,omitempty"` // the EPS behind pe, as on the screener: "4Q to Q1 2083/84" when trailing, else "Q1 2083/84"
-	Rating    string   `protobuf:"bytes,21,opt,name=rating,proto3" json:"rating,omitempty"` // '' when unrated
+	Rating    string   `protobuf:"bytes,21,opt,name=rating,proto3" json:"rating,omitempty"` // the company's Quality; '' when there is not enough data or not yet computed
 	// "High discharge for this plant is above 123.4 m³/s modelled, its ten-year 95th percentile."; ” without one
 	Threshold string `protobuf:"bytes,22,opt,name=threshold,proto3" json:"threshold,omitempty"`
 	// "not usable: the model grid misses this river"; then no reading carries a discharge. ” otherwise
 	DischargeNote string `protobuf:"bytes,23,opt,name=discharge_note,json=dischargeNote,proto3" json:"discharge_note,omitempty"`
+	RatingReason  string `protobuf:"bytes,24,opt,name=rating_reason,json=ratingReason,proto3" json:"rating_reason,omitempty"` // why there is no letter; '' with one
+	PriceLabel    string `protobuf:"bytes,25,opt,name=price_label,json=priceLabel,proto3" json:"price_label,omitempty"`       // low | fair | high, '' without one
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -379,6 +381,20 @@ func (x *Plant) GetThreshold() string {
 func (x *Plant) GetDischargeNote() string {
 	if x != nil {
 		return x.DischargeNote
+	}
+	return ""
+}
+
+func (x *Plant) GetRatingReason() string {
+	if x != nil {
+		return x.RatingReason
+	}
+	return ""
+}
+
+func (x *Plant) GetPriceLabel() string {
+	if x != nil {
+		return x.PriceLabel
 	}
 	return ""
 }
@@ -807,7 +823,7 @@ const file_ntx_v1_hydro_proto_rawDesc = "" +
 	"\x05state\x18\x06 \x01(\x0e2\x12.ntx.v1.PlantStateR\x05stateB\n" +
 	"\n" +
 	"\b_rain_mmB\x10\n" +
-	"\x0e_discharge_m3s\"\xa5\x05\n" +
+	"\x0e_discharge_m3s\"\xeb\x05\n" +
 	"\x05Plant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x16\n" +
 	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12!\n" +
@@ -834,7 +850,10 @@ const file_ntx_v1_hydro_proto_rawDesc = "" +
 	"\x06period\x18\x14 \x01(\tR\x06period\x12\x16\n" +
 	"\x06rating\x18\x15 \x01(\tR\x06rating\x12\x1c\n" +
 	"\tthreshold\x18\x16 \x01(\tR\tthreshold\x12%\n" +
-	"\x0edischarge_note\x18\x17 \x01(\tR\rdischargeNoteB\t\n" +
+	"\x0edischarge_note\x18\x17 \x01(\tR\rdischargeNote\x12#\n" +
+	"\rrating_reason\x18\x18 \x01(\tR\fratingReason\x12\x1f\n" +
+	"\vprice_label\x18\x19 \x01(\tR\n" +
+	"priceLabelB\t\n" +
 	"\a_latestB\x10\n" +
 	"\x0e_discharge_p95B\b\n" +
 	"\x06_closeB\x05\n" +

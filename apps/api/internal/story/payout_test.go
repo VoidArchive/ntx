@@ -135,9 +135,10 @@ func TestNoticeWithoutFigures(t *testing.T) {
 	if want := []string{"Payout for FY 2082/83 is not recorded."}; !slices.Equal(got, want) {
 		t.Errorf("payout claims = %q, want %q", got, want)
 	}
-	for _, check := range []string{"Dividend record", "Cash payout"} {
-		if v := verdict(s, check); v != NeedsHistory {
-			t.Errorf("%s = %q", check, v)
+	// The dividend record leaves the undecided year out and reads the three before it.
+	for check, want := range map[string]string{"Dividend record": Holds, "Cash payout": NeedsHistory} {
+		if v := verdict(s, check); v != want {
+			t.Errorf("%s = %q, want %q", check, v, want)
 		}
 	}
 	null := sql.NullFloat64{}

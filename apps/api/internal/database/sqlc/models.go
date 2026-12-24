@@ -44,6 +44,10 @@ type CompanyRating struct {
 	Total          int64     `json:"total"`
 	Version        int64     `json:"version"`
 	DividendRecord string    `json:"dividend_record"`
+	Reason         string    `json:"reason"`
+	CapReason      string    `json:"cap_reason"`
+	PriceLabel     string    `json:"price_label"`
+	PriceText      string    `json:"price_text"`
 }
 
 type CorporateAction struct {
@@ -219,6 +223,15 @@ type Rule struct {
 	CarFloorPercent         float64 `json:"car_floor_percent"`
 	DistributableAboveZero  int64   `json:"distributable_above_zero"`
 	MaxPeToSectorMedian     float64 `json:"max_pe_to_sector_median"`
+}
+
+type SyncStep struct {
+	Name        string         `json:"name"`
+	Since       time.Time      `json:"since"`
+	LastStart   sql.NullTime   `json:"last_start"`
+	LastSuccess sql.NullTime   `json:"last_success"`
+	LastErrorAt sql.NullTime   `json:"last_error_at"`
+	LastError   sql.NullString `json:"last_error"`
 }
 
 type Transaction struct {

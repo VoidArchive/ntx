@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Company, Price } from '#lib/gen/ntx/v1/common_pb.js';
 	import type { GetCompanyStoryResponse } from '#lib/gen/ntx/v1/story_pb.js';
+	import { qualityText } from '#lib/rating.js';
 	import { crore, sectorNames, yearChange } from '#lib/utils.js';
 	import { PriceChart } from '#lib/components/charts/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
@@ -19,6 +20,7 @@
 
 	let quote = $derived(story?.quote);
 	let rating = $derived(story?.rating);
+	let quality = $derived(qualityText(rating?.letter ?? '', rating?.reason ?? ''));
 	let sector = $derived(sectorNames[company.sector] ?? 'Others');
 	// Close times listed shares, the same arithmetic the screener uses.
 	let marketCap = $derived(
@@ -77,26 +79,31 @@
 						{#if marketCap}<span title="Latest close times listed shares"
 								>Market Cap {crore(marketCap)}</span
 							>{:else}Market Cap not recorded{/if}
-						{#if rating?.letter}
-							·
-							<span title="A to D, from the share of checks that hold. Not a recommendation.">
-								Rating <a
-									href="#rating-scale"
-									aria-label="{rating.letter}, what the letters mean"
-									class="font-medium text-foreground underline decoration-dotted underline-offset-4"
-									>{rating.letter}</a
-								>{#if rating.capReason}. <span class="text-foreground">{rating.capReason}</span
-									>{:else},{/if}
-								{rating.holds} of {rating.total} checks hold, {rating.evaluated} evaluated
-							</span>
-						{:else if rating && story}
-							· <a
-								href="#rating-scale"
-								class="underline decoration-dotted underline-offset-4 hover:text-foreground"
-								>Unrated</a
-							>, {rating.evaluated} of {story.checks.length} checks could be evaluated
-						{/if}
 					</p>
+					{#if rating}
+						<p class="mt-1 text-sm text-muted-foreground">
+							<span title="A to D, from the company's own results. Not a recommendation."
+								>Quality <a
+									href="#rating-scale"
+									aria-label="{quality}, how it is worked out"
+									class="font-medium text-foreground underline decoration-dotted underline-offset-4"
+									>{quality}</a
+								></span
+							>
+							{#if story?.price?.label}
+								· Price <a
+									href="#price-label"
+									aria-label="{story.price.label}, the figures behind it"
+									class="font-medium text-foreground underline decoration-dotted underline-offset-4"
+									>{story.price.label}</a
+								>
+							{/if}
+							{#if rating.coverage}· {rating.coverage}{/if}
+						</p>
+						{#each [rating.reason, rating.capReason, story?.price?.label ? '' : story?.price?.text].filter(Boolean) as why (why)}
+							<p class="mt-1 text-sm">{why}</p>
+						{/each}
+					{/if}
 				</div>
 			</div>
 		</div>

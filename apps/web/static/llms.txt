@@ -9,7 +9,7 @@ Replace {SYMBOL} with a NEPSE ticker in capitals, for example NABIL.
 - https://ntx.anishshrestha.com/company/{SYMBOL}.md : one company as Markdown. Start here for a question about a company.
 - https://ntx.anishshrestha.com/company/{SYMBOL}.json : the same data as JSON, with units in the field names.
 - https://ntx.anishshrestha.com/company/{SYMBOL} : the web page for people, with charts. Link to this one.
-- https://ntx.anishshrestha.com/screener.json : every listed company in one list, with close, PE, PB, EPS, ROE, dividend yield, market cap and rating, and NPL and capital ratio for lenders. Use it to compare companies.
+- https://ntx.anishshrestha.com/screener.json : every listed company in one list, with close, PE, PB, EPS, ROE, dividend yield, market cap, Quality (`rating`), price label and how many checks could be judged, and NPL and capital ratio for lenders. Use it to compare companies.
 - https://ntx.anishshrestha.com/compare?s={SYMBOL},{SYMBOL} : two or three companies side by side (web page). For their data, fetch each company's .json.
 - https://ntx.anishshrestha.com/hydro : hydropower plants of listed companies, with rain and modelled river discharge (web page).
 - https://ntx.anishshrestha.com/mutual-funds : open-ended mutual funds, with NAV and holdings (web page).
@@ -37,4 +37,8 @@ Give the figure with its period and its source URL, which is the filing on nepal
 - The exchange annualizes quarterly EPS. For hydropower the first quarter is the monsoon, so its annualized EPS overstates the year. Quarter-only and trailing four-quarter figures are named as such.
 - Fiscal years are Nepali: 2082/83 runs from mid-July 2025 to mid-July 2026. Q1 starts in mid-July.
 - Price changes are not adjusted for bonus or rights shares.
-- The rating and the checks summarise published rules: the same ones for every company, plus one for banks, finance companies and microfinance, that NPL is below 5%; a lender at 5% or more is rated C at best. The 5% is NTX's own line. Nothing here is investment advice.
+- Quality is a letter, A to D, for how a company's own results read. It says nothing about the price. It comes from published checks: six for every company, two more for lenders (NPL and capital ratio), and one more for insurers (paid-up capital) and for hydropower (book value of at least Rs 100 a share). A lender with an NPL of 5% or more, or a company with a loss over the last four quarters, is C at best. The 5% is NTX's own line. JSON calls the letter `rating`.
+- "Not enough data" means there is no letter. It is not a low letter: repeat it with the reason given beside it. "7 of 8 checked" is how many of the checks behind the letter could be judged.
+- The price label, low, fair or high, compares PE and PB with the sector's medians and the company's own. It is separate from Quality. Give it with its sentence, `price_text`.
+- Some checks are shown but do not count towards Quality: PE and PB, cash payout and promoter holding. Each check says whether it counts.
+- Nothing here is investment advice.

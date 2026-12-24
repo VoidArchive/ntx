@@ -72,36 +72,34 @@ func TestNonPerformingLoans(t *testing.T) {
 }
 
 func TestBadLoansCapTheLetter(t *testing.T) {
+	in := nabilFull()
+	in.LenderMetrics = []sqlc.ListSectorLenderMetricsRow{
+		{CompanyID: nabil.ID, FiscalYear: "2082/83", Quarter: "Q4", NplPercent: 6.49, CarPercent: 12},
+	}
+	const held = "Held at C: NPL 6.49%, Q4 2082/83, is at or above 5%."
 	for _, tc := range []struct {
-		others int // of ten other checks, how many hold
-		npl    string
-		want   string
-		capped bool
+		others     int // of seven other checks, how many are on watch
+		npl        string
+		want, held string
 	}{
-		{10, Holds, "A", false},
-		{10, Watch, "C", true},
-		{7, Watch, "C", true},
-		{3, Watch, "D", false},
-		{5, Watch, "C", false},
-		{10, NeedsHistory, "B", false},
+		{0, Holds, "A", ""},
+		{0, Watch, "C", held},
+		{0, NeedsHistory, "B", ""},
+		// Two or more on watch are a C or a D with or without the cap, so neither has a reason.
+		{1, Watch, "C", ""},
+		{3, Watch, "D", ""},
 	} {
-		checks := []Check{{Name: nplCheck, Verdict: tc.npl}}
-		for i := range 10 {
-			v, _ := verdictOf(i < tc.others, "")
-			checks = append(checks, Check{Verdict: v})
-		}
-		r := rating(checks)
-		if r.Letter != tc.want {
-			t.Errorf("%d others hold, npl %s: got %q, want %q", tc.others, tc.npl, r.Letter, tc.want)
-		}
-		// 5 of 11 is a C and 3 of 11 a D with or without the cap, so neither has a reason.
-		reason := ""
-		if tc.capped {
-			reason = "Held at C: NPL 6.49%, Q4 2082/83, is at or above 5%."
-		}
-		npl := map[string]float64{Watch: 6.49}[tc.npl]
-		if got := CapReason(r, npl, "Q4 2082/83"); got != reason {
-			t.Errorf("%d others hold, npl %s: reason %q, want %q", tc.others, tc.npl, got, reason)
+		checks := append([]Check{{Name: nplCheck, Verdict: tc.npl, Counts: true}}, letterChecks(7, tc.others, 0)...)
+		if r := rating(checks, in); r.Letter != tc.want || r.CapReason != tc.held {
+			t.Errorf(
+				"%d others on watch, npl %s: got %q %q, want %q %q",
+				tc.others,
+				tc.npl,
+				r.Letter,
+				r.CapReason,
+				tc.want,
+				tc.held,
+			)
 		}
 	}
 }

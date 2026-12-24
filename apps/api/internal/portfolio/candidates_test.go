@@ -126,7 +126,7 @@ func TestTurnedAwayNamesTheRule(t *testing.T) {
 		"EBL":   "the Dividend record check does not hold",
 		"NABIL": "rated C, below B",
 		"SCB":   "no close recorded",
-		"KBL":   "unrated",
+		"KBL":   "not enough data",
 	} {
 		if c := find(got, symbol); c.GetVerdict() != TurnedAway || c.GetReason() != want {
 			t.Errorf("%s: %s %q, want turned away %q", symbol, c.GetVerdict(), c.GetReason(), want)

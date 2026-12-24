@@ -13,10 +13,14 @@ import (
 // line, the same for every lender (ADR 0007).
 const nplCeiling = 5
 
-// nplCheck names the one check that also caps the letter.
+// capitalFloors are Nepal Rastra Bank's minimum capital ratios by class, %: Financial
+// Stability Report FY 2023/24, sections 3.1.1 to 3.1.4 (ADR 0008).
+var capitalFloors = map[string]int{"Commercial Banks": 11, "Development Banks": 10, "Finance": 10, "Microfinance": 8}
+
+// nplCheck names a check that also caps the letter.
 const nplCheck = "Non-performing loans"
 
-// nplMaxLag is how many quarters NRB's figure may trail the latest filing and still count.
+// nplMaxLag is how many quarters NRB's figures may trail the latest filing and still count.
 const nplMaxLag = 2
 
 // IsLender is the four NEPSE classes the lender rules apply to: commercial and
@@ -39,7 +43,7 @@ func ownMetric(rows []sqlc.ListSectorLenderMetricsRow, companyID int64) *sqlc.Li
 // nonPerformingLoans trusts a low figure only while it is recent: the table is updated by
 // hand, and an old NPL must not keep holding up a letter. A high one stands until a newer
 // figure clears it, or going stale would lift the cap on the letter.
-func nonPerformingLoans(in Input) (string, string) {
+func nonPerformingLoans(_ Story, in Input) (string, string) {
 	own := ownMetric(in.LenderMetrics, in.Company.ID)
 	if own == nil {
 		return NeedsHistory, ""
@@ -58,32 +62,46 @@ func nonPerformingLoans(in Input) (string, string) {
 			nplCeiling,
 		)
 	}
-	quarters, _ := parse(in.Fundamentals)
-	if len(quarters) == 0 {
-		return NeedsHistory, ""
-	}
-	year, err := fiscal.ParseYear(own.FiscalYear)
-	if err != nil {
-		return NeedsHistory, ""
-	}
-	quarter, err := fiscal.ParseQuarter(own.Quarter)
-	if err != nil {
-		return NeedsHistory, ""
-	}
-	filed := quarters[len(quarters)-1]
-	if 4*int(filed.year-year)+int(filed.quarter-quarter) > nplMaxLag {
+	if !recentMetric(*own, in) {
 		return NeedsHistory, ""
 	}
 	return Holds, ""
 }
 
-// CapReason says why a lender's letter is lower than its checks alone would give; "" when
-// the NPL cap changed nothing, as for a letter that was C or D anyway (ADR 0007).
-func CapReason(r Rating, npl float64, period string) string {
-	if npl < nplCeiling || r.Letter == r.letter(false) {
-		return ""
+// capitalRatio reads the same row under the same rule: a good figure counts only while it is
+// recent, a low one stands until a newer one clears it.
+func capitalRatio(_ Story, in Input) (string, string) {
+	own, floor := ownMetric(in.LenderMetrics, in.Company.ID), capitalFloors[in.Company.Sector]
+	if own == nil {
+		return NeedsHistory, ""
 	}
-	return fmt.Sprintf("Held at %s: NPL %.2f%%, %s, is at or above %d%%.", r.Letter, npl, period, nplCeiling)
+	if own.CarPercent < float64(floor) {
+		return Watch, fmt.Sprintf(
+			"The capital ratio was %.*f%% in %s %s, below Nepal Rastra Bank's minimum of %d%%.",
+			places(own.CarPercent, float64(floor)), own.CarPercent, own.Quarter, own.FiscalYear, floor,
+		)
+	}
+	if !recentMetric(*own, in) {
+		return NeedsHistory, ""
+	}
+	return Holds, ""
+}
+
+// recentMetric says whether an NRB row is at most nplMaxLag quarters behind the latest filing.
+func recentMetric(own sqlc.ListSectorLenderMetricsRow, in Input) bool {
+	quarters, _ := parse(in.Fundamentals)
+	if len(quarters) == 0 {
+		return false
+	}
+	year, err := fiscal.ParseYear(own.FiscalYear)
+	if err != nil {
+		return false
+	}
+	quarter, err := fiscal.ParseQuarter(own.Quarter)
+	if err != nil {
+		return false
+	}
+	return quartersBetween(period{year, quarter}, quarters[len(quarters)-1].period) <= nplMaxLag
 }
 
 // lenderHealth is a company's newest NRB row against the listed lenders of its sector at

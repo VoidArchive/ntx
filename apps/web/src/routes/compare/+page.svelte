@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import X from '@lucide/svelte/icons/x';
 	import SearchCommand from '#lib/components/SearchCommand.svelte';
@@ -13,6 +14,7 @@
 		sharedPeriod,
 		type Figure
 	} from '#lib/compare.js';
+	import { qualityText } from '#lib/rating.js';
 	import { crore, isLender, sectorNames } from '#lib/utils.js';
 
 	let { data } = $props();
@@ -37,12 +39,12 @@
 
 	type Company = (typeof companies)[number];
 
-	function rating({ story }: Company): Figure {
+	function quality({ story }: Company): Figure {
 		const r = story.rating;
 		if (!r) return { text: '' };
 		return {
-			text: r.letter || 'Unrated',
-			note: `${r.holds} of ${r.total} checks hold, ${r.evaluated} evaluated.${r.capReason ? ` ${r.capReason}` : ''}`
+			text: qualityText(r.letter, r.reason),
+			note: r.reason || r.capReason
 		};
 	}
 	function close({ row }: Company): Figure {
@@ -83,7 +85,19 @@
 
 	const filing = (period: string) => period.replace(/^4Q to /, '');
 	let table = $derived<{ label: string; about?: string; cells: Figure[] }[]>([
-		{ label: 'Rating', about: 'not a recommendation', cells: companies.map(rating) },
+		{ label: 'Quality', about: 'not a recommendation', cells: companies.map(quality) },
+		{
+			label: 'Price',
+			about: 'against the sector and its own past',
+			cells: companies.map(({ story }) => ({
+				text: story.price ? story.price.label || 'no label' : ''
+			}))
+		},
+		{
+			label: 'Checked',
+			about: 'checks that count towards Quality',
+			cells: companies.map(({ story }) => ({ text: story.rating?.coverage ?? '' }))
+		},
 		{ label: 'Close', cells: companies.map(close) },
 		{
 			label: 'Market cap',
@@ -123,10 +137,50 @@
 	<meta
 		name="description"
 		content={symbols.length > 1
-			? `${title} side by side: rating, price, PE, PB, EPS, return on equity, dividend yield, latest quarter's profit and the checks each does not meet, with the period of every figure.`
-			: 'Two or three NEPSE companies side by side: rating, price, ratios, latest quarter and the checks each does not meet, with the period of every figure.'}
+			? `${title} side by side: quality, price, PE, PB, EPS, return on equity, dividend yield, latest quarter's profit and the checks each does not meet, with the period of every figure.`
+			: 'Two or three NEPSE companies side by side: quality, price, ratios, latest quarter and the checks each does not meet, with the period of every figure.'}
 	/>
 </svelte:head>
+
+<!-- Sentences do not fit three phone columns, so a phone stacks them under each symbol. -->
+{#snippet sentences(label: string, body: Snippet<[Company['story']]>)}
+	<div
+		role="row"
+		class="grid gap-x-6 gap-y-4 border-b border-border/50 py-3 text-sm last:border-0 {GRID[
+			companies.length
+		].replace(/^grid-cols-\d /, '')}"
+	>
+		<span role="rowheader" class="font-medium">{label}</span>
+		{#each companies as { row, story } (row.symbol)}
+			<div role="cell" class="min-w-0">
+				<span class="font-medium sm:sr-only">{row.symbol}</span>
+				{@render body(story)}
+			</div>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet priceSentence(story: Company['story'])}
+	<p>{story.price?.text || 'not recorded'}</p>
+{/snippet}
+
+{#snippet notMet(story: Company['story'])}
+	{@const watch = story.checks.filter((c) => c.verdict === 'watch')}
+	{#if watch.length > 0}
+		<ul class="space-y-2">
+			{#each watch as check (check.name)}
+				<li>
+					{check.finding || `Not met: ${check.rule}`}
+					{#if !check.counts}
+						<span class="text-xs text-muted-foreground">Not counted in Quality.</span>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="text-muted-foreground">No check is on watch.</p>
+	{/if}
+{/snippet}
 
 <div class="mx-auto max-w-7xl px-4 py-6">
 	<header class="card-report">
@@ -227,31 +281,8 @@
 						{/each}
 					</div>
 				{/each}
-				<!-- Findings are sentences, so a phone stacks them under each symbol. -->
-				<div
-					role="row"
-					class="grid gap-x-6 gap-y-4 pt-3 text-sm {GRID[companies.length].replace(
-						/^grid-cols-\d /,
-						''
-					)}"
-				>
-					<span role="rowheader" class="font-medium">Checks not met</span>
-					{#each companies as { row, story } (row.symbol)}
-						{@const watch = story.checks.filter((c) => c.verdict === 'watch')}
-						<div role="cell" class="min-w-0">
-							<span class="font-medium sm:sr-only">{row.symbol}</span>
-							{#if watch.length > 0}
-								<ul class="space-y-2">
-									{#each watch as check (check.name)}
-										<li>{check.finding || `Not met: ${check.rule}`}</li>
-									{/each}
-								</ul>
-							{:else}
-								<p class="text-muted-foreground">No check is on watch.</p>
-							{/if}
-						</div>
-					{/each}
-				</div>
+				{@render sentences('Behind the price label', priceSentence)}
+				{@render sentences('Checks not met', notMet)}
 			</div>
 			<p class="mt-6 text-xs text-muted-foreground">
 				Ratios use the latest close and each company's latest filed quarter. NPL and capital ratio

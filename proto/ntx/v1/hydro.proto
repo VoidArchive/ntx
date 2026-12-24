@@ -54,11 +54,13 @@ message Plant {
   string close_date = 18;
   optional double pe = 19;
   string period = 20; // the EPS behind pe, as on the screener: "4Q to Q1 2083/84" when trailing, else "Q1 2083/84"
-  string rating = 21; // '' when unrated
+  string rating = 21; // the company's Quality; '' when there is not enough data or not yet computed
   // "High discharge for this plant is above 123.4 m³/s modelled, its ten-year 95th percentile."; '' without one
   string threshold = 22;
   // "not usable: the model grid misses this river"; then no reading carries a discharge. '' otherwise
   string discharge_note = 23;
+  string rating_reason = 24; // why there is no letter; '' with one
+  string price_label = 25;   // low | fair | high, '' without one
 }
 
 message Basin {

@@ -18,7 +18,7 @@ import (
 
 // registerRoutes is the only place services are mounted; NTX has no accounts (ADR 0003).
 // The owner's portfolio sits behind one token from the environment (ADR 0006).
-func registerRoutes(mux *http.ServeMux, db *sql.DB, queries *sqlc.Queries) {
+func registerRoutes(mux *http.ServeMux, db *sql.DB, queries *sqlc.Queries, syncHealth http.HandlerFunc) {
 	mux.Handle(ntxv1connect.NewCompanyServiceHandler(company.NewCompanyService(queries)))
 	mux.Handle(ntxv1connect.NewPriceServiceHandler(price.NewPriceService(queries)))
 	mux.Handle(ntxv1connect.NewStoryServiceHandler(story.NewService(queries)))
@@ -27,6 +27,8 @@ func registerRoutes(mux *http.ServeMux, db *sql.DB, queries *sqlc.Queries) {
 	mux.Handle(ntxv1connect.NewHydroServiceHandler(hydro.NewService(queries)))
 	mux.Handle(portfolio.Handler(db, os.Getenv("NTX_OWNER_TOKEN")))
 
+	// Railway gates deploys on /health, so a failed sync must never change its answer.
+	mux.HandleFunc("GET /health/sync", syncHealth)
 	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})

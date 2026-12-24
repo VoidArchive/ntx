@@ -102,6 +102,9 @@
 	// An API older than the finding sends only the rule, worded as the case that holds.
 	const watchText = (c: Check) => c.finding || `Not met: ${c.rule}`;
 
+	const counted = (checks: Check[]) =>
+		checks.length ? `, ${checks.filter((c) => c.counts).length} counted in Quality` : '';
+
 	const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 	// "2 checks hold, 1 needs more history"
@@ -110,7 +113,7 @@
 		const short = rest.length - held;
 		const parts = held ? [plural(held, 'check holds', 'checks hold')] : [];
 		if (rest.some((c) => c.verdict !== 'holds' && c.finding))
-			parts.push(`${held ? short : plural(short, 'check')} not evaluated`);
+			parts.push(`${held ? short : plural(short, 'check')} not judged`);
 		else if (short)
 			parts.push(
 				held
@@ -148,7 +151,7 @@
 	};
 	// A loss leaves no PE to compare, and more history would not change that.
 	const verdictLabel = (c: Check) =>
-		c.verdict === 'needs more history' && c.finding ? 'Not evaluated' : VERDICT[c.verdict];
+		c.verdict === 'needs more history' && c.finding ? 'Not judged' : VERDICT[c.verdict];
 </script>
 
 <svelte:window onclickcapture={revealLinked} onhashchange={() => reveal(location.hash)} />
@@ -161,6 +164,11 @@
 	{:else}
 		<CircleDashed class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 	{/if}
+{/snippet}
+
+<!-- Only the checks that do not count say so; the rest are what the letter is made of. -->
+{#snippet shownOnly(check: Check)}
+	{#if !check.counts}<span class="text-sm text-muted-foreground">Not counted in Quality.</span>{/if}
 {/snippet}
 
 <!-- One chip per section: how many of all its checks hold; one without history counts as not holding. -->
@@ -242,7 +250,9 @@
 				{@render icon(check.verdict)}
 				<span>
 					<span class="font-medium">{check.name}</span>
-					<span class="text-muted-foreground"> · {verdictLabel(check)}</span>
+					<span class="text-muted-foreground">
+						· {verdictLabel(check)}{check.counts ? '' : ' · not counted in Quality'}</span
+					>
 					{#if check.verdict === 'watch' || check.finding}
 						<span class="block">{watchText(check)}</span>
 					{/if}
@@ -294,14 +304,14 @@
 						class="mt-7 font-sans text-xs font-semibold tracking-wider text-muted-foreground uppercase"
 					>
 						Watch: {watch.length}
-						{watch.length === 1 ? 'rule' : 'rules'} not met
+						{watch.length === 1 ? 'rule' : 'rules'} not met{counted(watch)}
 					</h3>
 					{#if watch.length > 0}
 						<ul class="mt-2 space-y-2">
 							{#each watch as check (check.name)}
 								<li class="flex gap-2.5">
 									{@render icon(check.verdict)}
-									<span>{watchText(check)}</span>
+									<span>{watchText(check)} {@render shownOnly(check)}</span>
 								</li>
 							{/each}
 						</ul>
@@ -315,13 +325,13 @@
 								class="cursor-pointer py-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
 							>
 								Holds: {holds.length}
-								{holds.length === 1 ? 'rule' : 'rules'} met
+								{holds.length === 1 ? 'rule' : 'rules'} met{counted(holds)}
 							</summary>
 							<ul class="mt-2 space-y-2">
 								{#each holds as check (check.name)}
 									<li class="flex gap-2.5">
 										{@render icon(check.verdict)}
-										<span>{check.finding || check.rule}</span>
+										<span>{check.finding || check.rule} {@render shownOnly(check)}</span>
 									</li>
 								{/each}
 							</ul>
@@ -332,7 +342,7 @@
 
 					{#if noPe.length > 0}
 						<p class="mt-5 text-sm text-muted-foreground">
-							{noPe[0].finding} Without a PE, these checks cannot be evaluated: {names(noPe)}.
+							{noPe[0].finding} Without a PE, these checks cannot be judged: {names(noPe)}.
 						</p>
 					{/if}
 					{#if pending.length > 0}
@@ -353,22 +363,17 @@
 						</div>
 					</Fold>
 					<p class="mt-1 text-sm text-muted-foreground">
-						{#if story?.rating?.letter}
-							Rating {story.rating.letter}: {story.rating.holds} of {story.rating.total} checks hold,
-							{story.rating.evaluated} evaluated.
-						{:else}
-							Too few checks could be evaluated to give a rating.
-						{/if}
-						Not a recommendation.
+						The snowflake draws every check, including those not counted in Quality. Not a
+						recommendation.
 					</p>
 					<details class="mt-2 w-full text-sm text-muted-foreground">
 						<summary class="cursor-pointer py-1 hover:text-foreground">How it is worked out</summary
 						>
-						Each axis shows how many of its checks hold. A check on watch, or one that could not be evaluated,
+						Each axis shows how many of its checks hold. A check on watch, or one that could not be judged,
 						counts as zero.
 						{#if story?.rating?.scale}
 							<p id="rating-scale" class="mt-2 scroll-mt-24 lg:scroll-mt-6">
-								The rating is one letter for all the checks. {story.rating.scale}
+								{story.rating.scale}
 							</p>
 						{/if}
 					</details>
@@ -482,6 +487,12 @@
 				axis('value'),
 				story?.strips.length ? '' : `No ratios recorded. ${lastFiling}`
 			)}
+			{#if story?.price}
+				<p id="price-label" class="mt-4 max-w-3xl scroll-mt-24 text-sm sm:mt-6 lg:scroll-mt-6">
+					{#if story.price.label}<span class="font-medium">Price {story.price.label}.</span>{/if}
+					{story.price.text}
+				</p>
+			{/if}
 			{#if story?.strips.length}
 				<dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:mt-8 sm:grid-cols-4">
 					{#each story.strips as st (st.ratio)}
@@ -623,8 +634,8 @@
 					<p class="text-xs text-muted-foreground">
 						NPL is the share of loans that borrowers have stopped repaying. A lender at 5% or more
 						is rated C at best. The capital ratio is the lender's own capital against its loans and
-						other assets, weighted by risk. No check uses it. Nepal Rastra Bank's figures are
-						provisional and can be older than the latest filing.
+						other assets, weighted by risk. It has a check of its own. Nepal Rastra Bank's figures
+						are provisional and can be older than the latest filing.
 					</p>
 				</Fold>
 			{/if}

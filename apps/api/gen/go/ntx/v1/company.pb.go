@@ -122,19 +122,25 @@ type ScreenerRow struct {
 	Yield          *float64               `protobuf:"fixed64,8,opt,name=yield,proto3,oneof" json:"yield,omitempty"`                                       // %, cash dividend over close; unset without a notice that has figures
 	MarketCap      *float64               `protobuf:"fixed64,9,opt,name=market_cap,json=marketCap,proto3,oneof" json:"market_cap,omitempty"`              // Rs, close times listed shares
 	Turnover       *float64               `protobuf:"fixed64,10,opt,name=turnover,proto3,oneof" json:"turnover,omitempty"`                                // Rs, latest session
-	Rating         string                 `protobuf:"bytes,11,opt,name=rating,proto3" json:"rating,omitempty"`                                            // "A".."D", "" when unrated or not yet computed
+	Rating         string                 `protobuf:"bytes,11,opt,name=rating,proto3" json:"rating,omitempty"`                                            // Quality, "A".."D"; "" when there is not enough data (rating_reason says why) or not yet computed
 	Period         string                 `protobuf:"bytes,12,opt,name=period,proto3" json:"period,omitempty"`                                            // the filing the ratios come from, "Q1 2083/84"; "" without one
 	CloseDate      string                 `protobuf:"bytes,13,opt,name=close_date,json=closeDate,proto3" json:"close_date,omitempty"`                     // business date of the close, "2026-11-03"; "" without one
 	ChangePercent  *float64               `protobuf:"fixed64,14,opt,name=change_percent,json=changePercent,proto3,oneof" json:"change_percent,omitempty"` // %, on the previous close; unset without one, on an ex-date, or when close_date is older than most rows'
 	Roe            *float64               `protobuf:"fixed64,15,opt,name=roe,proto3,oneof" json:"roe,omitempty"`                                          // %, `eps` over book value per share; unset without both
-	RatingCoverage string                 `protobuf:"bytes,16,opt,name=rating_coverage,json=ratingCoverage,proto3" json:"rating_coverage,omitempty"`      // "5 of 10 hold, 9 evaluated"; "" when unrated
+	RatingCoverage string                 `protobuf:"bytes,16,opt,name=rating_coverage,json=ratingCoverage,proto3" json:"rating_coverage,omitempty"`      // "7 of 8 checked", with or without a letter; "" when not yet computed
 	// Nepal Rastra Bank's figures, lenders only; their quarter can trail `period`.
 	NplPercent          *float64 `protobuf:"fixed64,17,opt,name=npl_percent,json=nplPercent,proto3,oneof" json:"npl_percent,omitempty"`
 	CarPercent          *float64 `protobuf:"fixed64,18,opt,name=car_percent,json=carPercent,proto3,oneof" json:"car_percent,omitempty"`
 	LenderMetricsPeriod string   `protobuf:"bytes,19,opt,name=lender_metrics_period,json=lenderMetricsPeriod,proto3" json:"lender_metrics_period,omitempty"` // "Q1 2083/84"; "" without a row
 	RatingCapReason     string   `protobuf:"bytes,20,opt,name=rating_cap_reason,json=ratingCapReason,proto3" json:"rating_cap_reason,omitempty"`             // Rating.cap_reason for the stored letter; "" when nothing lowered it
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	RatingReason        string   `protobuf:"bytes,21,opt,name=rating_reason,json=ratingReason,proto3" json:"rating_reason,omitempty"`                        // Rating.reason: why there is no letter; "" with one
+	PriceLabel          string   `protobuf:"bytes,22,opt,name=price_label,json=priceLabel,proto3" json:"price_label,omitempty"`                              // PriceView.label: low | fair | high, "" without one
+	PriceText           string   `protobuf:"bytes,23,opt,name=price_text,json=priceText,proto3" json:"price_text,omitempty"`                                 // PriceView.text: the sentence behind the label, or why there is none
+	// The two numbers in rating_coverage, for sorting; 0 when not yet computed.
+	RatingEvaluated int32 `protobuf:"varint,24,opt,name=rating_evaluated,json=ratingEvaluated,proto3" json:"rating_evaluated,omitempty"`
+	RatingTotal     int32 `protobuf:"varint,25,opt,name=rating_total,json=ratingTotal,proto3" json:"rating_total,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ScreenerRow) Reset() {
@@ -305,6 +311,41 @@ func (x *ScreenerRow) GetRatingCapReason() string {
 		return x.RatingCapReason
 	}
 	return ""
+}
+
+func (x *ScreenerRow) GetRatingReason() string {
+	if x != nil {
+		return x.RatingReason
+	}
+	return ""
+}
+
+func (x *ScreenerRow) GetPriceLabel() string {
+	if x != nil {
+		return x.PriceLabel
+	}
+	return ""
+}
+
+func (x *ScreenerRow) GetPriceText() string {
+	if x != nil {
+		return x.PriceText
+	}
+	return ""
+}
+
+func (x *ScreenerRow) GetRatingEvaluated() int32 {
+	if x != nil {
+		return x.RatingEvaluated
+	}
+	return 0
+}
+
+func (x *ScreenerRow) GetRatingTotal() int32 {
+	if x != nil {
+		return x.RatingTotal
+	}
+	return 0
 }
 
 type ListCompaniesRequest struct {
@@ -959,7 +1000,7 @@ const file_ntx_v1_company_proto_rawDesc = "" +
 	"\x13ListScreenerRequest\"b\n" +
 	"\x14ListScreenerResponse\x12'\n" +
 	"\x04rows\x18\x01 \x03(\v2\x13.ntx.v1.ScreenerRowR\x04rows\x12!\n" +
-	"\frating_scale\x18\x02 \x01(\tR\vratingScale\"\x85\x06\n" +
+	"\frating_scale\x18\x02 \x01(\tR\vratingScale\"\xb8\a\n" +
 	"\vScreenerRow\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12&\n" +
@@ -986,7 +1027,14 @@ const file_ntx_v1_company_proto_rawDesc = "" +
 	"R\n" +
 	"carPercent\x88\x01\x01\x122\n" +
 	"\x15lender_metrics_period\x18\x13 \x01(\tR\x13lenderMetricsPeriod\x12*\n" +
-	"\x11rating_cap_reason\x18\x14 \x01(\tR\x0fratingCapReasonB\b\n" +
+	"\x11rating_cap_reason\x18\x14 \x01(\tR\x0fratingCapReason\x12#\n" +
+	"\rrating_reason\x18\x15 \x01(\tR\fratingReason\x12\x1f\n" +
+	"\vprice_label\x18\x16 \x01(\tR\n" +
+	"priceLabel\x12\x1d\n" +
+	"\n" +
+	"price_text\x18\x17 \x01(\tR\tpriceText\x12)\n" +
+	"\x10rating_evaluated\x18\x18 \x01(\x05R\x0fratingEvaluated\x12!\n" +
+	"\frating_total\x18\x19 \x01(\x05R\vratingTotalB\b\n" +
 	"\x06_closeB\x05\n" +
 	"\x03_peB\x05\n" +
 	"\x03_pbB\x06\n" +

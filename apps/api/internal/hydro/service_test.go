@@ -93,7 +93,15 @@ func fixture(t *testing.T) *Service {
 	}
 	if err := q.UpsertCompanyRating(
 		ctx,
-		sqlc.UpsertCompanyRatingParams{Version: story.RatingVersion, CompanyID: 1, Letter: "B", Holds: 5, Evaluated: 8},
+		sqlc.UpsertCompanyRatingParams{
+			Version:    story.RatingVersion,
+			CompanyID:  1,
+			Letter:     "B",
+			Holds:      5,
+			Evaluated:  8,
+			Reason:     "Why.",
+			PriceLabel: "low",
+		},
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +236,7 @@ func TestListPlantsJoinsCompanyFiguresAndBasins(t *testing.T) {
 	}
 	chcl := res.Msg.Plants[0]
 	if chcl.CompanyName != "Chilime Hydropower Company Limited" || *chcl.Close != 500 || *chcl.Pe != 20 ||
-		chcl.Rating != "B" || chcl.Period != "Q1 2083/84" || chcl.CloseDate != "2026-11-04" {
+		chcl.Rating != "B" || chcl.RatingReason != "Why." || chcl.PriceLabel != "low" || chcl.Period != "Q1 2083/84" || chcl.CloseDate != "2026-11-04" {
 		t.Fatalf("company figures not joined: %+v", chcl)
 	}
 	if sjcl := res.Msg.Plants[1]; sjcl.Close != nil || sjcl.Pe != nil || sjcl.Rating != "" {

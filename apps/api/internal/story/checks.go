@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/voidarchive/ntx/internal/database/sqlc"
 	"github.com/voidarchive/ntx/internal/fiscal"
 )
 
@@ -30,33 +31,63 @@ const (
 type Check struct {
 	Name, Rule, Verdict, Axis string
 	Finding                   string // what the figures say when the rule or the verdict alone would not (GLOSSARY: Finding)
+	Counts                    bool   // whether the check counts towards the Quality letter (ADR 0008)
 }
 
 // cashCeiling is the cash payout rule's threshold, % of the fiscal year's profit.
 const cashCeiling = 30
 
 // roeFloor is the return on equity rule's threshold, in percent.
-const roeFloor = 15
+const roeFloor = 10
 
-var rules = []struct {
+// profitCheck names the one check besides NPL that also caps the letter.
+const profitCheck = "Profit"
+
+type rule struct {
 	name, rule, axis string
 	eval             func(Story, Input) (verdict, finding string)
-}{
-	{"EPS growth", "EPS grew in at least 3 of the last 4 fiscal years and is positive.", AxisPast, epsGrowth},
+}
+
+// quality are the checks behind every company's letter (ADR 0008).
+var quality = []rule{
+	{profitCheck, "Net profit over the last four quarters is above zero.", AxisPast, profit},
 	{
-		"Quarterly profit",
-		"Net profit for the latest quarter is above the same quarter last year.",
+		"Profit growth",
+		"Net profit over the last four quarters is above that of the four quarters before, and above zero.",
 		AxisPast,
-		quarterlyProfit,
+		profitGrowth,
 	},
-	{"PE against its own history", "PE is below its own three-year median.", AxisValue, peOwn},
-	{"PB against the sector", "PB is below the sector median.", AxisValue, pbSector},
+	{
+		"EPS growth",
+		"EPS for the last full fiscal year is above that of 3 fiscal years earlier, counting bonus shares, and above zero.",
+		AxisPast,
+		epsGrowth,
+	},
+	{
+		"Return on equity",
+		"EPS over the last four quarters is at least 10% of the latest book value per share. Without four quarters in a row, the last full fiscal year is used.",
+		AxisPast,
+		returnOnEquity,
+	},
+	{
+		"Book value growth",
+		"Book value per share is above that of 3 fiscal years earlier, counting bonus shares.",
+		AxisHealth,
+		bookValueGrowth,
+	},
 	{
 		DividendRecordCheck,
-		"A cash or bonus dividend was paid in each of the last 3 fiscal years.",
+		"A cash or bonus dividend was paid for each of the last 3 fiscal years. A newest year still waiting for its dividend decision is left out.",
 		AxisDividend,
 		dividendRecord,
 	},
+}
+
+// shown are the checks on the page that say nothing about Quality.
+var shown = []rule{
+	{"PE against its own history", "PE is below its own three-year median.", AxisValue, peOwn},
+	{"PE against the sector", "PE is below the sector median among profitable companies.", AxisValue, peSector},
+	{"PB against the sector", "PB is below the sector median.", AxisValue, pbSector},
 	{"Cash payout", "The cash dividend is below 30% of the last fiscal year's profit.", AxisDividend, cashPayout},
 	{
 		"Promoter holding",
@@ -64,77 +95,119 @@ var rules = []struct {
 		AxisOwnership,
 		promoterHolding,
 	},
-	{"Book value growth", "Book value per share grew over the last 3 fiscal years.", AxisHealth, bookValueGrowth},
-	{"PE against the sector", "PE is below the sector median among profitable companies.", AxisValue, peSector},
-	{
-		"Return on equity",
-		"EPS over the last four quarters is at least 15% of the latest book value per share. Without four quarters in a row, annualized EPS is used.",
-		AxisPast,
-		returnOnEquity,
-	},
 }
 
-// Checks evaluates every published rule that applies to the company on the story's own figures.
-func Checks(s Story, in Input) []Check {
-	out := make([]Check, 0, len(rules))
-	for _, r := range rules {
-		verdict, finding := r.eval(s, in)
-		out = append(out, Check{Name: r.name, Rule: r.rule, Verdict: verdict, Axis: r.axis, Finding: finding})
+// sectorRules are the quality checks only this company's sector has; for anyone
+// else they would read as missing history.
+func sectorRules(c sqlc.Company) []rule {
+	var out []rule
+	if IsLender(c.Sector) {
+		out = append(out, rule{
+			nplCheck,
+			"Non-performing loans are below 5% of total loans. A lender at 5% or more is rated C at best.",
+			AxisHealth,
+			nonPerformingLoans,
+		})
 	}
-	// Only a lender has loans to judge; for anyone else the check would read as missing history.
-	if IsLender(in.Company.Sector) {
-		verdict, finding := nonPerformingLoans(in)
-		out = append(out, Check{
-			Name:    nplCheck,
-			Rule:    "Non-performing loans are below 5% of total loans. A lender at 5% or more is rated C at best.",
-			Verdict: verdict,
-			Axis:    AxisHealth,
-			Finding: finding,
+	if floor, ok := capitalFloors[c.Sector]; ok {
+		out = append(out, rule{
+			"Capital ratio",
+			fmt.Sprintf("The capital ratio is at or above Nepal Rastra Bank's minimum for the class, %d%%.", floor),
+			AxisHealth,
+			capitalRatio,
+		})
+	}
+	if floor := paidUpFloor(c); floor > 0 {
+		out = append(out, rule{
+			"Paid-up capital",
+			fmt.Sprintf("Paid-up capital is at or above the legal minimum, Rs %s crore.", crore(floor)),
+			AxisHealth,
+			paidUpCapital,
+		})
+	}
+	if c.Sector == hydroSector {
+		out = append(out, rule{
+			"Book value against face value",
+			"Book value per share is at least the face value of Rs 100.",
+			AxisHealth,
+			faceValue,
 		})
 	}
 	return out
 }
 
-// Rating is one letter for the checks (GLOSSARY: Rating). Holds are counted
-// against every published check, so a check without history lowers the letter
-// instead of vanishing from it (ADR 0005).
-type Rating struct {
-	Letter                  string // "" when fewer than minEvaluated checks evaluate
-	Holds, Evaluated, Total int32
-	CapReason               string // "" unless the NPL cap lowered the letter
+// Checks evaluates every published rule that applies to the company on the story's own
+// figures, the ones that count towards the letter first.
+func Checks(s Story, in Input) []Check {
+	var out []Check
+	add := func(rules []rule, counts bool) {
+		for _, r := range rules {
+			verdict, finding := r.eval(s, in)
+			out = append(
+				out,
+				Check{Name: r.name, Rule: r.rule, Verdict: verdict, Axis: r.axis, Finding: finding, Counts: counts},
+			)
+		}
+	}
+	add(quality, true)
+	add(sectorRules(in.Company), true)
+	add(shown, false)
+	return out
 }
 
-const minEvaluated = 4
+// Rating is the Quality letter (GLOSSARY: Quality) and its coverage, over the checks that
+// count towards it. Unjudged checks are left out of the letter, up to maxUnjudged (ADR 0008).
+type Rating struct {
+	Letter                  string // "" when there is not enough data
+	Holds, Evaluated, Total int32
+	Reason                  string // why there is no letter; "" with one
+	CapReason               string // "" unless a cap lowered the letter
+}
 
-// letterFloors are the share of all checks that hold, in percent, for each letter.
-var letterFloors = []struct {
-	letter string
-	floor  int
-}{{"A", 85}, {"B", 60}, {"C", 35}}
+// Coverage says how many of the checks behind the letter could be judged; "" without any.
+func (r Rating) Coverage() string {
+	if r.Total == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d of %d checked", r.Evaluated, r.Total)
+}
 
-// RatingScale explains the letters in words, from the figures the rating itself uses.
+// maxUnjudged is how many checks may lack history before there is no letter.
+const maxUnjudged = 2
+
+// filingMaxLag is how many quarters a company's latest filing may trail the market's.
+const filingMaxLag = 2
+
+// filingLag is how many days after a quarter ends the market counts as having filed it:
+// of the 252 companies with a Q1 2083/84 filing, 249 had it out within 45 days.
+const filingLag = 45
+
+// RatingScale explains the letters in words, the same for every company.
 func RatingScale() string {
-	a, b, c := letterFloors[0], letterFloors[1], letterFloors[2]
 	return fmt.Sprintf(
-		"%s: %d%% or more of the checks hold, and every check could be evaluated. %s: %d%% or more. "+
-			"%s: %d%% or more. D: less than that. "+
-			"Unrated: fewer than %d checks could be evaluated. A lender with an NPL of %d%% or more is C at best.",
-		a.letter,
-		a.floor,
-		b.letter,
-		b.floor,
-		c.letter,
-		c.floor,
-		minEvaluated,
-		nplCeiling,
+		"Quality reads the company's own results, not its price. "+
+			"A: every check could be judged and none is on watch. "+
+			"B: one is on watch, or none is but not every check could be judged. "+
+			"C: two or three are on watch. D: four or more. "+
+			"C at best: a lender with an NPL of %d%% or more, or a loss over the last four quarters. "+
+			"Not enough data: %s or more checks could not be judged, the latest filing is more than %s quarters behind, "+
+			"or a hydro company has no plant running yet. "+
+			"Price takes the median of PE and PB, each over the sector median and the company's own three-year median: "+
+			"low at %.2f times or less, high at %.2f times or more, fair between.",
+		nplCeiling, numberWords[maxUnjudged+1], numberWords[filingMaxLag], lowPrice, highPrice,
 	)
 }
 
-func rating(checks []Check) Rating {
-	badLoans := slices.ContainsFunc(checks, func(c Check) bool { return c.Name == nplCheck && c.Verdict == Watch })
-	r := Rating{Total: int32(len(checks))} //nolint:gosec // about ten checks
+func rating(checks []Check, in Input) Rating {
+	var r Rating
+	var unjudged []string
 	for _, c := range checks {
+		if !c.Counts {
+			continue
+		}
+		r.Total++
 		if c.Verdict == NeedsHistory {
+			unjudged = append(unjudged, c.Name)
 			continue
 		}
 		r.Evaluated++
@@ -142,28 +215,99 @@ func rating(checks []Check) Rating {
 			r.Holds++
 		}
 	}
-	r.Letter = r.letter(badLoans)
+	if r.Reason = notEnoughData(in, unjudged, r.Total); r.Reason != "" {
+		return r
+	}
+	switch watch := r.Evaluated - r.Holds; {
+	case watch == 0 && len(unjudged) == 0:
+		r.Letter = "A"
+	case watch <= 1:
+		r.Letter = "B"
+	case watch <= 3:
+		r.Letter = "C"
+	default:
+		r.Letter = "D"
+	}
+	if r.Letter == "A" || r.Letter == "B" {
+		if r.CapReason = capReason(checks, in); r.CapReason != "" {
+			r.Letter = "C"
+		}
+	}
 	return r
 }
 
-func (r Rating) letter(badLoans bool) string {
-	if r.Evaluated < minEvaluated {
-		return ""
+// notEnoughData says why a company gets no letter; "" when it gets one.
+func notEnoughData(in Input, unjudged []string, total int32) string {
+	quarters, _ := parse(in.Fundamentals)
+	if len(quarters) == 0 {
+		return "No quarterly filing is recorded."
 	}
-	for _, g := range letterFloors {
-		// No other strength makes up for bad loans (ADR 0007).
-		if badLoans && (g.letter == "A" || g.letter == "B") {
+	latest, market := quarters[len(quarters)-1].period, marketQuarter(in.today())
+	if quartersBetween(latest, market) > filingMaxLag {
+		return fmt.Sprintf(
+			"The latest quarterly filing is for %s, more than %s quarters behind %s, the newest quarter the market has filed.",
+			latest,
+			numberWords[filingMaxLag],
+			market,
+		)
+	}
+	// A hydro company without a plant row is judged as any other.
+	running := func(p sqlc.HydroPlant) bool { return p.Status != "under_construction" }
+	if in.Company.Sector == hydroSector && len(in.Plants) > 0 && !slices.ContainsFunc(in.Plants, running) {
+		return "Every plant recorded for the company is still under construction."
+	}
+	if len(unjudged) > maxUnjudged {
+		return fmt.Sprintf("%d of %d checks cannot be judged yet: %s.", len(unjudged), total, sentenceList(unjudged))
+	}
+	return ""
+}
+
+// capReason says what holds a letter at C whatever else is good: bad loans (ADR 0007) or a loss.
+func capReason(checks []Check, in Input) string {
+	for _, c := range checks {
+		if c.Verdict != Watch {
 			continue
 		}
-		// An A means the whole record was seen.
-		if g.letter == "A" && r.Evaluated < r.Total {
-			continue
+		if c.Name == nplCheck {
+			own := ownMetric(in.LenderMetrics, in.Company.ID)
+			return fmt.Sprintf(
+				"Held at C: NPL %.2f%%, %s %s, is at or above %d%%.",
+				own.NplPercent, own.Quarter, own.FiscalYear, nplCeiling,
+			)
 		}
-		if int(r.Holds)*100 >= g.floor*int(r.Total) {
-			return g.letter
+		if c.Name == profitCheck {
+			return "Held at C: " + strings.Replace(c.Finding, "The", "the", 1)
 		}
 	}
-	return "D"
+	return ""
+}
+
+// marketQuarter is the newest quarter that has been over for filingLag days.
+func marketQuarter(today time.Time) period {
+	day := today.AddDate(0, 0, -filingLag)
+	year, err := fiscal.YearOf(day)
+	if err != nil {
+		return period{}
+	}
+	quarter, err := fiscal.QuarterOf(day)
+	if err != nil {
+		return period{}
+	}
+	return quartersBack(period{year, quarter}, 1)
+}
+
+// filedYear is the newest fiscal year the market has filed in full.
+func filedYear(today time.Time) fiscal.Year {
+	p := marketQuarter(today)
+	if p.quarter == fiscal.Q4 {
+		return p.year
+	}
+	return p.year - 1
+}
+
+// quartersBetween counts the quarters from one period to a later one.
+func quartersBetween(from, to period) int {
+	return 4*int(to.year-from.year) + int(to.quarter-from.quarter)
 }
 
 // verdictOf pairs the verdict with its finding, which only a Watch keeps.
@@ -199,73 +343,84 @@ func overLine(v float64, line int) string {
 
 func fiscalYear(y fiscal.Year) string { return period{y, fiscal.Annual}.String() }
 
-// consecutive is the newest n fiscal-year rows, or nil when a year is missing between them.
-func consecutive(rows []FiscalYear, n int) []FiscalYear {
-	if len(rows) < n {
-		return nil
-	}
-	for i := 1; i < n; i++ {
-		if rows[i].Year != rows[i-1].Year-1 {
-			return nil
-		}
-	}
-	return rows[:n]
+// yearResult is one year's net profit, with the words for the span it covers.
+type yearResult struct {
+	profit float64
+	span   string // "the four quarters to Q1 2083/84" or "FY 2082/83"
 }
 
-func epsGrowth(s Story, _ Input) (string, string) {
-	rows := consecutive(s.FiscalYears, 5)
-	if rows == nil {
-		return NeedsHistory, ""
-	}
-	rises := 0
-	for i := range 4 {
-		if rows[i].EPS == nil || rows[i+1].EPS == nil {
-			return NeedsHistory, ""
-		}
-		if *rows[i].EPS > *rows[i+1].EPS {
-			rises++
-		}
-	}
-	eps, latest := *rows[0].EPS, fiscalYear(rows[0].Year)
-	finding := fmt.Sprintf(
-		"EPS grew in %d of the last 4 fiscal years (%s to %s)", rises, fiscalYear(rows[3].Year), latest,
-	)
-	join := "but"
-	if rises < 3 {
-		finding += "; the rule needs 3"
-		join = "and"
-	}
-	// A loss that shrank three years running is still a loss.
-	if eps < 0 {
-		finding += fmt.Sprintf(", %s %s was a loss of Rs %.*f per share", join, latest, places(eps, 0), -eps)
-	}
-	if eps == 0 {
-		finding += fmt.Sprintf(", %s EPS for %s was Rs 0.00", join, latest)
-	}
-	return verdictOf(rises >= 3 && eps > 0, finding+".")
-}
-
-func quarterlyProfit(_ Story, in Input) (string, string) {
+// yearResults are the newest year's net profit and the year before it, newest first: once over
+// four-quarter windows, once over fiscal years. A side stops where a figure is missing. A
+// single quarter never stands for a year (ADR 0008).
+func yearResults(s Story, in Input) [2][]yearResult {
+	var out [2][]yearResult
 	quarters, _ := parse(in.Fundamentals)
-	if len(quarters) == 0 || quarters[len(quarters)-1].profit == nil {
-		return NeedsHistory, ""
+	for i := len(quarters) - 1; i >= 0 && len(out[0]) < 2; i -= trailingQuarters {
+		total := trailingProfit(i, quarters)
+		back := trailingQuarters * len(out[0])
+		if total == nil || quarters[i].period != quartersBack(quarters[len(quarters)-1].period, back) {
+			break
+		}
+		out[0] = append(out[0], yearResult{*total, "the four quarters to " + quarters[i].String()})
 	}
-	cur := quarters[len(quarters)-1]
-	prev, ok := sameQuarter(cur.quarter, quarters)[cur.year-1]
-	if !ok {
-		return NeedsHistory, ""
+	profits, newest := yearly(s.FiscalYears, func(r FiscalYear) *float64 { return r.Profit })
+	if newest < filedYear(in.today()) {
+		return out
 	}
-	finding := profitFinding(*cur.profit, prev, cur.period)
-	// The rule speaks of a profit, so a smaller loss that holds needs its own words.
-	if *cur.profit > prev && *cur.profit < 0 {
-		return Holds, finding
+	for y := newest; y > newest-2; y-- {
+		v, ok := profits[y]
+		if !ok {
+			break
+		}
+		out[1] = append(out[1], yearResult{v, fiscalYear(y)})
 	}
-	return verdictOf(*cur.profit > prev, finding)
+	return out
 }
 
-// profitFinding words a quarter's profit that is not above the one a year before, or a loss that narrowed.
-func profitFinding(cur, prev float64, p period) string {
-	before := period{p.year - 1, p.quarter}
+// yearly is one figure by fiscal year, with the newest year that has it.
+func yearly(rows []FiscalYear, get func(FiscalYear) *float64) (map[fiscal.Year]float64, fiscal.Year) {
+	values := map[fiscal.Year]float64{}
+	var newest fiscal.Year
+	for _, r := range rows {
+		if v := get(r); v != nil {
+			values[r.Year] = *v
+			newest = max(newest, r.Year)
+		}
+	}
+	return values, newest
+}
+
+func profit(s Story, in Input) (string, string) {
+	for _, years := range yearResults(s, in) {
+		if len(years) == 0 {
+			continue
+		}
+		now := years[0]
+		if now.profit == 0 {
+			return Watch, fmt.Sprintf("The company made no net profit in %s.", now.span)
+		}
+		loss := -now.profit / 1e7
+		return verdictOf(now.profit > 0, fmt.Sprintf(
+			"The company made a net loss of Rs %.*f crore in %s.", places(loss, 0), loss, now.span,
+		))
+	}
+	return NeedsHistory, ""
+}
+
+func profitGrowth(s Story, in Input) (string, string) {
+	for _, years := range yearResults(s, in) {
+		if len(years) < 2 {
+			continue
+		}
+		now, before := years[0], years[1]
+		return verdictOf(now.profit > before.profit && now.profit > 0, profitFinding(now, before))
+	}
+	return NeedsHistory, ""
+}
+
+// profitFinding words a year's profit that is not above the one before it, or not above zero.
+func profitFinding(now, before yearResult) string {
+	cur, prev := now.profit, before.profit
 	digits := places(cur/1e7, prev/1e7)
 	amount := func(rs float64) string { return fmt.Sprintf("Rs %.*f crore", digits, math.Abs(rs)/1e7) }
 	word := "profit"
@@ -274,18 +429,95 @@ func profitFinding(cur, prev float64, p period) string {
 	}
 	switch {
 	case cur == prev:
-		return fmt.Sprintf("Net %s for %s was %s, the same as in %s.", word, p, amount(cur), before)
+		return fmt.Sprintf("Net %s in %s was %s, the same as in %s.", word, now.span, amount(cur), before.span)
+	case cur == 0 && prev < 0:
+		return fmt.Sprintf(
+			"Net profit in %s was zero, after a net loss of %s in %s.",
+			now.span,
+			amount(prev),
+			before.span,
+		)
 	case cur >= 0:
-		return fmt.Sprintf("Net profit fell to %s in %s from %s in %s.", amount(cur), p, amount(prev), before)
+		return fmt.Sprintf(
+			"Net profit fell to %s in %s from %s in %s.",
+			amount(cur),
+			now.span,
+			amount(prev),
+			before.span,
+		)
 	case prev >= 0:
 		return fmt.Sprintf(
-			"Net profit of %s in %s turned to a net loss of %s in %s.", amount(prev), before, amount(cur), p,
+			"Net profit of %s in %s turned to a net loss of %s in %s.",
+			amount(prev),
+			before.span,
+			amount(cur),
+			now.span,
 		)
 	case cur > prev:
-		return fmt.Sprintf("Net loss narrowed to %s in %s from %s in %s.", amount(cur), p, amount(prev), before)
+		return fmt.Sprintf(
+			"Net loss narrowed to %s in %s from %s in %s, and is still a loss.",
+			amount(cur), now.span, amount(prev), before.span,
+		)
 	default:
-		return fmt.Sprintf("Net loss widened to %s in %s from %s in %s.", amount(cur), p, amount(prev), before)
+		return fmt.Sprintf(
+			"Net loss widened to %s in %s from %s in %s.",
+			amount(cur),
+			now.span,
+			amount(prev),
+			before.span,
+		)
 	}
+}
+
+// growthYears is how far back the EPS and book value growth checks look.
+const growthYears = 3
+
+func epsGrowth(s Story, in Input) (string, string) {
+	return perShareGrowth(s, in, "EPS", func(r FiscalYear) *float64 { return r.EPS }, true)
+}
+
+func bookValueGrowth(s Story, in Input) (string, string) {
+	return perShareGrowth(s, in, "Book value per share", func(r FiscalYear) *float64 { return r.BookValue }, false)
+}
+
+// perShareGrowth compares a per-share figure with the one three fiscal years earlier. A
+// bonus splits the same company into more shares, so the new figure is multiplied back up.
+// It may rest on the year before the last one filed: many companies file no Q4 on time.
+func perShareGrowth(
+	s Story, in Input, what string, get func(FiscalYear) *float64, aboveZero bool,
+) (string, string) {
+	values, newest := yearly(s.FiscalYears, get)
+	before, ok := values[newest-growthYears]
+	if !ok || newest < filedYear(in.today())-1 {
+		return NeedsHistory, ""
+	}
+	filed, factor := values[newest], 1.0
+	for _, r := range s.FiscalYears {
+		// A year's bonus goes ex in the year after, so the newest year's own is not in its shares yet.
+		if r.Year >= newest-growthYears && r.Year < newest {
+			factor *= 1 + deref(r.Bonus)/100
+		}
+	}
+	now := filed * factor
+	digits := places(now, before)
+	verb, tail := "fell to", ""
+	if now > before {
+		verb, tail = "rose to", ", and is still not above zero"
+	}
+	finding := fmt.Sprintf(
+		"%s %s Rs %.*f in %s from Rs %.*f in %s",
+		what, verb, digits, now, fiscalYear(newest), digits, before, fiscalYear(newest-growthYears),
+	)
+	if now == before {
+		finding = fmt.Sprintf(
+			"%s was Rs %.*f in %s, the same as in %s",
+			what, digits, now, fiscalYear(newest), fiscalYear(newest-growthYears),
+		)
+	}
+	if factor > 1 {
+		tail += fmt.Sprintf(", counting the bonus shares since (Rs %.2f as filed)", filed)
+	}
+	return verdictOf(now > before && (now > 0 || !aboveZero), finding+tail+".")
 }
 
 // medianFinding words a ratio that is not below a median; basis is the period it is priced on.
@@ -359,21 +591,39 @@ func peSector(s Story, in Input) (string, string) {
 	)
 }
 
-// returnOnEquity uses the EPS every PE is priced on (GLOSSARY: ROE), so a
-// monsoon quarter does not stand for a hydro company's year.
-func returnOnEquity(_ Story, in Input) (string, string) {
+// returnOnEquity takes trailing EPS over the latest book value, else both from the last full
+// fiscal year. An annualized quarter would let a hydro company's monsoon stand for its year.
+func returnOnEquity(s Story, in Input) (string, string) {
 	quarters, _ := parse(in.Fundamentals)
-	e, ok := LatestEarnings(in.Fundamentals)
-	if !ok {
-		return NeedsHistory, ""
+	if e, ok := LatestEarnings(in.Fundamentals); ok && e.Trailing {
+		// A book value of exactly zero is a blank in the feed; a negative one is real.
+		latest := quarters[len(quarters)-1]
+		if book := latest.row.BookValue; book.Valid && book.Float64 != 0 {
+			return equityReturn(e.EPS, book.Float64, earningsBasis(e), latest.String())
+		}
 	}
-	book := quarters[len(quarters)-1].row.BookValue
-	if !book.Valid || book.Float64 <= 0 {
-		return NeedsHistory, ""
+	for _, r := range s.FiscalYears {
+		if r.Year < filedYear(in.today()) {
+			break
+		}
+		if r.EPS != nil && deref(r.BookValue) != 0 {
+			return equityReturn(*r.EPS, *r.BookValue, fiscalYear(r.Year), fiscalYear(r.Year))
+		}
 	}
-	roe := e.EPS * 100 / book.Float64
+	return NeedsHistory, ""
+}
+
+func equityReturn(eps, book float64, basis, bookPeriod string) (string, string) {
+	if book < 0 {
+		return Watch, fmt.Sprintf(
+			"Book value per share is below zero, at Rs %.2f (%s), so there is no equity to earn a return on.",
+			book,
+			bookPeriod,
+		)
+	}
+	roe := eps * 100 / book
 	return verdictOf(roe >= roeFloor, fmt.Sprintf(
-		"Return on equity is %.*f%% (%s), below the %d%% line.", places(roe, roeFloor), roe, earningsBasis(e), roeFloor,
+		"Return on equity is %.*f%% (%s), below the %d%% line.", places(roe, roeFloor), roe, basis, roeFloor,
 	))
 }
 
@@ -389,20 +639,35 @@ func pbSector(s Story, in Input) (string, string) {
 	)
 }
 
-// dividendRecord never reads a "not recorded" year as no dividend.
+// dividendRecord never reads a "not recorded" year as no dividend, and leaves out a newest
+// year whose general meeting has not decided yet. One year known to be without is enough for
+// a Watch, whatever the unrecorded ones turn out to be.
 func dividendRecord(s Story, _ Input) (string, string) {
-	rows := consecutive(s.FiscalYears, 3)
-	if rows == nil {
+	if len(s.FiscalYears) == 0 {
 		return NeedsHistory, ""
 	}
+	rows := map[fiscal.Year]FiscalYear{}
+	for _, r := range s.FiscalYears {
+		rows[r.Year] = r
+	}
+	newest := s.FiscalYears[0].Year
+	if rows[newest].Payout == "not recorded" {
+		newest--
+	}
+	unrecorded := false
 	var without []string
-	for _, r := range slices.Backward(rows) {
-		if r.Payout == "not recorded" {
-			return NeedsHistory, ""
+	for y := newest - 2; y <= newest; y++ {
+		r, ok := rows[y]
+		if !ok || r.Payout == "not recorded" {
+			unrecorded = true
+			continue
 		}
 		if deref(r.Cash) <= 0 && deref(r.Bonus) <= 0 {
-			without = append(without, fiscalYear(r.Year))
+			without = append(without, fiscalYear(y))
 		}
+	}
+	if len(without) == 0 && unrecorded {
+		return NeedsHistory, ""
 	}
 	return verdictOf(
 		len(without) == 0,
@@ -455,31 +720,46 @@ func promoterHolding(s Story, in Input) (string, string) {
 	)
 }
 
-// bookValueGrowth compares the ends of the page's three-year growth rate, so it
-// needs both positive, as compound does.
-func bookValueGrowth(s Story, _ Input) (string, string) {
-	values := map[fiscal.Year]float64{}
-	var newest fiscal.Year
-	for _, r := range s.FiscalYears {
-		if r.BookValue != nil {
-			values[r.Year] = *r.BookValue
-			newest = max(newest, r.Year)
-		}
+// microInsurers have a lower legal minimum than the class the exchange lists them in.
+var microInsurers = []string{"CREST", "GMLI", "NMIC"}
+
+// paidUpFloor is an insurer's legal minimum paid-up capital in rupees; 0 for anyone else.
+func paidUpFloor(c sqlc.Company) float64 {
+	switch {
+	case c.Sector != "Life Insurance" && c.Sector != "Non Life Insurance":
+		return 0
+	case slices.Contains(microInsurers, c.Symbol):
+		return 75e7
+	case c.Sector == "Life Insurance":
+		return 500e7
+	default:
+		return 250e7
 	}
-	now, before := values[newest], values[newest-3]
-	if now <= 0 || before <= 0 {
+}
+
+func paidUpCapital(_ Story, in Input) (string, string) {
+	quarters, _ := parse(in.Fundamentals)
+	if len(quarters) == 0 || quarters[len(quarters)-1].row.PaidUpCapital.Float64 <= 0 {
 		return NeedsHistory, ""
 	}
-	digits := places(now, before)
-	finding := fmt.Sprintf(
-		"Book value per share fell to Rs %.*f in %s from Rs %.*f in %s.",
-		digits, now, fiscalYear(newest), digits, before, fiscalYear(newest-3),
-	)
-	if now == before {
-		finding = fmt.Sprintf(
-			"Book value per share was Rs %.*f in %s, the same as in %s.",
-			digits, now, fiscalYear(newest), fiscalYear(newest-3),
-		)
+	latest, floor := quarters[len(quarters)-1], paidUpFloor(in.Company)
+	paid := latest.row.PaidUpCapital.Float64
+	digits := places(paid/1e7, floor/1e7)
+	return verdictOf(paid >= floor, fmt.Sprintf(
+		"Paid-up capital is Rs %.*f crore (%s), below the legal minimum of Rs %.*f crore.",
+		digits, paid/1e7, latest, digits, floor/1e7,
+	))
+}
+
+func faceValue(_ Story, in Input) (string, string) {
+	quarters, _ := parse(in.Fundamentals)
+	if len(quarters) == 0 || quarters[len(quarters)-1].row.BookValue.Float64 == 0 {
+		return NeedsHistory, ""
 	}
-	return verdictOf(now > before, finding)
+	latest := quarters[len(quarters)-1]
+	book := latest.row.BookValue.Float64
+	return verdictOf(book >= parValue, fmt.Sprintf(
+		"Book value per share is Rs %.*f (%s), below the face value of Rs %d.",
+		places(book, parValue), book, latest, parValue,
+	))
 }

@@ -10,7 +10,7 @@ import (
 
 // RatingVersion names the rule set; bump it when a check or the letter rule
 // changes so no letter from the old rules is served.
-const RatingVersion = 6
+const RatingVersion = 7
 
 // SyncRatings stores every listed company's Rating for the screener, which
 // must not build 281 stories per request. The company page still computes live.
@@ -37,11 +37,15 @@ func SyncRatings(ctx context.Context, queries *sqlc.Queries) error {
 			CompanyID: c.ID, Letter: r.Letter,
 			Holds: int64(r.Holds), Evaluated: int64(r.Evaluated), Total: int64(r.Total), Version: RatingVersion,
 			DividendRecord: checkVerdict(st.Checks, DividendRecordCheck),
+			Reason:         r.Reason, CapReason: r.CapReason, PriceLabel: st.Price.Label, PriceText: st.Price.Text,
 		}); err != nil {
 			return fmt.Errorf("store rating %s: %w", c.Symbol, err)
 		}
 	}
 	slog.Info("ratings stored", "companies", len(companies)-failed, "failed", failed)
+	if failed*10 > len(companies) {
+		return fmt.Errorf("ratings: %d of %d companies failed", failed, len(companies))
+	}
 	return nil
 }
 

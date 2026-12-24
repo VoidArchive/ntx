@@ -169,17 +169,19 @@ type GetCompanyStoryResponse struct {
 	Growth      []*Growth     `protobuf:"bytes,11,rep,name=growth,proto3" json:"growth,omitempty"`
 	// Oldest first.
 	Ownership []*OwnershipObservation `protobuf:"bytes,12,rep,name=ownership,proto3" json:"ownership,omitempty"`
-	// The published rules that apply to the company, in a fixed order; lenders have one more (GLOSSARY: Check).
+	// The published rules that apply to the company, in a fixed order, the ones that count towards the letter first (GLOSSARY: Check).
 	Checks []*Check `protobuf:"bytes,30,rep,name=checks,proto3" json:"checks,omitempty"`
-	// The checks summarised (GLOSSARY: Rating); the letter is empty when fewer than four evaluate.
+	// The Quality letter (GLOSSARY: Quality), from the checks that count towards it.
 	Rating *Rating `protobuf:"bytes,31,opt,name=rating,proto3" json:"rating,omitempty"`
+	// Always set; says nothing about Quality.
+	Price *PriceView `protobuf:"bytes,32,opt,name=price,proto3" json:"price,omitempty"`
 	// Same-sector companies from their latest quarterly row and close, by PE; no PE sorts last.
 	Peers []*Peer `protobuf:"bytes,40,rep,name=peers,proto3" json:"peers,omitempty"`
 	// Data footer.
 	SyncedAt    string `protobuf:"bytes,41,opt,name=synced_at,json=syncedAt,proto3" json:"synced_at,omitempty"`             // when NTX stored the newest price row, UTC, "2026-11-04 09:28"
 	FiledAt     string `protobuf:"bytes,42,opt,name=filed_at,json=filedAt,proto3" json:"filed_at,omitempty"`                // newest filing's published date, else the day NTX first stored it
 	FiledAtSeen bool   `protobuf:"varint,43,opt,name=filed_at_seen,json=filedAtSeen,proto3" json:"filed_at_seen,omitempty"` // filed_at is NTX's first-seen day, not the exchange's
-	// Lenders only, and only with a row from Nepal Rastra Bank. The non-performing loans check reads its NPL; no check reads its CAR.
+	// Lenders only, and only with a row from Nepal Rastra Bank. The non-performing loans and capital ratio checks read it.
 	LenderHealth *LenderHealth `protobuf:"bytes,50,opt,name=lender_health,json=lenderHealth,proto3" json:"lender_health,omitempty"`
 	// The EPS every PE here is priced on; unset when no filing covers a year.
 	PricedEps     *PricedEps `protobuf:"bytes,51,opt,name=priced_eps,json=pricedEps,proto3" json:"priced_eps,omitempty"`
@@ -297,6 +299,13 @@ func (x *GetCompanyStoryResponse) GetChecks() []*Check {
 func (x *GetCompanyStoryResponse) GetRating() *Rating {
 	if x != nil {
 		return x.Rating
+	}
+	return nil
+}
+
+func (x *GetCompanyStoryResponse) GetPrice() *PriceView {
+	if x != nil {
+		return x.Price
 	}
 	return nil
 }
@@ -557,17 +566,19 @@ func (x *Peer) GetPb() float64 {
 	return 0
 }
 
-// A to D from the share of Holds among every published check; a check without
-// history counts as not holding (ADR 0005). Not a recommendation.
+// Quality, A to D, from how many of the checks that count are on watch (ADR 0008). It says
+// nothing about the price. Not a recommendation.
 type Rating struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
-	Letter    string                 `protobuf:"bytes,1,opt,name=letter,proto3" json:"letter,omitempty"` // "A".."D", "" when unrated
-	Holds     int32                  `protobuf:"varint,2,opt,name=holds,proto3" json:"holds,omitempty"`
+	Letter    string                 `protobuf:"bytes,1,opt,name=letter,proto3" json:"letter,omitempty"`        // "A".."D", "" when there is not enough data; then reason is set
+	Holds     int32                  `protobuf:"varint,2,opt,name=holds,proto3" json:"holds,omitempty"`         // this and the next two cover only checks with counts = true
 	Evaluated int32                  `protobuf:"varint,3,opt,name=evaluated,proto3" json:"evaluated,omitempty"` // checks whose verdict is not "needs more history"
-	Total     int32                  `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`         // every published check
-	// Why the letter is lower than the checks alone would give, "Held at C: NPL 6.49%, …"; "" when nothing lowered it.
+	Total     int32                  `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`         // 6 for every company, 8 for a lender, 7 for an insurer or a hydro company
+	// Why the letter is lower than the checks alone would give, a high NPL or a loss: "Held at C: NPL 6.49%, …"; "" when nothing lowered it.
 	CapReason     string `protobuf:"bytes,5,opt,name=cap_reason,json=capReason,proto3" json:"cap_reason,omitempty"`
-	Scale         string `protobuf:"bytes,6,opt,name=scale,proto3" json:"scale,omitempty"` // what each letter takes, in words, the same for every company
+	Scale         string `protobuf:"bytes,6,opt,name=scale,proto3" json:"scale,omitempty"`       // what each letter takes, in words, the same for every company
+	Reason        string `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`     // why there is no letter, one sentence; "" with one
+	Coverage      string `protobuf:"bytes,8,opt,name=coverage,proto3" json:"coverage,omitempty"` // "7 of 8 checked"
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -644,6 +655,74 @@ func (x *Rating) GetScale() string {
 	return ""
 }
 
+func (x *Rating) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Rating) GetCoverage() string {
+	if x != nil {
+		return x.Coverage
+	}
+	return ""
+}
+
+// The price against the sector and the company's own past, from PE and PB (GLOSSARY: Price
+// label). Not a recommendation.
+type PriceView struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Label         string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"` // low | fair | high, "" when it cannot be given
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`   // one sentence: the figures and periods behind the label, or why there is none
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PriceView) Reset() {
+	*x = PriceView{}
+	mi := &file_ntx_v1_story_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PriceView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PriceView) ProtoMessage() {}
+
+func (x *PriceView) ProtoReflect() protoreflect.Message {
+	mi := &file_ntx_v1_story_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PriceView.ProtoReflect.Descriptor instead.
+func (*PriceView) Descriptor() ([]byte, []int) {
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *PriceView) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *PriceView) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 // One published rule and its verdict; a verdict is not a recommendation.
 type Check struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -651,14 +730,15 @@ type Check struct {
 	Rule          string                 `protobuf:"bytes,2,opt,name=rule,proto3" json:"rule,omitempty"`       // the sentence, threshold included
 	Verdict       string                 `protobuf:"bytes,3,opt,name=verdict,proto3" json:"verdict,omitempty"` // holds | watch | needs more history
 	Axis          string                 `protobuf:"bytes,4,opt,name=axis,proto3" json:"axis,omitempty"`       // value | past | health | dividend | ownership: its snowflake axis and page section
-	Finding       string                 `protobuf:"bytes,5,opt,name=finding,proto3" json:"finding,omitempty"` // why it is on watch, one sentence with its figures and period; also set when a loss leaves no PE and when a loss narrowed
+	Finding       string                 `protobuf:"bytes,5,opt,name=finding,proto3" json:"finding,omitempty"` // why it is on watch, one sentence with its figures and period; also set when a loss leaves no PE
+	Counts        bool                   `protobuf:"varint,6,opt,name=counts,proto3" json:"counts,omitempty"`  // counts towards the Quality letter; the rest are only shown
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Check) Reset() {
 	*x = Check{}
-	mi := &file_ntx_v1_story_proto_msgTypes[7]
+	mi := &file_ntx_v1_story_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -670,7 +750,7 @@ func (x *Check) String() string {
 func (*Check) ProtoMessage() {}
 
 func (x *Check) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[7]
+	mi := &file_ntx_v1_story_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -683,7 +763,7 @@ func (x *Check) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Check.ProtoReflect.Descriptor instead.
 func (*Check) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{7}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Check) GetName() string {
@@ -721,6 +801,13 @@ func (x *Check) GetFinding() string {
 	return ""
 }
 
+func (x *Check) GetCounts() bool {
+	if x != nil {
+		return x.Counts
+	}
+	return false
+}
+
 // One fiscal year's results and payout (GLOSSARY: Payout, Bonus-adjusted return).
 type FiscalYear struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
@@ -741,7 +828,7 @@ type FiscalYear struct {
 
 func (x *FiscalYear) Reset() {
 	*x = FiscalYear{}
-	mi := &file_ntx_v1_story_proto_msgTypes[8]
+	mi := &file_ntx_v1_story_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -753,7 +840,7 @@ func (x *FiscalYear) String() string {
 func (*FiscalYear) ProtoMessage() {}
 
 func (x *FiscalYear) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[8]
+	mi := &file_ntx_v1_story_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -766,7 +853,7 @@ func (x *FiscalYear) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FiscalYear.ProtoReflect.Descriptor instead.
 func (*FiscalYear) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{8}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *FiscalYear) GetYear() string {
@@ -859,7 +946,7 @@ type Growth struct {
 
 func (x *Growth) Reset() {
 	*x = Growth{}
-	mi := &file_ntx_v1_story_proto_msgTypes[9]
+	mi := &file_ntx_v1_story_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -871,7 +958,7 @@ func (x *Growth) String() string {
 func (*Growth) ProtoMessage() {}
 
 func (x *Growth) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[9]
+	mi := &file_ntx_v1_story_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -884,7 +971,7 @@ func (x *Growth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Growth.ProtoReflect.Descriptor instead.
 func (*Growth) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{9}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Growth) GetMetric() string {
@@ -926,7 +1013,7 @@ type OwnershipObservation struct {
 
 func (x *OwnershipObservation) Reset() {
 	*x = OwnershipObservation{}
-	mi := &file_ntx_v1_story_proto_msgTypes[10]
+	mi := &file_ntx_v1_story_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -938,7 +1025,7 @@ func (x *OwnershipObservation) String() string {
 func (*OwnershipObservation) ProtoMessage() {}
 
 func (x *OwnershipObservation) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[10]
+	mi := &file_ntx_v1_story_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -951,7 +1038,7 @@ func (x *OwnershipObservation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnershipObservation.ProtoReflect.Descriptor instead.
 func (*OwnershipObservation) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{10}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *OwnershipObservation) GetAsOf() string {
@@ -991,7 +1078,7 @@ type Claim struct {
 
 func (x *Claim) Reset() {
 	*x = Claim{}
-	mi := &file_ntx_v1_story_proto_msgTypes[11]
+	mi := &file_ntx_v1_story_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1003,7 +1090,7 @@ func (x *Claim) String() string {
 func (*Claim) ProtoMessage() {}
 
 func (x *Claim) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[11]
+	mi := &file_ntx_v1_story_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1016,7 +1103,7 @@ func (x *Claim) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Claim.ProtoReflect.Descriptor instead.
 func (*Claim) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{11}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Claim) GetKind() string {
@@ -1081,7 +1168,7 @@ type Strip struct {
 
 func (x *Strip) Reset() {
 	*x = Strip{}
-	mi := &file_ntx_v1_story_proto_msgTypes[12]
+	mi := &file_ntx_v1_story_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1093,7 +1180,7 @@ func (x *Strip) String() string {
 func (*Strip) ProtoMessage() {}
 
 func (x *Strip) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[12]
+	mi := &file_ntx_v1_story_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1106,7 +1193,7 @@ func (x *Strip) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Strip.ProtoReflect.Descriptor instead.
 func (*Strip) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{12}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Strip) GetRatio() string {
@@ -1149,7 +1236,7 @@ type Range struct {
 
 func (x *Range) Reset() {
 	*x = Range{}
-	mi := &file_ntx_v1_story_proto_msgTypes[13]
+	mi := &file_ntx_v1_story_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1161,7 +1248,7 @@ func (x *Range) String() string {
 func (*Range) ProtoMessage() {}
 
 func (x *Range) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[13]
+	mi := &file_ntx_v1_story_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1174,7 +1261,7 @@ func (x *Range) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Range.ProtoReflect.Descriptor instead.
 func (*Range) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{13}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Range) GetLow() float64 {
@@ -1220,7 +1307,7 @@ type Quote struct {
 
 func (x *Quote) Reset() {
 	*x = Quote{}
-	mi := &file_ntx_v1_story_proto_msgTypes[14]
+	mi := &file_ntx_v1_story_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1232,7 +1319,7 @@ func (x *Quote) String() string {
 func (*Quote) ProtoMessage() {}
 
 func (x *Quote) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[14]
+	mi := &file_ntx_v1_story_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1245,7 +1332,7 @@ func (x *Quote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Quote.ProtoReflect.Descriptor instead.
 func (*Quote) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{14}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Quote) GetClose() float64 {
@@ -1309,7 +1396,7 @@ type Quarter struct {
 
 func (x *Quarter) Reset() {
 	*x = Quarter{}
-	mi := &file_ntx_v1_story_proto_msgTypes[15]
+	mi := &file_ntx_v1_story_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1321,7 +1408,7 @@ func (x *Quarter) String() string {
 func (*Quarter) ProtoMessage() {}
 
 func (x *Quarter) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[15]
+	mi := &file_ntx_v1_story_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1334,7 +1421,7 @@ func (x *Quarter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Quarter.ProtoReflect.Descriptor instead.
 func (*Quarter) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{15}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Quarter) GetPeriod() string {
@@ -1420,7 +1507,7 @@ type EventMark struct {
 
 func (x *EventMark) Reset() {
 	*x = EventMark{}
-	mi := &file_ntx_v1_story_proto_msgTypes[16]
+	mi := &file_ntx_v1_story_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1432,7 +1519,7 @@ func (x *EventMark) String() string {
 func (*EventMark) ProtoMessage() {}
 
 func (x *EventMark) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[16]
+	mi := &file_ntx_v1_story_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1445,7 +1532,7 @@ func (x *EventMark) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventMark.ProtoReflect.Descriptor instead.
 func (*EventMark) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{16}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *EventMark) GetDate() string {
@@ -1489,7 +1576,7 @@ type HydroEps struct {
 
 func (x *HydroEps) Reset() {
 	*x = HydroEps{}
-	mi := &file_ntx_v1_story_proto_msgTypes[17]
+	mi := &file_ntx_v1_story_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1501,7 +1588,7 @@ func (x *HydroEps) String() string {
 func (*HydroEps) ProtoMessage() {}
 
 func (x *HydroEps) ProtoReflect() protoreflect.Message {
-	mi := &file_ntx_v1_story_proto_msgTypes[17]
+	mi := &file_ntx_v1_story_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1514,7 +1601,7 @@ func (x *HydroEps) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HydroEps.ProtoReflect.Descriptor instead.
 func (*HydroEps) Descriptor() ([]byte, []int) {
-	return file_ntx_v1_story_proto_rawDescGZIP(), []int{17}
+	return file_ntx_v1_story_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *HydroEps) GetQuarter() float64 {
@@ -1560,7 +1647,7 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"totalValue\x12!\n" +
 	"\flargest_name\x18\x03 \x01(\tR\vlargestName\x12#\n" +
 	"\rlargest_value\x18\x04 \x01(\x01R\flargestValue\x12\x13\n" +
-	"\x05as_of\x18\x05 \x01(\tR\x04asOf\"\x8b\x06\n" +
+	"\x05as_of\x18\x05 \x01(\tR\x04asOf\"\xb4\x06\n" +
 	"\x17GetCompanyStoryResponse\x12%\n" +
 	"\x06claims\x18\x01 \x03(\v2\r.ntx.v1.ClaimR\x06claims\x12%\n" +
 	"\x06strips\x18\x02 \x03(\v2\r.ntx.v1.StripR\x06strips\x12\x1f\n" +
@@ -1575,7 +1662,8 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"\x06growth\x18\v \x03(\v2\x0e.ntx.v1.GrowthR\x06growth\x12:\n" +
 	"\townership\x18\f \x03(\v2\x1c.ntx.v1.OwnershipObservationR\townership\x12%\n" +
 	"\x06checks\x18\x1e \x03(\v2\r.ntx.v1.CheckR\x06checks\x12&\n" +
-	"\x06rating\x18\x1f \x01(\v2\x0e.ntx.v1.RatingR\x06rating\x12\"\n" +
+	"\x06rating\x18\x1f \x01(\v2\x0e.ntx.v1.RatingR\x06rating\x12'\n" +
+	"\x05price\x18  \x01(\v2\x11.ntx.v1.PriceViewR\x05price\x12\"\n" +
 	"\x05peers\x18( \x03(\v2\f.ntx.v1.PeerR\x05peers\x12\x1b\n" +
 	"\tsynced_at\x18) \x01(\tR\bsyncedAt\x12\x19\n" +
 	"\bfiled_at\x18* \x01(\tR\afiledAt\x12\"\n" +
@@ -1605,7 +1693,7 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"\x02pe\x18\x03 \x01(\x01H\x00R\x02pe\x88\x01\x01\x12\x13\n" +
 	"\x02pb\x18\x04 \x01(\x01H\x01R\x02pb\x88\x01\x01B\x05\n" +
 	"\x03_peB\x05\n" +
-	"\x03_pb\"\x9f\x01\n" +
+	"\x03_pb\"\xd3\x01\n" +
 	"\x06Rating\x12\x16\n" +
 	"\x06letter\x18\x01 \x01(\tR\x06letter\x12\x14\n" +
 	"\x05holds\x18\x02 \x01(\x05R\x05holds\x12\x1c\n" +
@@ -1613,13 +1701,19 @@ const file_ntx_v1_story_proto_rawDesc = "" +
 	"\x05total\x18\x04 \x01(\x05R\x05total\x12\x1d\n" +
 	"\n" +
 	"cap_reason\x18\x05 \x01(\tR\tcapReason\x12\x14\n" +
-	"\x05scale\x18\x06 \x01(\tR\x05scale\"w\n" +
+	"\x05scale\x18\x06 \x01(\tR\x05scale\x12\x16\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\x12\x1a\n" +
+	"\bcoverage\x18\b \x01(\tR\bcoverage\"5\n" +
+	"\tPriceView\x12\x14\n" +
+	"\x05label\x18\x01 \x01(\tR\x05label\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\x8f\x01\n" +
 	"\x05Check\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04rule\x18\x02 \x01(\tR\x04rule\x12\x18\n" +
 	"\averdict\x18\x03 \x01(\tR\averdict\x12\x12\n" +
 	"\x04axis\x18\x04 \x01(\tR\x04axis\x12\x18\n" +
-	"\afinding\x18\x05 \x01(\tR\afinding\"\xac\x03\n" +
+	"\afinding\x18\x05 \x01(\tR\afinding\x12\x16\n" +
+	"\x06counts\x18\x06 \x01(\bR\x06counts\"\xac\x03\n" +
 	"\n" +
 	"FiscalYear\x12\x12\n" +
 	"\x04year\x18\x01 \x01(\tR\x04year\x12\x15\n" +
@@ -1731,7 +1825,7 @@ func file_ntx_v1_story_proto_rawDescGZIP() []byte {
 	return file_ntx_v1_story_proto_rawDescData
 }
 
-var file_ntx_v1_story_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_ntx_v1_story_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_ntx_v1_story_proto_goTypes = []any{
 	(*GetCompanyStoryRequest)(nil),  // 0: ntx.v1.GetCompanyStoryRequest
 	(*FundHoldings)(nil),            // 1: ntx.v1.FundHoldings
@@ -1740,45 +1834,47 @@ var file_ntx_v1_story_proto_goTypes = []any{
 	(*LenderHealth)(nil),            // 4: ntx.v1.LenderHealth
 	(*Peer)(nil),                    // 5: ntx.v1.Peer
 	(*Rating)(nil),                  // 6: ntx.v1.Rating
-	(*Check)(nil),                   // 7: ntx.v1.Check
-	(*FiscalYear)(nil),              // 8: ntx.v1.FiscalYear
-	(*Growth)(nil),                  // 9: ntx.v1.Growth
-	(*OwnershipObservation)(nil),    // 10: ntx.v1.OwnershipObservation
-	(*Claim)(nil),                   // 11: ntx.v1.Claim
-	(*Strip)(nil),                   // 12: ntx.v1.Strip
-	(*Range)(nil),                   // 13: ntx.v1.Range
-	(*Quote)(nil),                   // 14: ntx.v1.Quote
-	(*Quarter)(nil),                 // 15: ntx.v1.Quarter
-	(*EventMark)(nil),               // 16: ntx.v1.EventMark
-	(*HydroEps)(nil),                // 17: ntx.v1.HydroEps
+	(*PriceView)(nil),               // 7: ntx.v1.PriceView
+	(*Check)(nil),                   // 8: ntx.v1.Check
+	(*FiscalYear)(nil),              // 9: ntx.v1.FiscalYear
+	(*Growth)(nil),                  // 10: ntx.v1.Growth
+	(*OwnershipObservation)(nil),    // 11: ntx.v1.OwnershipObservation
+	(*Claim)(nil),                   // 12: ntx.v1.Claim
+	(*Strip)(nil),                   // 13: ntx.v1.Strip
+	(*Range)(nil),                   // 14: ntx.v1.Range
+	(*Quote)(nil),                   // 15: ntx.v1.Quote
+	(*Quarter)(nil),                 // 16: ntx.v1.Quarter
+	(*EventMark)(nil),               // 17: ntx.v1.EventMark
+	(*HydroEps)(nil),                // 18: ntx.v1.HydroEps
 }
 var file_ntx_v1_story_proto_depIdxs = []int32{
 	1,  // 0: ntx.v1.GetCompanyStoryRequest.funds:type_name -> ntx.v1.FundHoldings
-	11, // 1: ntx.v1.GetCompanyStoryResponse.claims:type_name -> ntx.v1.Claim
-	12, // 2: ntx.v1.GetCompanyStoryResponse.strips:type_name -> ntx.v1.Strip
-	14, // 3: ntx.v1.GetCompanyStoryResponse.quote:type_name -> ntx.v1.Quote
-	15, // 4: ntx.v1.GetCompanyStoryResponse.quarters:type_name -> ntx.v1.Quarter
-	16, // 5: ntx.v1.GetCompanyStoryResponse.events:type_name -> ntx.v1.EventMark
-	17, // 6: ntx.v1.GetCompanyStoryResponse.hydro_eps:type_name -> ntx.v1.HydroEps
-	8,  // 7: ntx.v1.GetCompanyStoryResponse.fiscal_years:type_name -> ntx.v1.FiscalYear
-	9,  // 8: ntx.v1.GetCompanyStoryResponse.growth:type_name -> ntx.v1.Growth
-	10, // 9: ntx.v1.GetCompanyStoryResponse.ownership:type_name -> ntx.v1.OwnershipObservation
-	7,  // 10: ntx.v1.GetCompanyStoryResponse.checks:type_name -> ntx.v1.Check
+	12, // 1: ntx.v1.GetCompanyStoryResponse.claims:type_name -> ntx.v1.Claim
+	13, // 2: ntx.v1.GetCompanyStoryResponse.strips:type_name -> ntx.v1.Strip
+	15, // 3: ntx.v1.GetCompanyStoryResponse.quote:type_name -> ntx.v1.Quote
+	16, // 4: ntx.v1.GetCompanyStoryResponse.quarters:type_name -> ntx.v1.Quarter
+	17, // 5: ntx.v1.GetCompanyStoryResponse.events:type_name -> ntx.v1.EventMark
+	18, // 6: ntx.v1.GetCompanyStoryResponse.hydro_eps:type_name -> ntx.v1.HydroEps
+	9,  // 7: ntx.v1.GetCompanyStoryResponse.fiscal_years:type_name -> ntx.v1.FiscalYear
+	10, // 8: ntx.v1.GetCompanyStoryResponse.growth:type_name -> ntx.v1.Growth
+	11, // 9: ntx.v1.GetCompanyStoryResponse.ownership:type_name -> ntx.v1.OwnershipObservation
+	8,  // 10: ntx.v1.GetCompanyStoryResponse.checks:type_name -> ntx.v1.Check
 	6,  // 11: ntx.v1.GetCompanyStoryResponse.rating:type_name -> ntx.v1.Rating
-	5,  // 12: ntx.v1.GetCompanyStoryResponse.peers:type_name -> ntx.v1.Peer
-	4,  // 13: ntx.v1.GetCompanyStoryResponse.lender_health:type_name -> ntx.v1.LenderHealth
-	3,  // 14: ntx.v1.GetCompanyStoryResponse.priced_eps:type_name -> ntx.v1.PricedEps
-	13, // 15: ntx.v1.LenderHealth.npl_sector:type_name -> ntx.v1.Range
-	13, // 16: ntx.v1.LenderHealth.car_sector:type_name -> ntx.v1.Range
-	13, // 17: ntx.v1.Strip.sector:type_name -> ntx.v1.Range
-	13, // 18: ntx.v1.Strip.own:type_name -> ntx.v1.Range
-	0,  // 19: ntx.v1.StoryService.GetCompanyStory:input_type -> ntx.v1.GetCompanyStoryRequest
-	2,  // 20: ntx.v1.StoryService.GetCompanyStory:output_type -> ntx.v1.GetCompanyStoryResponse
-	20, // [20:21] is the sub-list for method output_type
-	19, // [19:20] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	7,  // 12: ntx.v1.GetCompanyStoryResponse.price:type_name -> ntx.v1.PriceView
+	5,  // 13: ntx.v1.GetCompanyStoryResponse.peers:type_name -> ntx.v1.Peer
+	4,  // 14: ntx.v1.GetCompanyStoryResponse.lender_health:type_name -> ntx.v1.LenderHealth
+	3,  // 15: ntx.v1.GetCompanyStoryResponse.priced_eps:type_name -> ntx.v1.PricedEps
+	14, // 16: ntx.v1.LenderHealth.npl_sector:type_name -> ntx.v1.Range
+	14, // 17: ntx.v1.LenderHealth.car_sector:type_name -> ntx.v1.Range
+	14, // 18: ntx.v1.Strip.sector:type_name -> ntx.v1.Range
+	14, // 19: ntx.v1.Strip.own:type_name -> ntx.v1.Range
+	0,  // 20: ntx.v1.StoryService.GetCompanyStory:input_type -> ntx.v1.GetCompanyStoryRequest
+	2,  // 21: ntx.v1.StoryService.GetCompanyStory:output_type -> ntx.v1.GetCompanyStoryResponse
+	21, // [21:22] is the sub-list for method output_type
+	20, // [20:21] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_ntx_v1_story_proto_init() }
@@ -1787,19 +1883,19 @@ func file_ntx_v1_story_proto_init() {
 		return
 	}
 	file_ntx_v1_story_proto_msgTypes[5].OneofWrappers = []any{}
-	file_ntx_v1_story_proto_msgTypes[8].OneofWrappers = []any{}
 	file_ntx_v1_story_proto_msgTypes[9].OneofWrappers = []any{}
 	file_ntx_v1_story_proto_msgTypes[10].OneofWrappers = []any{}
-	file_ntx_v1_story_proto_msgTypes[12].OneofWrappers = []any{}
-	file_ntx_v1_story_proto_msgTypes[14].OneofWrappers = []any{}
+	file_ntx_v1_story_proto_msgTypes[11].OneofWrappers = []any{}
+	file_ntx_v1_story_proto_msgTypes[13].OneofWrappers = []any{}
 	file_ntx_v1_story_proto_msgTypes[15].OneofWrappers = []any{}
+	file_ntx_v1_story_proto_msgTypes[16].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ntx_v1_story_proto_rawDesc), len(file_ntx_v1_story_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
