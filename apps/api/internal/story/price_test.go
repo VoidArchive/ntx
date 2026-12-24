@@ -1,6 +1,7 @@
 package story
 
 import (
+	"database/sql"
 	"testing"
 
 	"github.com/voidarchive/ntx/internal/database/sqlc"
@@ -23,9 +24,16 @@ func priced(peSector, peOwn, pbSector, pbOwn float64) Story {
 	}
 }
 
+func traded(date string) sqlc.Price {
+	p := price(date, 200)
+	p.PreviousClose, p.Volume = num(200), sql.NullInt64{Int64: 10, Valid: true}
+	return p
+}
+
 func TestPriceView(t *testing.T) {
 	const few = "No price label: fewer than two comparisons of PE and PB with the sector or its own past can be made."
 	in := nineQuarters(1e7, 1e7, 100)
+	in.Prices = []sqlc.Price{traded("2026-12-23")}
 	bank, shl := in, in
 	bank.Company = nabil
 	shl.Company.Symbol = "SHL"
@@ -36,11 +44,14 @@ func TestPriceView(t *testing.T) {
 	thin := priced(1, 1, 1, 1)
 	thin.Strips[0].Sector.Count, thin.Strips[0].Own.Count = 4, 7
 	thin.Strips[1].Own.Count = 7
-	closed := func(date string) Story {
-		s := priced(0.8, 0.8, 0.8, 0.8)
-		s.Quote.Date = date
-		return s
+	// The close of the 23rd repeats the one of the last trade.
+	idleSince := func(date string) Input {
+		idle := bank
+		idle.Prices = []sqlc.Price{price("2026-12-23", 200), traded(date)}
+		return idle
 	}
+	untraded := bank
+	untraded.Prices = []sqlc.Price{price("2026-12-23", 200)}
 	for _, tc := range []struct {
 		name string
 		s    Story
@@ -73,16 +84,19 @@ func TestPriceView(t *testing.T) {
 		{"another face value", priced(1, 1, 1, 1), shl, PriceView{
 			Text: "No price label: the face value of its share is not Rs 100, so PE and PB cannot be compared.",
 		}},
-		{"a close 31 days old", closed("2026-11-23"), bank, PriceView{
-			Text: "No price label: the last close on record is from 2026-11-23, more than 30 days ago.",
+		{"last traded 31 days ago", priced(0.8, 0.8, 0.8, 0.8), idleSince("2026-11-23"), PriceView{
+			Text: "No price label: its shares last traded on 2026-11-23, more than 30 days ago.",
+		}},
+		{"never traded", priced(0.8, 0.8, 0.8, 0.8), untraded, PriceView{
+			Text: "No price label: no trade of its shares is on record.",
 		}},
 	} {
 		if got := priceView(tc.s, tc.in); got != tc.want {
 			t.Errorf("%s:\n got %+v\nwant %+v", tc.name, got, tc.want)
 		}
 	}
-	if got := priceView(closed("2026-11-24"), bank).Label; got != "low" {
-		t.Errorf("a close 30 days old = %q", got)
+	if got := priceView(priced(0.8, 0.8, 0.8, 0.8), idleSince("2026-11-24")).Label; got != "low" {
+		t.Errorf("last traded 30 days ago = %q", got)
 	}
 	if got := priceView(loss, bank).Label; got != "low" {
 		t.Errorf("a loss-maker's two PB comparisons at half = %q", got)
@@ -100,7 +114,9 @@ func TestPriceCountsAnUnfiledBonus(t *testing.T) {
 				{"2026-2027", "First Quarter", 50, 10, 100, q1, 1e7},
 			}),
 			Prices: []sqlc.Price{
-				{BusinessDate: "2026-09-30", PreviousClose: num(200), ClosePrice: num(200)}, price("2026-09-29", 220),
+				traded("2026-12-23"),
+				{BusinessDate: "2026-09-30", PreviousClose: num(200), ClosePrice: num(200)},
+				price("2026-09-29", 220),
 			},
 			Actions: []sqlc.CorporateAction{notice("2025-2026", 10, 0, 0, "")},
 			Today:   "2026-12-24",

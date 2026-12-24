@@ -30,7 +30,7 @@ const (
 	minOwnQuarters = 8
 )
 
-// A close older than this many days says nothing about what the shares cost now.
+// A last trade older than this many days says nothing about what the shares cost now.
 const maxPriceAge = 30
 
 // otherFaceValue are the companies whose shares are not Rs 100, which every PE here assumes.
@@ -65,9 +65,13 @@ func priceView(s Story, in Input) PriceView {
 			Text: "No price label: fewer than two comparisons of PE and PB with the sector or its own past can be made.",
 		}
 	}
-	if s.Quote.Date < day(in.today().AddDate(0, 0, -maxPriceAge)) {
+	traded := lastTraded(in.Prices)
+	if traded == "" {
+		return PriceView{Text: "No price label: no trade of its shares is on record."}
+	}
+	if traded < day(in.today().AddDate(0, 0, -maxPriceAge)) {
 		return PriceView{Text: fmt.Sprintf(
-			"No price label: the last close on record is from %s, more than %d days ago.", s.Quote.Date, maxPriceAge,
+			"No price label: its shares last traded on %s, more than %d days ago.", traded, maxPriceAge,
 		)}
 	}
 	factor, bonuses := uncountedBonuses(in, quarters)
@@ -88,6 +92,17 @@ func priceView(s Story, in Input) PriceView {
 		text += fmt.Sprintf(", counting %s, not yet in the filed share count", sentenceList(bonuses))
 	}
 	return PriceView{Label: label, Text: text + "."}
+}
+
+// lastTraded is the newest session with a volume, "" without one: the exchange repeats the
+// old close, with no volume, on a day nobody traded.
+func lastTraded(prices []sqlc.Price) string {
+	for _, p := range prices {
+		if p.Volume.Int64 > 0 {
+			return p.BusinessDate
+		}
+	}
+	return ""
 }
 
 // comparisons are one ratio's multiples of the medians it can be held against, with those

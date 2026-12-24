@@ -2,6 +2,7 @@ package story
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
@@ -188,6 +189,7 @@ func seed(t *testing.T, q *sqlc.Queries) {
 		{CompanyID: loser.ID, BusinessDate: "2026-11-03", ClosePrice: num(200)},
 		{CompanyID: api.ID, BusinessDate: "2026-11-03", ClosePrice: num(340)},
 	} {
+		p.Volume = sql.NullInt64{Int64: 10, Valid: true} // without one the day had no trades
 		if err := q.UpsertPrice(ctx, p); err != nil {
 			t.Fatal(err)
 		}
