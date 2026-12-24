@@ -221,6 +221,15 @@ type Rule struct {
 	MaxPeToSectorMedian     float64 `json:"max_pe_to_sector_median"`
 }
 
+type SyncStep struct {
+	Name        string         `json:"name"`
+	Since       time.Time      `json:"since"`
+	LastStart   sql.NullTime   `json:"last_start"`
+	LastSuccess sql.NullTime   `json:"last_success"`
+	LastErrorAt sql.NullTime   `json:"last_error_at"`
+	LastError   sql.NullString `json:"last_error"`
+}
+
 type Transaction struct {
 	ID        int64   `json:"id"`
 	HoldingID int64   `json:"holding_id"`

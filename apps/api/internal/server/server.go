@@ -23,9 +23,9 @@ type Server struct {
 	*http.Server
 }
 
-func NewServer(db *sql.DB, queries *sqlc.Queries) *Server {
+func NewServer(db *sql.DB, queries *sqlc.Queries, syncHealth http.HandlerFunc) *Server {
 	mux := http.NewServeMux()
-	registerRoutes(mux, db, queries)
+	registerRoutes(mux, db, queries, syncHealth)
 
 	port := os.Getenv("PORT")
 	if port == "" {

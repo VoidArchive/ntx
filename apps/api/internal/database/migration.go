@@ -21,7 +21,9 @@ func AutoMigrate(db *sql.DB) error {
 		return err
 	}
 
-	if err := goose.Up(db, "migrations"); err != nil &&
+	// Branches merge out of date order: without this a migration dated before the newest
+	// applied one stops the API from starting.
+	if err := goose.Up(db, "migrations", goose.WithAllowMissing()); err != nil &&
 		!errors.Is(err, goose.ErrNoNextVersion) {
 		return err
 	}

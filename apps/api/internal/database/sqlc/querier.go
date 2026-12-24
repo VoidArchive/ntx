@@ -9,6 +9,7 @@ import (
 )
 
 type Querier interface {
+	AddSyncStep(ctx context.Context, arg AddSyncStepParams) error
 	// Compares each company's close with its own previous priced day, because
 	// backfilled rows carry no change fields and illiquid stocks skip sessions.
 	// A fall past 15.1% is read as a bonus or rights ex-date, not a decline.
@@ -120,10 +121,14 @@ type Querier interface {
 	// Cash dividend is a percentage of the Rs 100 par, so percent yield = cash% * 100 / close.
 	// A notice with bonus or rights alone is 0% cash; one with no figure at all is left out.
 	ListSectorYield(ctx context.Context, sector string) ([]float64, error)
+	ListSyncSteps(ctx context.Context) ([]SyncStep, error)
 	ListTransactions(ctx context.Context) ([]Transaction, error)
 	ListTransactionsByHolding(ctx context.Context, holdingID int64) ([]Transaction, error)
 	// Companies that stop arriving in the NEPSE feed keep their row (and history) but leave every list.
 	MarkCompaniesDelistedExcept(ctx context.Context, ids []int64) error
+	RecordSyncError(ctx context.Context, arg RecordSyncErrorParams) error
+	RecordSyncStart(ctx context.Context, arg RecordSyncStartParams) error
+	RecordSyncSuccess(ctx context.Context, arg RecordSyncSuccessParams) error
 	// A ticker the exchange gave to another company: the old holder moves to SYMBOL-id so both rows stay served.
 	ReleaseSymbol(ctx context.Context, arg ReleaseSymbolParams) error
 	SearchCompanies(ctx context.Context, arg SearchCompaniesParams) ([]Company, error)

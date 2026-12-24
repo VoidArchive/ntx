@@ -1,0 +1,19 @@
+name: Sync health
+
+on:
+  schedule:
+    - cron: "15 12 * * 1-5" # 18:00 NPT, after the 15:15 job's last cutoff at 17:12
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The alert is GitHub's own: it emails the owner when a scheduled run fails.
+      - run: >-
+          curl --silent --show-error --fail-with-body --max-time 30
+          --retry 3 --retry-delay 20 --retry-all-errors
+          https://fearless-adaptation-production.up.railway.app/health/sync

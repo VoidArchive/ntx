@@ -42,6 +42,9 @@ func SyncRatings(ctx context.Context, queries *sqlc.Queries) error {
 		}
 	}
 	slog.Info("ratings stored", "companies", len(companies)-failed, "failed", failed)
+	if failed*10 > len(companies) {
+		return fmt.Errorf("ratings: %d of %d companies failed", failed, len(companies))
+	}
 	return nil
 }
 

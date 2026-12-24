@@ -106,22 +106,28 @@ func (w *Weather) Discharge(ctx context.Context, lat, lon float64, start, end st
 }
 
 // SyncReadings stores today's and past readings for every plant. A plant whose
-// calls fail is logged and skipped; the next morning retries it.
+// calls fail is logged and skipped; the next morning retries it. More than
+// one failure in ten is the feed, not a plant, and is returned after the last plant.
 func SyncReadings(ctx context.Context, q *sqlc.Queries, w *Weather, today time.Time) error {
 	plants, err := q.ListAllHydroPlants(ctx)
 	if err != nil {
 		return fmt.Errorf("list plants: %w", err)
 	}
 	start := time.Now()
+	failed := 0
 	for _, p := range plants {
 		if err := syncPlant(ctx, q, w, p, today); err != nil {
+			failed++
 			slog.Warn("skip weather", "symbol", p.Symbol, "plant", p.Plant, "err", err)
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 	}
-	slog.Info("weather sync finished", "plants", len(plants), "took", time.Since(start))
+	slog.Info("weather sync finished", "plants", len(plants), "failed", failed, "took", time.Since(start))
+	if failed*10 > len(plants) {
+		return fmt.Errorf("weather: %d of %d plants failed", failed, len(plants))
+	}
 	return nil
 }
 

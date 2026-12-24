@@ -27,7 +27,7 @@ railway config apply     # apply it
 
 ### Database
 
-Production SQLite lives on the Railway volume `fearless-adaptation-volume`, mounted at `/data` (`NTX_DB_PATH=/data/market.db`). The worker runs Monday to Friday only: prices, market day, companies, fundamentals and ratings from 15:15 NPT, ownership and dividends at 10:00. Nothing fills an empty database. After a deploy onto an empty volume, run the backfill inside the service, where the volume is mounted:
+Production SQLite lives on the Railway volume `fearless-adaptation-volume`, mounted at `/data` (`NTX_DB_PATH=/data/market.db`). The worker runs Monday to Friday: prices, market day, companies, fundamentals and ratings from 15:15 NPT, ownership and dividends at 10:00. Weather runs every day at 06:00. Nothing fills an empty database. After a deploy onto an empty volume, run the backfill inside the service, where the volume is mounted:
 
 ```sh
 railway ssh --service fearless-adaptation -- /bin/ntx backfill
@@ -36,6 +36,16 @@ railway ssh --service fearless-adaptation -- /bin/ntx backfill
 Flags: `-companies -fundamentals -prices -ownership -corporate-actions -ratings -weather`; no flag runs all of them. See `docs/backfill.md` for what each pulls. `-weather` makes two Open-Meteo calls per hydro plant (about 300 a day against a free limit of 10,000) and, on a plant's first run, stores ten years of discharge.
 
 The image copies `data/hydro_plants.csv` to `/app/data/`, where the binary reads it on start (`NTX_PLANTS_CSV` overrides the path; `mise run dev-api` sets it to the checkout's copy). A plant edit is a CSV edit plus an API deploy. `data/lender_metrics.csv` (NPL and capital ratios, `docs/data.md`) travels the same way, with `NTX_LENDERS_CSV`.
+
+### Sync health
+
+`GET /health/sync` answers 200 when every sync step is ok and 503 when one failed or missed its run (`docs/data.md` has the rule). It is public, so it names the step and its times but never the error: read that in the Railway logs. `/health` is separate and never looks at the syncs, because Railway uses it to gate deploys.
+
+`.github/workflows/sync-health.yml` calls it Monday to Friday at 18:00 NPT. When the call fails, the run fails and GitHub emails the owner. "Run workflow" on the Actions page checks it now.
+
+A red step clears only at its next good scheduled run. `ntx backfill` repairs the data but does not touch the status. Backfill stops at a step where more than 1 in 10 companies failed; run it again with the flags of the steps that are left.
+
+Deploy the API before the workflow file reaches `main`. Until the endpoint is live the check gets a 404 and fails.
 
 ## Web (Cloudflare Workers)
 
