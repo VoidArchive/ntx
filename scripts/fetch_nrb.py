@@ -42,9 +42,9 @@ SOURCES = {
         "https://www.nrb.org.np/fisd/asar-end-2083-mid-july-2026-summary-finance-companies/",
     ),
     "microfinance": (
-        "2082/83",
-        "Q4",
-        "https://www.nrb.org.np/mfd/key-financial-indicators-of-microfinance-institutions-as-on-asar-end-2083/",
+        "2083/84",
+        "Q1",
+        "https://www.nrb.org.np/mfd/key-financial-indicators-of-microfinance-institutions-as-on-ashoj-end-2083/",
     ),
 }
 
@@ -154,7 +154,6 @@ NAMES: dict[str, dict[str, str | None]] = {
         "Samudayik LBSL": "SLBSL",
         "National Microfinance LBSL": "NMFBS",
         "Gramin Bikas LBSL": "GBLBS",
-        "Wean Nepal LBSL": None,
         "Unnati Sahakarya LBSL": "USLB",
         "NADEP LBSL": "NADEP",
         "Support LBSL": "SMB",
